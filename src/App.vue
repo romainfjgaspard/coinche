@@ -5,12 +5,18 @@ import LobbyScreen from './components/LobbyScreen.vue'
 import GameScreen from './components/GameScreen.vue'
 import StatsScreen from './components/StatsScreen.vue'
 import RulesScreen from './components/RulesScreen.vue'
+import EnculetteScreen from './components/EnculetteScreen.vue'
 import { useSession } from './stores/session'
+import { useEnculette } from './stores/enculette'
 import { readStatsAddress } from './composables/statsAddress'
 
 const session = useSession()
+const enc = useEnculette()
 
-onMounted(() => void session.resume())
+onMounted(() => {
+  void session.resume()
+  void enc.resume()
+})
 
 /** L'historique se consulte depuis l'accueil, sans rejoindre de partie. */
 // Un lien vers une page des stats (`?stats=toutes/duos`) l'ouvre directement.
@@ -18,9 +24,11 @@ const homeStats = ref(readStatsAddress() !== null)
 /** Les règles aussi, depuis l'accueil. */
 const homeRules = ref(false)
 
-type Screen = 'join' | 'loading' | 'lobby' | 'table'
+type Screen = 'join' | 'loading' | 'lobby' | 'table' | 'enculette'
 
 const screen = computed<Screen>(() => {
+  // Une enculette en cours sur cet appareil : sa table passe avant tout.
+  if (enc.code && enc.playerId) return 'enculette'
   if (!session.code || !session.playerId) return 'join'
   if (!session.game) return 'loading'
   // Une donne blanche repasse la partie en « lobby » pour redistribuer : on reste à
@@ -54,6 +62,7 @@ watch(
   <StatsScreen v-if="screen === 'join' && homeStats" global-only @close="homeStats = false" />
   <RulesScreen v-else-if="screen === 'join' && homeRules" back-label="Accueil" @close="homeRules = false" />
   <JoinScreen v-else-if="screen === 'join'" @stats="homeStats = true" @rules="homeRules = true" />
+  <EnculetteScreen v-else-if="screen === 'enculette'" />
   <LobbyScreen v-else-if="screen === 'lobby'" />
   <GameScreen v-else-if="screen === 'table'" />
   <div
