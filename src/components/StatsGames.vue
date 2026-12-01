@@ -6,12 +6,43 @@
 import { computed, ref } from 'vue'
 import type { Archive } from '../game/archive'
 import { evenings } from '../game/statsGlobal'
+import { durations, playingTime } from '../game/statsDealLog'
+import { duration } from '../game/display'
 import type { UnfinishedGame } from '../firebase/game'
 import { nameOf } from '../stores/roster'
 
 const props = defineProps<{ archives: Archive[]; unfinished: UnfinishedGame[] | null }>()
 
 const list = computed(() => evenings(props.archives))
+const times = computed(() => durations(props.archives))
+
+/** Une durée de partie : « 52 min », « 1 h 07 ». */
+const minutes = (ms: number): string => {
+  const m = Math.round(ms / 60_000)
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
+}
+const timeOf = (a: Archive): string | null => {
+  const t = playingTime(a)
+  return t ? minutes(t.ms) : null
+}
+const tiles = computed(() => {
+  const d = times.value
+  if (!d.games) return []
+  return [
+    { what: 'Une partie', value: minutes(d.perGame!), sub: `en moyenne, sur ${d.games}` },
+    { what: 'Une donne', value: duration(d.perDeal!), sub: 'en moyenne' },
+    {
+      what: 'La plus longue',
+      value: minutes(d.longest!.ms),
+      sub: dayOf(d.longest!.archive.finishedAt),
+    },
+    {
+      what: 'La plus courte',
+      value: minutes(d.shortest!.ms),
+      sub: dayOf(d.shortest!.archive.finishedAt),
+    },
+  ]
+})
 const openKey = ref<string | null>(null)
 
 const dayOf = (ms: number): string =>
@@ -36,7 +67,29 @@ const teams = (p: UnfinishedGame): string =>
 
 <template>
   <section>
-    <h2 class="mt-5 text-[15px] font-semibold lg:text-[15px]">Les soirées</h2>
+    <h2 class="mt-5 text-[15px] font-semibold lg:text-[15px]">Le temps de jeu</h2>
+    <p class="mb-2 text-[13px] lg:text-xs text-sage">
+      De la première annonce à la fin de la partie. Plus de 20 minutes entre deux donnes, c'est une pause :
+      elle compte pour une donne ordinaire<span v-if="times.paused">
+        ({{ times.paused }} partie{{ times.paused > 1 ? 's' : '' }} concernée{{
+          times.paused > 1 ? 's' : ''
+        }})</span
+      >.
+    </p>
+    <p v-if="!tiles.length" class="py-3 text-center text-[15px] lg:text-sm text-sage">
+      Aucune partie mesurée dans cette sélection.
+    </p>
+    <div v-else class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div v-for="t in tiles" :key="t.what" class="rounded-xl border border-white/8 bg-white/4 px-3 py-2.5">
+        <p class="text-[13px] lg:text-xs text-sage">{{ t.what }}</p>
+        <p class="text-xl font-semibold tabular-nums">{{ t.value }}</p>
+        <p class="text-[12px] lg:text-[11px] text-dusk">{{ t.sub }}</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Les soirées</h2>
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       Les parties enchaînées avec « Rejouer » forment une soirée.
     </p>
@@ -84,6 +137,7 @@ const teams = (p: UnfinishedGame): string =>
               duo(a.seating[1], a.seating[3])
             }}</span>
           </span>
+          <span v-if="timeOf(a)" class="shrink-0 text-dusk tabular-nums">{{ timeOf(a) }}</span>
           <span class="shrink-0 tabular-nums text-mist">{{ a.scores[0] }} – {{ a.scores[1] }}</span>
         </div>
       </div>

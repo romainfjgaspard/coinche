@@ -17,28 +17,21 @@ Par défaut, seules les parties comparables comptent : **sans bot, en 1000, norm
 
 | Sous-onglet | Contenu |
 |---|---|
-| Score | le score, l'objectif, l'évolution du score donne après donne ; le **momentum** : les points gagnés à chaque donne, en cascade (vers le haut pour nous, vers le bas pour eux) |
-| Enchères | la répartition des annonces de chacun, et qui lance, suit ou prend seul (voir plus bas) |
-| Jeu | les prises (réussies ou chutées, enchère moyenne, bilan), les impasses, l'écart à l'annonce, les temps de réflexion |
-| Donnes | l'analyse de la partie (voir `docs/ANALYSE.md`), chaque donne avec ses enchères et « Revoir la donne », et « Ce qui s'est passé » : étoiles de la honte, belotes oubliées, plus grosse donne, coinches |
-
-## Toutes les parties
-
-| Sous-onglet | Contenu |
-|---|---|
 | Duos | les trois premiers duos (parties gagnées) ; le tableau duo par duo (voir plus bas) |
-| Joueurs | les quatre premiers joueurs (parties gagnées) ; le tableau joueur par joueur, le même que celui des duos ; belotes, impasses, étoiles et temps de réflexion de chacun ; « jusqu'où chacun peut monter » (contrats pris et réussis à chaque palier) ; le **panache** |
+| Joueurs | les quatre premiers joueurs (parties gagnées) ; le tableau joueur par joueur, le même que celui des duos ; le **niveau estimé** ; belotes, impasses, étoiles et temps de réflexion de chacun ; « jusqu'où chacun peut monter » (contrats pris et réussis à chaque palier) ; le **panache** |
+| Enchères | les mêmes courbes que pour la partie en cours, sur toutes les parties |
+| Temps | la distribution des temps de réflexion, pour annoncer et pour jouer |
+| Parties | le **temps de jeu**, les **soirées** (parties enchaînées avec « Rejouer », chacune avec sa durée) et les **parties non finies** |
 
 Les tableaux des duos et des joueurs ont les mêmes colonnes, triables d'un clic ; sur téléphone, ils glissent de côté, le nom restant fixé :
 
 - **Parties** : jouées, gagnées, %, score moyen (une partie gagnée compte pour l'objectif + 10, soit 1010 en 1000 : le surplus de la dernière donne n'est que le hasard du contrat qui a fini la partie), pire score ;
+- **Séries** : en cours (+3 : trois victoires d'affilée jusqu'à la dernière partie, −2 : deux défaites), meilleure et pire série ;
 - **Donnes** : jouées, gagnées (son contrat tenu, ou celui de l'adversaire chuté), %, prises, réussies, %, **bilan**, enchère moyenne (contrats chiffrés), coinches gagnées / tentées (hors coinches de désespoir, voir plus bas), capots et générales réussis / annoncés ;
-- **Plis** : la part des plis ramassés — par le joueur (25 % en moyenne) ou par le duo (50 %). Comptés depuis le 29/10/2026 : les parties d'avant n'entrent pas dans ce pourcentage.
+- **Plis** : plis ramassés par donne de 8 plis — par le joueur (2 en moyenne) ou par le duo (4). Comptés depuis le 29/10/2026, et pour les parties d'avant depuis le recalcul des archives ;
+- **Soutien** : la part des occasions où il a repris la couleur annoncée par son partenaire (voir plus bas). Pour un duo, c'est la façon dont les deux « se trouvent ».
 
-Pour un duo, prises, coinches, capots et plis sont ceux de ses deux joueurs réunis.
-| Enchères | les mêmes courbes que pour la partie en cours, sur toutes les parties |
-| Temps | la distribution des temps de réflexion, pour annoncer et pour jouer |
-| Parties | les **soirées** (parties enchaînées avec « Rejouer ») et les **parties non finies** |
+Pour un duo, prises, coinches, capots, plis et soutien sont ceux de ses deux joueurs réunis.
 
 ## Les définitions
 
@@ -51,6 +44,9 @@ Pour un duo, prises, coinches, capots et plis sont ceux de ses deux joueurs réu
 - **Coinche de désespoir** : posée quand le preneur gagnait la partie en faisant son contrat (son score avant la donne plus le contrat dépasse l'objectif). Elle ne coûtait rien : elle n'entre pas dans les coinches tentées ni gagnées.
 - **Étoile de la honte** : un capot fait sans l'avoir annoncé (DEC-8) ; trois dans une partie, c'est la honte complète.
 - **Force de main** (`strength.ts`) : un barème simple sur la main du preneur au moment de l'enchère, à l'atout choisi — 1 par atout, +3 pour le valet, +2 pour le neuf, +2 par as extérieur, +1 par atout au-delà du quatrième, +2 par coupe franche.
+- **Soutien du partenaire** (`statsDealLog.ts`) : sur une donne, un joueur a une occasion de soutenir quand il parle (passe, annonce ou coinche) alors que la dernière couleur annoncée par son partenaire est en jeu ; il soutient s'il annonce ensuite cette couleur. Une couleur qu'il avait ouverte lui-même ne compte pas (c'est le partenaire qui l'a soutenu). Une occasion au plus par donne.
+- **Niveau estimé** (`statsDealLog.ts`) : l'écart de points d'une donne (points d'une équipe moins ceux de l'autre) est modélisé comme la somme des niveaux des deux partenaires moins celle des deux adversaires, plus un bruit gaussien. Chaque niveau suit a priori une loi normale centrée d'écart type 20 points (un joueur qui a peu joué reste près de la moyenne) ; la variance du bruit est estimée par EM. On affiche le niveau par rapport à la moyenne du groupe, en points par donne, avec un intervalle à 80 % (± 1,28 écart type a posteriori). Les bots d'un même niveau regroupés ne font qu'un joueur.
+- **Temps de jeu** (`statsDealLog.ts`) : de la première annonce de la partie à sa fin, donne par donne. Plus de 20 minutes entre deux donnes, c'est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.
 - **Panache** : l'écart moyen entre ce qu'un joueur annonce et ce que **les autres** annoncent avec une main de force comparable (même bande de 3 points de force ; on prend la médiane des autres). Positif : plus audacieux que le groupe ; négatif : plus prudent.
 - **Soirée** : une partie et toutes celles enchaînées avec « Rejouer » derrière elle.
 - **Partie non finie** : commencée (au moins une donne) mais jamais terminée. « En cours » les six premières heures, « abandonnée » ensuite, « annulée » si un joueur l'a arrêtée. Elle ne compte dans aucune autre statistique.

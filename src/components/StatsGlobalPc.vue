@@ -7,6 +7,7 @@ import StatsBidding from './StatsBidding.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsGames from './StatsGames.vue'
+import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 /**
@@ -314,6 +315,7 @@ const clouds = computed(() => {
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="playerRows" kind="player" />
+      <StatsLevel :archives="archives" />
 
       <h2 class="mt-7 mb-2.5 font-display text-xl font-normal">Belotes, impasses, étoiles et réflexion</h2>
       <div class="grid grid-cols-4 gap-4">

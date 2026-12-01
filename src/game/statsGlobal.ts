@@ -9,6 +9,7 @@ import { RULES } from './rules'
 import { type TakeStrength, panacheOf } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
 import { type Timing, addTiming, average } from './stats'
+import { withSupport } from './statsDealLog'
 import {
   type Gaps,
   type BidDistribution,
@@ -75,6 +76,18 @@ export interface Line {
   /** Plis ramassés (par le joueur, ou par le duo), sur les plis joués des parties qui les comptent. */
   tricks: number
   tricksPlayed: number
+  /** Série en cours, dans l'ordre des parties : positive en victoires, négative en défaites */
+  streak: number
+  /** Plus longues séries de victoires et de défaites */
+  bestStreak: number
+  worstStreak: number
+  /**
+   * Soutien du partenaire (voir `supportOf`) : donnes où une couleur du partenaire était en
+   * jeu quand il a parlé, et celles où il l'a annoncée à son tour. Un duo réunit ses deux
+   * joueurs : c'est la façon dont les deux « se trouvent ».
+   */
+  supportChances: number
+  supports: number
 }
 
 /** Un capot ou une générale : la générale (ENC-9) n'a pas le drapeau capot, mais vaut plus que 170. */
@@ -93,8 +106,7 @@ const averageOf = (l: number[]): number | null =>
  */
 function addGame(
   line: Line,
-  bids: number[],
-  scores: number[],
+  { bids, scores, results }: Acc,
   a: Archive,
   side: PlayerId[],
   against: PlayerId[],
@@ -102,6 +114,7 @@ function addGame(
 ): void {
   line.games += 1
   if (a.winner === team) line.won += 1
+  results.push(a.winner === team)
   line.deals += a.deals
   // Une partie gagnée compte pour l'objectif + 10 (1010 en 1000) : le surplus de la
   // dernière donne n'est que le hasard du contrat qui a fini la partie.
@@ -118,6 +131,8 @@ function addGame(
     line.coinchesWon += p.coinchesWon ?? 0
     line.bigTakes += p.detail.filter(isBigTake).length
     line.bigMade += p.detail.filter((d) => isBigTake(d) && d.isMade).length
+    line.supportChances += p.support?.chances ?? 0
+    line.supports += p.support?.given ?? 0
     bids.push(...numberedBids(p))
   }
   // Une donne gagnée : un contrat tenu par son camp, ou un contrat chuté par l'adversaire.
@@ -151,14 +166,45 @@ const emptyLine = (): Line => ({
   bigMade: 0,
   tricks: 0,
   tricksPlayed: 0,
+  streak: 0,
+  bestStreak: 0,
+  worstStreak: 0,
+  supportChances: 0,
+  supports: 0,
 })
 
-/** Score moyen, pire score et enchère moyenne, une fois toutes les parties ajoutées. */
-const closeLine = <T extends Line>(line: T, scores: number[], bids: number[]): T => ({
+/** Ce qu'une ligne garde en route : contrats chiffrés, scores et résultats, dans l'ordre des parties. */
+interface Acc {
+  bids: number[]
+  scores: number[]
+  results: boolean[]
+}
+const emptyAcc = (): Acc => ({ bids: [], scores: [], results: [] })
+
+/** Les séries d'une suite de résultats : celle en cours (signée), la meilleure, la pire. */
+export function streaksOf(results: boolean[]): { streak: number; bestStreak: number; worstStreak: number } {
+  let streak = 0
+  let bestStreak = 0
+  let worstStreak = 0
+  for (const won of results) {
+    streak = won ? Math.max(streak, 0) + 1 : Math.min(streak, 0) - 1
+    bestStreak = Math.max(bestStreak, streak)
+    worstStreak = Math.max(worstStreak, -streak)
+  }
+  return { streak, bestStreak, worstStreak }
+}
+
+/** Les parties dans l'ordre où elles se sont jouées, pour les séries. */
+const chronological = (archives: Archive[]): Archive[] =>
+  [...archives].sort((x, y) => x.finishedAt - y.finishedAt)
+
+/** Score moyen, pire score, enchère moyenne et séries, une fois toutes les parties ajoutées. */
+const closeLine = <T extends Line>(line: T, { scores, bids, results }: Acc): T => ({
   ...line,
   averageScore: averageOf(scores) ?? 0,
   worstScore: scores.length ? Math.min(...scores) : null,
   averageBid: averageOf(bids),
+  ...streaksOf(results),
 })
 
 /** Le classement des pages Duos et Joueurs : parties gagnées, puis bilan par donne. */
@@ -184,9 +230,9 @@ export function pairsOf(a: Archive): [Pair, Pair] {
 }
 
 export function duoStats(archives: Archive[]): DuoStats[] {
-  const out = new Map<string, { d: DuoStats; scores: number[]; bids: number[] }>()
+  const out = new Map<string, { d: DuoStats; acc: Acc }>()
 
-  for (const a of archives) {
+  for (const a of chronological(archives)) {
     const [pairA, pairB] = pairsOf(a)
     const sides: [Pair, Pair, 0 | 1][] = [
       [pairA, pairB, 0],
@@ -197,15 +243,15 @@ export function duoStats(archives: Archive[]): DuoStats[] {
       const key = pairKey(pair)
       let acc = out.get(key)
       if (!acc) {
-        acc = { d: { ...emptyLine(), pair, against: [] }, scores: [], bids: [] }
+        acc = { d: { ...emptyLine(), pair, against: [] }, acc: emptyAcc() }
         out.set(key, acc)
       }
       if (!acc.d.against.some((x) => pairKey(x) === pairKey(against))) acc.d.against.push(against)
-      addGame(acc.d, acc.bids, acc.scores, a, pair, against, team)
+      addGame(acc.d, acc.acc, a, pair, against, team)
     }
   }
 
-  return byWinRate([...out.values()].map(({ d, scores, bids }) => closeLine(d, scores, bids)))
+  return byWinRate([...out.values()].map(({ d, acc }) => closeLine(d, acc)))
 }
 
 export interface PlayerStats extends Line {
@@ -230,8 +276,7 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
 
   return byWinRate(
     playersOf(archives).map((player) => {
-      const scores: number[] = []
-      const bids: number[] = []
+      const acc = emptyAcc()
       const base = {
         ...emptyLine(),
         player,
@@ -245,11 +290,11 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
       }
       let bidTiming: Timing = { total: 0, n: 0, max: 0 }
       let cardTiming: Timing = { total: 0, n: 0, max: 0 }
-      for (const a of archives) {
+      for (const a of chronological(archives)) {
         const p = a.players[player]
         if (!p) continue
         const team = teamOfPlayer(player, a.seating)
-        addGame(base, bids, scores, a, [player], teamOf(a, team === 0 ? 1 : 0), team)
+        addGame(base, acc, a, [player], teamOf(a, team === 0 ? 1 : 0), team)
         base.downs += p.downs
         if (p.thinkTime) {
           bidTiming = addTiming(bidTiming, p.thinkTime.bids)
@@ -264,7 +309,7 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
       }
 
       return {
-        ...closeLine(base, scores, bids),
+        ...closeLine(base, acc),
         panache: panacheOf(player, every),
         bidTime: average(bidTiming),
         cardTime: average(cardTiming),
@@ -361,6 +406,14 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
     finessesFailed: a.finessesFailed + b.finessesFailed,
     detail: lists(a.detail, b.detail),
     ...(a.tricks !== undefined || b.tricks !== undefined ? { tricks: sum(a.tricks, b.tricks) } : {}),
+    ...(a.support || b.support
+      ? {
+          support: {
+            chances: sum(a.support?.chances, b.support?.chances),
+            given: sum(a.support?.given, b.support?.given),
+          },
+        }
+      : {}),
     ...(a.thinkTime || b.thinkTime
       ? {
           thinkTime: {
@@ -404,9 +457,12 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
   }
 }
 
-/** Les archives vues par les statistiques globales : bots regroupés par niveau. */
+/**
+ * Les archives vues par les statistiques globales : le soutien de chacun calculé (il faut
+ * encore savoir quel bot était le partenaire de qui), puis les bots regroupés par niveau.
+ */
 export function groupBots(archives: Archive[]): Archive[] {
-  return archives.map((a) => {
+  return archives.map(withSupport).map((a) => {
     if (!a.seating.some(isBotId)) return a
     const players: Record<PlayerId, PlayerArchive> = {}
     for (const [p, v] of Object.entries(a.players)) {
