@@ -252,6 +252,132 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // --- L'enculette (docs/ENCULETTE.md) : trois joueurs, à part de la coinche.
+    //
+    // Les cartes de la donne en cours vivent dans le document de la partie (`plays`) :
+    // chaque carte est posée dans une transaction qui relit tout. Comme pour la coinche,
+    // ces règles empêchent de lire la main d'un autre, d'usurper un siège, de réécrire le
+    // journal ou de détruire quoi que ce soit ; un joueur assis qui bricole depuis la
+    // console peut encore fausser sa partie, faute de serveur pour rejouer chaque coup.
+    function enc(code) {
+      return get(/databases/$(database)/documents/enculettes/$(code)).data;
+    }
+    function encAfter(code) {
+      return getAfter(/databases/$(database)/documents/enculettes/$(code)).data;
+    }
+    function encPlayer(code) {
+      return request.auth != null && request.auth.uid in enc(code).seatedUids;
+    }
+    function encHolds(code, p) {
+      return request.auth != null && p in enc(code).seats && enc(code).seats[p].uid == request.auth.uid;
+    }
+    // Une arrivée : un siège libre pour soi ; le troisième fixe les places et le donneur.
+    function encSeat() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let k = d.lastSeat;
+      return changed().hasOnly(['seats', 'seatedUids', 'lastSeat', 'seating', 'dealer', 'totals', 'eventSeq'])
+             && o.phase == 'lobby'
+             && !(k in o.seats)
+             && d.seats.diff(o.seats).affectedKeys() == [k].toSet()
+             && d.seats[k].keys().hasOnly(['uid'])
+             && d.seats[k].uid == request.auth.uid
+             && d.seats.size() <= 3
+             && d.seatedUids.toSet() == o.seatedUids.toSet().union([request.auth.uid].toSet())
+             && d.eventSeq > o.eventSeq && d.eventSeq <= o.eventSeq + 2
+             && (!changed().hasAny(['seating', 'dealer', 'totals'])
+                 || (o.seating == null
+                     && d.seating is list && d.seating.size() == 3
+                     && d.seating.toSet() == d.seats.keys().toSet()
+                     && d.dealer == d.seating[0]));
+    }
+    // La limite, au salon, avant la première donne.
+    function encTarget(code) {
+      return encPlayer(code)
+             && changed().hasOnly(['target'])
+             && resource.data.phase == 'lobby'
+             && resource.data.dealNumber == 0
+             && request.resource.data.target in [500, 1000];
+    }
+    // Le cours de la partie : une donne qui commence, une carte de plus, ou l'annulation.
+    function encProgress(code) {
+      let d = request.resource.data;
+      let o = resource.data;
+      return encPlayer(code)
+             && changed().hasOnly(['phase', 'dealNumber', 'dealer', 'plays', 'totals', 'history', 'winners', 'eventSeq'])
+             && !(o.phase in ['finished', 'cancelled'])
+             && d.eventSeq > o.eventSeq && d.eventSeq <= o.eventSeq + 3
+             && d.history.size() >= o.history.size() && d.history.size() <= o.history.size() + 1
+             && (
+               // une donne distribuée
+               (o.phase in ['lobby', 'scoring'] && o.seating != null
+                 && d.dealNumber == o.dealNumber + 1 && d.phase == 'playing' && d.plays.size() == 0)
+               // une carte posée (et, à la huitième levée, la donne décomptée)
+               || (o.phase == 'playing' && d.dealNumber == o.dealNumber
+                 && d.plays.size() == o.plays.size() + 1 && d.plays.size() <= 24
+                 && d.phase in ['playing', 'scoring', 'finished'])
+               // l'annulation
+               || (d.phase == 'cancelled' && changed().hasOnly(['phase', 'eventSeq']))
+             );
+    }
+
+    match /enculettes/{code} {
+      allow read:   if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.seatedUids == [request.auth.uid]
+                    && request.resource.data.seats.size() == 1
+                    && request.resource.data.seats[request.resource.data.creatorId].uid == request.auth.uid
+                    && request.resource.data.phase == 'lobby'
+                    && request.resource.data.seating == null
+                    && request.resource.data.dealNumber == 0
+                    && request.resource.data.plays.size() == 0
+                    && request.resource.data.history.size() == 0
+                    && request.resource.data.target in [500, 1000]
+                    && request.resource.data.eventSeq == 1;
+      allow update: if request.auth != null && (encSeat() || encTarget(code) || encProgress(code));
+      allow delete: if false;
+
+      // Distribuer : un joueur assis, dans la transaction qui ouvre la donne suivante.
+      function encDealing() {
+        return encPlayer(code) && encAfter(code).dealNumber == enc(code).dealNumber + 1;
+      }
+
+      // Chacun ne lit que sa main, et ne peut qu'en retirer une carte, celle qu'il pose.
+      match /hands/{playerId} {
+        allow read:   if encHolds(code, playerId);
+        allow create: if encDealing();
+        allow update: if encDealing()
+                      || (encHolds(code, playerId)
+                          && enc(code).phase == 'playing'
+                          && request.resource.data.keys().hasOnly(['cards'])
+                          && resource.data.cards.toSet().hasAll(request.resource.data.cards.toSet())
+                          && request.resource.data.cards.size() == resource.data.cards.size() - 1);
+        allow delete: if false;
+      }
+
+      // La donne distribuée : scellée jusqu'à la fin de la partie.
+      match /deals/{number} {
+        allow read:   if request.auth != null && enc(code).phase == 'finished';
+        allow create: if encDealing() && int(number) == encAfter(code).dealNumber;
+        allow update, delete: if false;
+      }
+
+      // Le journal : append-only. Un événement prend un numéro que la partie vient
+      // d'allouer, et un joueur n'écrit qu'en son propre nom.
+      match /events/{id} {
+        allow read:   if encPlayer(code);
+        allow create: if request.auth != null
+                      && request.auth.uid in encAfter(code).seatedUids
+                      && request.resource.data.seq <= encAfter(code).eventSeq
+                      && (!exists(/databases/$(database)/documents/enculettes/$(code))
+                          || request.resource.data.seq > enc(code).eventSeq)
+                      && (!('player' in request.resource.data)
+                          || (request.resource.data.player in encAfter(code).seats
+                              && encAfter(code).seats[request.resource.data.player].uid == request.auth.uid));
+        allow update, delete: if false;
+      }
+    }
+
     // Le condensé de fin de partie, écrit une fois, par un joueur, une fois la partie finie.
     match /archives/{code} {
       allow read:   if request.auth != null;

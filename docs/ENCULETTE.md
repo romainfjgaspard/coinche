@@ -29,9 +29,34 @@ Un second mode de jeu, à **trois**, chacun pour soi. Règles données par Romai
 - Dès qu'un joueur dépasse la limite à la fin d'une donne, la partie s'arrête.
 - Le joueur qui a **le moins de points** gagne. ✱ À égalité, la victoire est **partagée**.
 
+## En ligne
+
+- **Accueil** : « Créer une enculette (à trois) » ; on la rejoint avec son code comme une coinche (l'accueil reconnaît le jeu au code). Le troisième arrivé fixe les places, tirées au sort, et le premier donneur.
+- **Salon** : la limite (500 ou 1000), le lien à partager, « Distribuer ».
+- **Table** : les deux autres en haut (à gauche celui qui joue après moi), le pli au milieu avec l'atout (ou « sans atout »), ma main en bas, mes cartes jouables relevées. Quand je ne peux pas fournir et qu'il n'y a pas encore d'atout, l'écran prévient que ma carte va le choisir.
+- **Décompte** après chaque donne, puis « Donne suivante » ; **fin de partie** avec le ou les gagnants ; **feuille de scores** dépliable.
+
+### Données (`src/firebase/enculette.ts`)
+
+Collection `enculettes/{code}`, à part de la coinche (`games`), avec ses propres règles dans `firestore.rules`. Les codes ne se chevauchent pas : une enculette n'en prend qu'un libre dans les deux collections.
+
+| Champ | Contenu |
+|---|---|
+| `seats`, `seatedUids` | joueur → compte anonyme qui l'occupe ; trois au plus |
+| `seating`, `dealer` | les trois places et le donneur, fixés à l'arrivée du troisième |
+| `phase` | `lobby`, `playing`, `scoring`, `finished`, `cancelled` |
+| `plays` | les cartes posées dans la donne en cours, dans l'ordre : l'état de la donne, atout compris, s'en déduit |
+| `totals`, `history`, `winners` | les points de chacun, le résumé de chaque donne, les gagnants |
+| `target`, `eventSeq` | la limite ; le dernier numéro du journal |
+
+Sous-collections : `hands/{joueur}` (lisible par son seul occupant, qui ne peut qu'en retirer une carte), `deals/{n}` (la donne distribuée, scellée jusqu'à la fin), `events` (journal append-only : `created`, `joined`, `seating_set`, `deal_started`, `card_played`, `deal_done`, `game_over`, `cancelled`).
+
+Une carte se pose en **une seule transaction** : relire la partie et sa main, vérifier le tour et le coup avec le moteur, retirer la carte, fermer le pli et au huitième la donne (décompte, totaux, fin de partie), écrire le journal. Deux joueurs en même temps : la transaction du second se rejoue sur l'état neuf.
+
 ## Plan
 
-1. Moteur pur, testé (cette page, `src/enculette/engine.ts`).
-2. Partie en ligne : création depuis le salon (trois places), table à trois sur téléphone et PC, feuille de scores. Parties dans une collection Firestore à part.
-3. Bots.
-4. Archives et statistiques.
+1. Moteur pur, testé (`src/enculette/engine.ts`).
+2. Partie en ligne (ci-dessus).
+3. Archives et statistiques.
+
+Pas de bots : Romain n'en veut pas (décision du 01/12/2026). On joue à trois humains.

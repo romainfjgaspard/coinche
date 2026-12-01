@@ -7,11 +7,14 @@ import { nameOf, useRoster } from '../stores/roster'
 import { LAST_CODE_KEY } from '../stores/session'
 import { NAME_MAX } from '../firebase/players'
 import { type LiveGame, readLiveGames } from '../firebase/game'
+import { isEnculette } from '../firebase/enculette'
+import { useEnculette } from '../stores/enculette'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useFitZoom } from '../composables/useFitZoom'
 
 const session = useSession()
+const enc = useEnculette()
 const roster = useRoster()
 onMounted(() => void roster.load())
 /** Les parties en cours : un appui remplit le code, plus besoin de se le dicter. */
@@ -65,7 +68,17 @@ function remove(p: PlayerId): void {
   if (chosen.value === p) chosen.value = null
 }
 /** Créer ou rejoindre prend plusieurs allers-retours avec la base : on le montre. */
-const pendingAction = ref<'create' | 'join' | null>(null)
+const pendingAction = ref<'create' | 'join' | 'enculette' | null>(null)
+/** Le code tapé est celui d'une enculette : « Rejoindre » mène à sa table à trois. */
+const encFound = ref(false)
+async function createEnculette(): Promise<void> {
+  pendingAction.value = 'enculette'
+  try {
+    await enc.create(chosen.value!)
+  } finally {
+    pendingAction.value = null
+  }
+}
 async function create(): Promise<void> {
   pendingAction.value = 'create'
   try {
@@ -77,7 +90,8 @@ async function create(): Promise<void> {
 async function joinGame(): Promise<void> {
   pendingAction.value = 'join'
   try {
-    await session.join(cleanCode.value, chosen.value!)
+    if (encFound.value) await enc.join(cleanCode.value, chosen.value!)
+    else await session.join(cleanCode.value, chosen.value!)
   } finally {
     pendingAction.value = null
   }
@@ -94,7 +108,14 @@ watch(
   async (value) => {
     const fromMemory = prefilled
     prefilled = false
+    encFound.value = false
     if (value.length !== 4) return
+    // Une enculette se rejoint par le même code : on la reconnaît avant de chercher une coinche.
+    encFound.value = await isEnculette(value).catch(() => false)
+    if (encFound.value) {
+      session.error = null
+      return
+    }
     await session.peek(value)
     if (fromMemory && !session.game && cleanCode.value === value) {
       code.value = ''
@@ -117,10 +138,13 @@ const teamClass = (p: PlayerId): string => (team(p) === 1 ? 'text-them' : 'text-
 const avatarClass = (p: PlayerId): string => (team(p) === 1 ? 'bg-them' : 'bg-gold')
 
 /** La partie regardée : on grise qui y est déjà assis, et tout le monde si elle est pleine. */
-const watched = computed(() => cleanCode.value.length === 4 && session.game !== null && !gameOver.value)
+const watched = computed(
+  () => !encFound.value && cleanCode.value.length === 4 && session.game !== null && !gameOver.value,
+)
 /** Un code pré-rempli peut viser une partie finie : elle ne doit griser personne. */
 const gameOver = computed(
   () =>
+    !encFound.value &&
     cleanCode.value.length === 4 &&
     (session.game?.phase === 'finished' || session.game?.phase === 'cancelled'),
 )
@@ -373,6 +397,19 @@ async function add(): Promise<void> {
       >
         {{ pendingAction === 'create' ? 'Création de la partie…' : 'Créer une nouvelle partie' }}
       </button>
+      <!-- L'enculette : à trois, chacun pour soi (docs/ENCULETTE.md) -->
+      <button
+        type="button"
+        :disabled="!chosen || enc.busy"
+        class="mt-2 h-[46px] cursor-pointer rounded-xl border border-white/15 text-sm font-medium text-mist transition enabled:hover:border-white/35 enabled:hover:bg-white/5 disabled:cursor-default disabled:opacity-40"
+        @click="createEnculette"
+      >
+        {{ pendingAction === 'enculette' ? 'Création de l’enculette…' : 'Créer une enculette (à trois)' }}
+      </button>
+      <p v-if="encFound && cleanCode.length === 4" class="mt-1.5 text-xs text-sage">
+        {{ cleanCode }} est une enculette : trois joueurs, chacun pour soi.
+      </p>
+      <p v-if="enc.error" class="mt-1.5 text-xs text-[#f0a293]">{{ enc.error }}</p>
 
       <!-- Les liens, l'un sous l'autre et centrés. Soulignés : on voit tout de suite que ce sont des liens. -->
       <div class="mt-5 flex flex-col items-center gap-2.5">
