@@ -4,7 +4,7 @@
  * Les duos, les joueurs, la réussite par palier et le panache.
  */
 import { duration } from '../game/display'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
 import {
@@ -14,8 +14,6 @@ import {
   globalGaps,
   playersOf,
   playerStats,
-  pairsPlayed,
-  byTier,
   globalRoles,
   globalTimes,
 } from '../game/statsGlobal'
@@ -31,6 +29,7 @@ import StatsGames from './StatsGames.vue'
 import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
+import StatsTiers from './StatsTiers.vue'
 
 const session = useSession()
 // Rechargé à chaque ouverture : une partie finie depuis la dernière visite doit apparaître.
@@ -121,37 +120,6 @@ const details = computed(() =>
   }),
 )
 
-/** Filtre du graphe par palier : tous, un duo, ou un joueur. */
-/** Le choix est retenu par son nom : la liste des joueurs dépend des archives chargées. */
-const choice = ref('Tous')
-const filters = computed(() => {
-  const who = playersOf(archives.value)
-  return [
-    { name: 'Tous', players: who },
-    ...pairsPlayed(archives.value).map((p) => ({ name: pairName(p), players: [...p] })),
-    ...who.map((p) => ({ name: name(p), players: [p] })),
-  ]
-})
-const filter = computed(() => filters.value.find((f) => f.name === choice.value) ?? filters.value[0])
-
-const tiers = computed(() => {
-  const rows = byTier(archives.value, filter.value.players)
-  const max = Math.max(1, ...rows.map((l) => l.madeGaps + l.downs))
-  return rows.map((l) => {
-    const t = l.madeGaps + l.downs
-    return {
-      tier: l.tier === 'capot' ? 'capot' : String(l.tier),
-      total: t,
-      pct: t ? Math.round((l.madeGaps / t) * 100) : null,
-      height: t ? `${Math.max(30, Math.round((t / max) * 150))}px` : '10px',
-      shareMade: l.madeGaps,
-      shareDown: l.downs,
-      // Encre sombre sur la part dorée, claire quand elle est trop courte
-      ink: l.madeGaps / t > 0.28 ? '#0a2a1f' : '#cfe0d8',
-    }
-  })
-})
-
 const panaches = computed(() => {
   const withBelote = players.value.filter((j) => j.panache !== null)
   const max = Math.max(10, ...withBelote.map((j) => Math.abs(j.panache!)))
@@ -197,6 +165,7 @@ const panaches = computed(() => {
             <StatsPodium :rows="duoRows" kind="duo" phone />
             <h2 class="mt-6 mb-2 font-display text-xl">Duo par duo</h2>
             <StatsLines :rows="duoRows" kind="duo" phone />
+            <StatsTiers :archives="archives" kind="duo" phone />
           </section>
 
           <section v-if="view === 'players'">
@@ -227,63 +196,14 @@ const panaches = computed(() => {
             </div>
           </section>
 
-          <section v-if="view === 'players'">
-            <h2 class="mt-6 mb-1 font-display text-xl">Jusqu'où chacun peut monter</h2>
-            <p class="mb-2 text-[13px] text-sage">
-              Hauteur de la barre = contrats pris à ce palier · part dorée = contrats passés
-            </p>
-            <div class="flex flex-wrap gap-1.5 rounded-xl border border-white/8 bg-white/5 p-2">
-              <button
-                v-for="f in filters"
-                :key="f.name"
-                type="button"
-                class="rounded-full border px-2.5 py-1 text-[13px]"
-                :class="
-                  filter.name === f.name
-                    ? 'border-gold bg-gold/20 font-semibold text-gold'
-                    : 'border-white/15 text-mist'
-                "
-                @click="choice = f.name"
-              >
-                {{ f.name }}
-              </button>
-            </div>
-            <div v-if="tiers.length" class="mt-3 flex items-end gap-1.5">
-              <div v-for="p in tiers" :key="p.tier" class="flex grow flex-col items-center">
-                <div class="flex items-end" style="height: 150px">
-                  <div
-                    v-if="p.total"
-                    class="relative flex w-6 flex-col gap-0.5"
-                    :style="{ height: p.height }"
-                    :title="`${p.shareMade} réussis sur ${p.total}`"
-                  >
-                    <div class="rounded-t bg-[#5d7a70]" :style="{ flexGrow: p.shareDown }"></div>
-                    <div class="rounded-b bg-gold" :style="{ flexGrow: p.shareMade }"></div>
-                    <span
-                      class="absolute inset-x-0 bottom-0.5 text-center text-[11px] font-bold"
-                      :style="{ color: p.ink }"
-                      >{{ p.pct }}</span
-                    >
-                  </div>
-                  <div
-                    v-else
-                    class="w-6 rounded border border-dashed border-white/20"
-                    style="height: 10px"
-                    title="jamais pris"
-                  ></div>
-                </div>
-                <span class="mt-1 text-[11px] font-semibold">{{ p.tier }}</span>
-                <span class="text-[11px] text-dusk">{{ p.total }}</span>
-              </div>
-            </div>
-            <p v-else class="text-[15px] text-sage">Aucune prise pour cette sélection.</p>
-          </section>
+          <StatsTiers v-if="view === 'players'" :archives="archives" kind="player" phone />
 
           <section v-if="view === 'players'">
             <h2 class="mt-6 mb-1 font-display text-xl">Le panache</h2>
             <p class="mb-3 text-[13px] leading-relaxed text-sage">
-              Écart moyen entre ce qu'un joueur annonce et ce que <em>les autres</em> annoncent avec une main
-              de force comparable.
+              Écart moyen entre ce qu'un joueur annonce au-delà du minimum (80, ou 10 de plus que la dernière
+              annonce adverse) et ce que <em>les autres</em> annoncent au-delà du minimum avec une main de
+              force comparable. Capots et générales à part.
             </p>
             <div v-if="panaches.length" class="flex flex-col gap-2">
               <div v-for="p in panaches" :key="p.name" class="flex items-center gap-2.5">

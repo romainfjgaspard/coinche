@@ -8,7 +8,7 @@
 import type { Archive, Support } from './archive'
 import type { BiddingEntry } from './bidding'
 import { SUITS, type Suit } from './cards'
-import { type PlayerId, partnerOf } from './players'
+import { type PlayerId, partnerOf, teamOfPlayer } from './players'
 
 // ——— Soutien du partenaire ————————————————————————————————————————————————
 
@@ -57,14 +57,51 @@ export function supportOf(a: Archive): Map<PlayerId, Support> {
   return out
 }
 
-/** L'archive avec le soutien de chaque joueur, avant le regroupement des bots. */
-export function withSupport(a: Archive): Archive {
+// ——— Le minimum à annoncer ——————————————————————————————————————————————————
+
+/**
+ * Le minimum que le preneur pouvait annoncer quand il a fait son annonce finale : 80, ou
+ * 10 de plus que la plus haute annonce adverse avant elle. Monter de 80 à 150 parce que
+ * l'adversaire a dit 140 n'a rien d'audacieux : le panache se mesure au-delà de ce minimum.
+ */
+export function floorOf(a: Archive, dealNumber: number, taker: PlayerId): number | null {
+  const d = a.dealLog?.find((x) => x.dealNumber === dealNumber)
+  if (!d) return null
+  const team = teamOfPlayer(taker, a.seating)
+  let last = -1
+  d.bids.forEach((b, i) => {
+    if (b.player === taker && (b.kind === 'contract' || b.kind === 'capot' || b.kind === 'generale')) last = i
+  })
+  if (last < 0) return null
+  let opponents = 0
+  for (const b of d.bids.slice(0, last))
+    if (b.kind === 'contract' && teamOfPlayer(b.player, a.seating) !== team)
+      opponents = Math.max(opponents, b.value)
+  return opponents ? opponents + 10 : 80
+}
+
+/**
+ * L'archive avec ce que les statistiques tirent du résumé des donnes et qui dépend du
+ * placement exact : le soutien de chacun, et le minimum de chaque prise. À faire avant le
+ * regroupement des bots, qui ne sait plus quel bot était le partenaire de qui.
+ */
+export function withDealLog(a: Archive): Archive {
   if (!a.dealLog) return a
   const support = supportOf(a)
   return {
     ...a,
     players: Object.fromEntries(
-      Object.entries(a.players).map(([p, v]) => [p, support.has(p) ? { ...v, support: support.get(p) } : v]),
+      Object.entries(a.players).map(([p, v]) => [
+        p,
+        {
+          ...v,
+          ...(support.has(p) ? { support: support.get(p) } : {}),
+          detail: v.detail.map((d) => {
+            const floor = floorOf(a, d.deal, p)
+            return floor === null ? d : { ...d, floor }
+          }),
+        },
+      ]),
     ),
   }
 }

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * Points faits comparés à l'annonce, pour le preneur : de combien il dépasse quand il
- * réussit, de combien il manque quand il chute. Un tableau, et la distribution en courbes.
+ * réussit (barre verte, à droite), de combien il manque quand il chute (barre orange, à
+ * gauche). Deux barres par joueur, sur une même échelle : simple à lire, même avec peu
+ * de contrats (le nombre est écrit à côté de chaque moyenne).
  */
 import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
-import { GAP_BOUNDS, type Gaps, histogram, gapLabel, averageOf } from '../game/statsBidding'
+import { type Gaps, averageOf } from '../game/statsBidding'
 import { nameOf } from '../stores/roster'
-import DistributionCurves, { type CurveSeries } from './DistributionCurves.vue'
 
 const props = defineProps<{
   players: PlayerId[]
@@ -15,67 +16,83 @@ const props = defineProps<{
   gaps: Map<PlayerId, Gaps>
 }>()
 
-const signed = (v: number | null): string => (v === null ? '—' : `${v > 0 ? '+' : ''}${Math.round(v)}`)
-const rows = computed(() =>
-  props.players
+const GOOD = '#52a884'
+const BAD = '#cc6b4a'
+
+const signed = (v: number): string => {
+  const r = Math.round(v)
+  return r === 0 ? '0' : `${r > 0 ? '+' : '−'}${Math.abs(r)}`
+}
+
+const rows = computed(() => {
+  const list = props.players
     .map((p) => ({ p, e: props.gaps.get(p) }))
-    .filter((x): x is { p: PlayerId; e: Gaps } => Boolean(x.e && x.e.madeGaps.length + x.e.downs.length > 0)),
-)
-const categories = computed(() => histogram([], GAP_BOUNDS, gapLabel).map((t) => t.label))
-/** Tranches de 10 centrées : « +0 » va de 0 à 9, son centre est à l'indice de la tranche. */
-const position = (v: number): number => Math.min(GAP_BOUNDS.length - 1, Math.max(0, (v + 45) / 10))
-const series = computed<CurveSeries[]>(() =>
-  rows.value.map(({ p, e }) => {
-    const everyone = [...e.madeGaps, ...e.downs]
-    const avg = averageOf(everyone)
-    return {
-      id: p,
-      name: nameOf(p),
-      color: props.colors[p],
-      values: histogram(everyone, GAP_BOUNDS, gapLabel).map((t) => t.share),
-      average: avg === null ? null : position(avg),
-      note: `moy. ${signed(avg)}`,
-    }
-  }),
-)
+    .filter((x): x is { p: PlayerId; e: Gaps } => Boolean(x.e && x.e.madeGaps.length + x.e.downs.length > 0))
+    .map(({ p, e }) => ({ p, made: averageOf(e.madeGaps), down: averageOf(e.downs), e }))
+  const max = Math.max(10, ...list.flatMap((r) => [Math.abs(r.made ?? 0), Math.abs(r.down ?? 0)]))
+  /** Le plus grand écart prend 30 % de la ligne de chaque côté : la place restante est pour l'étiquette. */
+  const share = (v: number): string => `${((Math.abs(v) / max) * 30).toFixed(1)}%`
+  return list.map((r) => ({
+    id: r.p,
+    name: nameOf(r.p),
+    color: props.colors[r.p],
+    made: r.made === null ? null : { width: share(r.made), label: signed(r.made), n: r.e.madeGaps.length },
+    down: r.down === null ? null : { width: share(r.down), label: signed(r.down), n: r.e.downs.length },
+  }))
+})
 </script>
 
 <template>
   <section>
     <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Écart à l'annonce</h2>
-    <p class="mb-2 text-[13px] lg:text-xs text-sage">
-      Points faits par le preneur (cartes, dix de der, belote) moins son annonce. Capots et générales à part.
+    <p class="mb-3 text-[13px] text-sage lg:text-xs">
+      Points faits par le preneur (cartes, dix de der, belote) moins son annonce, en moyenne : à droite quand
+      il réussit, à gauche quand il chute. Entre parenthèses, le nombre de contrats. Capots et générales à
+      part.
     </p>
-    <p v-if="!rows.length" class="py-3 text-center text-[15px] lg:text-sm text-sage">
+    <p v-if="!rows.length" class="py-3 text-center text-[15px] text-sage lg:text-sm">
       Aucun contrat joué pour l'instant.
     </p>
-    <template v-else>
-      <table class="w-full border-collapse text-[15px] lg:text-[13px] tabular-nums">
-        <thead>
-          <tr class="text-[13px] lg:text-xs text-sage">
-            <th class="pb-1 text-left font-semibold">Preneur</th>
-            <th class="pb-1 text-right font-semibold">Réussis</th>
-            <th class="pb-1 text-right font-semibold">Chutés</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="{ p, e } in rows" :key="p" class="border-t border-white/8">
-            <td class="py-1.5 font-semibold" :style="{ color: colors[p] }">{{ nameOf(p) }}</td>
-            <td class="py-1.5 text-right">
-              {{ signed(averageOf(e.madeGaps)) }}
-              <span class="text-[13px] lg:text-[11px] text-dusk">({{ e.madeGaps.length }})</span>
-            </td>
-            <td class="py-1.5 text-right">
-              {{ signed(averageOf(e.downs)) }}
-              <span class="text-[13px] lg:text-[11px] text-dusk">({{ e.downs.length }})</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="mt-1 text-[13px] lg:text-[11px] text-dusk">Écart moyen (nombre de contrats).</p>
-      <div class="mt-3">
-        <DistributionCurves :series="series" :categories="categories" />
+    <div v-else class="flex flex-col gap-2.5">
+      <div v-for="r in rows" :key="r.id" class="flex items-center gap-2">
+        <span class="w-[72px] shrink-0 truncate text-[15px] font-semibold lg:text-[13px]">
+          <span
+            class="mr-1.5 inline-block size-2 rounded-full align-middle"
+            :style="{ background: r.color }"
+          ></span
+          >{{ r.name }}
+        </span>
+        <div class="relative h-7 grow">
+          <div class="absolute -top-1 -bottom-1 left-1/2 w-px bg-white/25"></div>
+          <div
+            v-if="r.down"
+            class="absolute top-0 right-1/2 mr-px flex h-7 items-center justify-start rounded-l-[4px]"
+            :style="{ width: r.down.width, background: BAD }"
+            :title="`${r.down.n} contrats chutés`"
+          ></div>
+          <span
+            v-if="r.down"
+            class="absolute top-1/2 -translate-y-1/2 pr-1.5 text-[13px] font-semibold whitespace-nowrap tabular-nums lg:text-xs"
+            :style="{ right: `calc(50% + ${r.down.width})` }"
+            >{{ r.down.label }} <span class="font-normal text-dusk">({{ r.down.n }})</span></span
+          >
+          <div
+            v-if="r.made"
+            class="absolute top-0 left-1/2 ml-px h-7 rounded-r-[4px]"
+            :style="{ width: r.made.width, background: GOOD }"
+            :title="`${r.made.n} contrats réussis`"
+          ></div>
+          <span
+            v-if="r.made"
+            class="absolute top-1/2 -translate-y-1/2 pl-1.5 text-[13px] font-semibold whitespace-nowrap tabular-nums lg:text-xs"
+            :style="{ left: `calc(50% + ${r.made.width})` }"
+            >{{ r.made.label }} <span class="font-normal text-dusk">({{ r.made.n }})</span></span
+          >
+        </div>
       </div>
-    </template>
+      <div class="ml-[80px] flex justify-between text-[12px] text-dusk lg:text-[11px]">
+        <span>chuté : il manquait</span><span>réussi : en plus</span>
+      </div>
+    </div>
   </section>
 </template>

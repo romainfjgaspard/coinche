@@ -10,27 +10,18 @@ import StatsGames from './StatsGames.vue'
 import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
+import StatsTiers from './StatsTiers.vue'
 /**
  * Statistiques de toutes les parties, sur grand écran — la maquette validée
  * « Stats — toutes les parties — ordinateur ». Dessinée pour 1920 px ; le parent la
  * met à l'échelle de l'écran.
  */
 import { duration } from '../game/display'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
-import {
-  BID_LEVELS,
-  pairKey,
-  duoStats,
-  playersOf,
-  playerStats,
-  pairsPlayed,
-  byTier,
-  takesWithStrength,
-  takesOf,
-} from '../game/statsGlobal'
-import { SCALE, groupHabit, BAND_WIDTH } from '../game/strength'
+import { pairKey, duoStats, playersOf, playerStats } from '../game/statsGlobal'
+import { SCALE } from '../game/strength'
 import type { Archive } from '../game/archive'
 
 const props = defineProps<{ archives: Archive[]; view: string }>()
@@ -51,7 +42,6 @@ const GOLD = '#d9a441'
 const GOOD = '#52a884'
 const BAD = '#cc6b4a'
 const LIGHT = '#cfe0d8'
-const SLATE = '#5d7a70'
 
 const name = (p: PlayerId): string => nameOf(p)
 const pairName = (p: readonly PlayerId[]): string => p.map(name).join(' & ')
@@ -103,81 +93,10 @@ const details = computed(() =>
   }),
 )
 
-// --- Jusqu'où chacun peut monter
-/** Le choix est retenu par son nom : la liste des joueurs dépend des archives chargées. */
-const choice = ref('Tous')
-const filters = computed(() => {
-  const who = playersOf(props.archives)
-  return [
-    { name: 'Tous', players: who },
-    ...pairsPlayed(props.archives).map((p) => ({ name: pairName(p), players: [...p] })),
-    ...who.map((p) => ({ name: name(p), players: [p] })),
-  ]
-})
-const filter = computed(() => filters.value.find((f) => f.name === choice.value) ?? filters.value[0])
-const tierLabel = (p: (typeof BID_LEVELS)[number]) => (p === 'capot' ? 'CAPOT' : String(p))
-function barItems(who: PlayerId[], height: number, maxRef?: number) {
-  const rows = byTier(props.archives, who)
-  const max = maxRef ?? Math.max(1, ...rows.map((l) => l.madeGaps + l.downs))
-  return rows.map((l) => {
-    const total = l.madeGaps + l.downs
-    const pct = total ? Math.round((l.madeGaps / total) * 100) : 0
-    return {
-      tier: tierLabel(l.tier),
-      total,
-      detail: `${l.madeGaps} / ${total}`,
-      pct: total ? `${pct} %` : '',
-      pctShort: total ? String(pct) : '',
-      // Le pourcentage s'écrit dans la barre : encre sombre sur la part dorée, claire sinon.
-      pctColor: total && l.madeGaps / total > 0.28 ? '#0a2a1f' : LIGHT,
-      hTotal: total ? `${Math.max(30, Math.round((total / max) * height))}px` : '0px',
-      shareMade: l.madeGaps,
-      shareDown: l.downs,
-    }
-  })
-}
-const large = computed(() => barItems(filter.value.players, 300))
 const groupRate = computed(() => {
   const t = players.value.reduce((s, j) => ({ r: s.r + j.made, p: s.p + j.takes }), { r: 0, p: 0 })
   return rate(t.r, t.p)
 })
-const filterSummary = computed(() => {
-  const who = players.value.filter((j) => filter.value.players.includes(j.player))
-  const takes = who.reduce((s, j) => s + j.takes, 0)
-  const made = who.reduce((s, j) => s + j.made, 0)
-  const bids = who.filter((j) => j.averageBid !== null)
-  const avg = bids.length
-    ? Math.round(
-        bids.reduce((s, j) => s + j.averageBid! * j.takes, 0) /
-          Math.max(
-            1,
-            bids.reduce((s, j) => s + j.takes, 0),
-          ),
-      )
-    : null
-  return `${takes} prise${takes > 1 ? 's' : ''} · ${rate(made, takes)} % de réussite · moyenne du groupe ${groupRate.value} %${avg === null ? '' : ` · enchère moyenne ${avg}`}`
-})
-const smallOnes = computed(() => {
-  const maxGlobal = Math.max(
-    1,
-    ...playersOf(props.archives).flatMap((p) => byTier(props.archives, [p]).map((l) => l.madeGaps + l.downs)),
-  )
-  return playersOf(props.archives).map((p) => {
-    const j = players.value.find((x) => x.player === p)
-    const picked = filter.value.players.length === 1 && filter.value.players[0] === p
-    return {
-      id: p,
-      name: name(p),
-      global: j ? `${rate(j.made, j.takes)} %` : '—',
-      // Au-dessus ou au-dessous du groupe : une valeur, donc vert ou orange.
-      color: j && rate(j.made, j.takes) >= groupRate.value ? GOOD : BAD,
-      background: picked ? 'rgba(217,164,65,.1)' : 'rgba(255,255,255,.04)',
-      edge: picked ? 'rgba(217,164,65,.45)' : 'rgba(255,255,255,.08)',
-      barItems: barItems([p], 92, maxGlobal),
-    }
-  })
-})
-
 // --- Le panache
 const panache = computed(() => {
   const withBelote = players.value.filter((j) => j.panache !== null)
@@ -255,35 +174,6 @@ const titles = computed(() => {
   }
   return out
 })
-
-// Nuages : force de la main (4 → 20) en abscisse, annonce (80 → 160) en ordonnée
-const posX = (strength: number) => ((Math.max(4, Math.min(20, strength)) - 4) / 16) * 286 + 2
-const posY = (bid: number) => 138 - ((Math.max(80, Math.min(160, bid)) - 80) / 80) * 132
-const clouds = computed(() => {
-  const every = takesWithStrength(props.archives)
-  const habit = groupHabit(every)
-  const bands = [...habit.keys()].sort((a, b) => a - b)
-  const reference = bands
-    .map((b) => `${posX(b * BAND_WIDTH + BAND_WIDTH / 2).toFixed(1)},${posY(habit.get(b)!).toFixed(1)}`)
-    .join(' ')
-  return playersOf(props.archives).map((p) => {
-    const takes = takesOf(props.archives, p).filter((d) => !d.capot)
-    const strengths = takes.map((d) => d.strength!).sort((a, b) => a - b)
-    const median = strengths.length ? strengths[Math.floor(strengths.length / 2)] : null
-    return {
-      id: p,
-      name: name(p),
-      resume: median === null ? 'pas encore de prise' : `force médiane ${median} · bande de ${BAND_WIDTH}`,
-      reference,
-      points: takes.map((d, i) => ({
-        key: i,
-        left: `${((posX(d.strength!) / 290) * 100).toFixed(1)}%`,
-        top: `${((posY(d.value) / 150) * 100).toFixed(1)}%`,
-        fill: d.isMade ? GOLD : SLATE,
-      })),
-    }
-  })
-})
 </script>
 
 <template>
@@ -301,6 +191,7 @@ const clouds = computed(() => {
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="duoRows" kind="duo" />
+      <StatsTiers :archives="archives" kind="duo" />
     </template>
     <template v-else-if="view === 'players'">
       <StatsPodium :rows="playerRows" kind="player" />
@@ -334,113 +225,7 @@ const clouds = computed(() => {
         </div>
       </div>
 
-      <h2 class="mt-[34px] mb-1 font-display text-xl font-normal">Jusqu'où chacun peut monter</h2>
-      <p class="mb-3 text-[13px] text-sage">
-        Hauteur de la barre = contrats pris à ce palier · part dorée = contrats passés
-      </p>
-      <div
-        class="flex flex-wrap items-center gap-2 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2.5"
-      >
-        <span class="mr-1 text-[11px] tracking-[.06em] text-dusk">AFFICHER</span>
-        <button
-          v-for="f in filters"
-          :key="f.name"
-          type="button"
-          class="cursor-pointer rounded-full border px-3.5 py-1.5 text-[12.5px] transition"
-          :class="
-            filter.name === f.name
-              ? 'border-gold bg-gold/20 font-semibold text-gold'
-              : 'border-white/14 font-medium text-mist hover:border-white/35'
-          "
-          @click="choice = f.name"
-        >
-          {{ f.name }}
-        </button>
-      </div>
-      <div class="mt-[18px] grid grid-cols-[1.5fr_1fr] gap-9">
-        <section>
-          <div class="flex items-baseline gap-3">
-            <h3 class="text-base font-semibold">{{ filter.name }}</h3>
-            <p class="text-[12.5px] text-sage">{{ filterSummary }}</p>
-            <span class="ml-auto flex gap-3.5 text-xs text-mist">
-              <span class="flex items-center gap-1.5"
-                ><span class="size-[11px] rounded-[3px] bg-gold"></span>réussis</span
-              >
-              <span class="flex items-center gap-1.5"
-                ><span class="size-[11px] rounded-[3px] bg-[#5d7a70]"></span>chutés</span
-              >
-            </span>
-          </div>
-          <div class="mt-3 flex items-end gap-2.5">
-            <div v-for="p in large" :key="p.tier" class="flex grow flex-col items-center">
-              <div class="flex h-[300px] items-end">
-                <div
-                  v-if="p.total"
-                  class="relative flex w-[78px] flex-col gap-0.5"
-                  :style="{ height: p.hTotal }"
-                  :title="`${p.detail} contrats tenus`"
-                >
-                  <div class="rounded-t bg-[#5d7a70]" :style="{ flexGrow: p.shareDown }"></div>
-                  <div class="rounded-b bg-gold" :style="{ flexGrow: p.shareMade }"></div>
-                  <span
-                    class="absolute inset-x-0 bottom-[7px] text-center text-sm font-bold"
-                    :style="{ color: p.pctColor }"
-                    >{{ p.pct }}</span
-                  >
-                </div>
-                <div
-                  v-else
-                  class="h-2.5 w-[78px] rounded border border-dashed border-white/20"
-                  title="jamais pris"
-                ></div>
-              </div>
-              <span class="mt-2 text-[13px] font-semibold">{{ p.tier }}</span>
-              <span class="mt-0.5 text-[11px] text-dusk">{{ p.detail }}</span>
-            </div>
-          </div>
-        </section>
-        <section>
-          <h3 class="mb-0.5 text-base font-semibold">
-            {{ playersOf(archives).length === 4 ? 'Les quatre' : 'Chacun' }}, à la même échelle
-          </h3>
-          <p class="mb-2.5 text-xs text-sage">
-            Le nombre inscrit dans chaque barre est le taux de réussite, en pourcentage.
-          </p>
-          <div class="grid grid-cols-2 gap-3">
-            <div
-              v-for="j in smallOnes"
-              :key="j.id"
-              class="rounded-[11px] px-3 py-2.5"
-              :style="{ background: j.background, border: `1px solid ${j.edge}` }"
-            >
-              <div class="flex items-baseline gap-1.5">
-                <span class="grow text-[13px] font-semibold">{{ j.name }}</span>
-                <span class="text-xs font-bold" :style="{ color: j.color }">{{ j.global }}</span>
-              </div>
-              <div class="mt-2 flex items-end gap-1">
-                <div v-for="b in j.barItems" :key="b.tier" class="flex grow flex-col items-center">
-                  <div class="flex h-[100px] items-end">
-                    <div
-                      v-if="b.total"
-                      class="relative flex w-[22px] flex-col gap-0.5"
-                      :style="{ height: b.hTotal }"
-                    >
-                      <div class="rounded-t-[3px] bg-[#5d7a70]" :style="{ flexGrow: b.shareDown }"></div>
-                      <div class="rounded-b-[3px] bg-gold" :style="{ flexGrow: b.shareMade }"></div>
-                      <span
-                        class="absolute inset-x-0 bottom-[3px] text-center text-[9px] font-bold"
-                        :style="{ color: b.pctColor }"
-                        >{{ b.pctShort }}</span
-                      >
-                    </div>
-                  </div>
-                  <span class="mt-1 text-[8px] text-dusk">{{ b.tier }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+      <StatsTiers :archives="archives" kind="player" />
 
       <h2 class="mt-9 mb-1 font-display text-xl font-normal">Le panache</h2>
       <p class="mb-3.5 text-[13px] text-sage">
@@ -449,9 +234,10 @@ const clouds = computed(() => {
         }}
         pour le 9, +{{ SCALE.sideAce }} par as extérieur, +{{ SCALE.extraTrump }} par atout au-delà du
         quatrième, +{{ SCALE.void }} par chicane. Le panache est l'écart moyen entre ce qu'un joueur annonce
-        et ce que le groupe annonce habituellement avec la même main.
+        au-delà du minimum (80, ou 10 de plus que la dernière annonce adverse) et ce que les autres annoncent
+        au-delà du minimum avec une main de même force. Capots et générales à part.
       </p>
-      <div class="grid grid-cols-[1fr_1.6fr] gap-9">
+      <div class="max-w-[720px]">
         <section>
           <h3 class="mb-3 text-[15px] font-semibold">Audacieux ou prudent</h3>
           <p v-if="!panache.length" class="text-sm text-sage">
@@ -487,76 +273,6 @@ const clouds = computed(() => {
               }}</span>
               <span class="text-sm font-semibold">{{ t.who }}</span>
               <span class="grow text-right text-xs text-sage">{{ t.detail }}</span>
-            </div>
-          </div>
-        </section>
-        <section>
-          <div class="flex items-baseline gap-3.5">
-            <h3 class="text-[15px] font-semibold">Ce qu'il lui faut en main pour partir</h3>
-            <span class="ml-auto flex gap-3.5 text-xs text-mist">
-              <span class="flex items-center gap-1.5"
-                ><span class="size-2.5 rounded-full bg-gold"></span>contrat réussi</span
-              >
-              <span class="flex items-center gap-1.5"
-                ><span class="size-2.5 rounded-full bg-[#5d7a70]"></span>contrat chuté</span
-              >
-              <span class="flex items-center gap-1.5">
-                <span class="w-3.5 border-t-2 border-dashed border-mist/60"></span>habitude du groupe
-              </span>
-            </span>
-          </div>
-          <div class="mt-2.5 grid grid-cols-2 gap-3.5">
-            <div
-              v-for="n in clouds"
-              :key="n.id"
-              class="rounded-[11px] border border-white/8 bg-white/4 px-[13px] pt-[11px] pb-[9px]"
-            >
-              <div class="flex items-baseline gap-2">
-                <span class="grow text-[13px] font-semibold">{{ n.name }}</span>
-                <span class="text-[11.5px] text-sage">{{ n.resume }}</span>
-              </div>
-              <div class="mt-2 flex gap-1.5">
-                <div class="flex flex-col justify-between pt-0.5 pb-[18px] text-[9px] text-dusk">
-                  <span>160</span><span>120</span><span>80</span>
-                </div>
-                <div class="grow">
-                  <div class="relative h-[140px]">
-                    <svg
-                      viewBox="0 0 290 150"
-                      width="100%"
-                      height="140"
-                      preserveAspectRatio="none"
-                      class="absolute inset-0"
-                      role="img"
-                      :aria-label="`${n.name} : force de main et hauteur d'annonce`"
-                    >
-                      <g stroke="rgba(255,255,255,.07)" stroke-width="1">
-                        <line x1="0" y1="6" x2="290" y2="6" />
-                        <line x1="0" y1="72" x2="290" y2="72" />
-                        <line x1="0" y1="138" x2="290" y2="138" />
-                      </g>
-                      <polyline
-                        :points="n.reference"
-                        fill="none"
-                        stroke="rgba(207,224,216,.5)"
-                        stroke-width="2"
-                        stroke-dasharray="5 4"
-                        vector-effect="non-scaling-stroke"
-                      />
-                    </svg>
-                    <!-- Les points en HTML : ils restent ronds quelle que soit la largeur -->
-                    <span
-                      v-for="pt in n.points"
-                      :key="pt.key"
-                      class="absolute size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#0a2a1f]"
-                      :style="{ left: pt.left, top: pt.top, background: pt.fill }"
-                    ></span>
-                  </div>
-                  <div class="flex justify-between text-[9px] text-dusk">
-                    <span>main faible</span><span>main forte</span>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>

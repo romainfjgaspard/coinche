@@ -46,6 +46,7 @@ export const bandOf = (strength: number): number => Math.floor(strength / BAND_W
 export interface TakeStrength {
   player: string
   strength: number
+  /** Ce qu'il a annoncé au-delà du minimum (voir `takesWithStrength`) */
   value: number
 }
 
@@ -70,8 +71,9 @@ export function groupHabit(takes: TakeStrength[]): Map<number, number> {
 }
 
 /**
- * Panache d'un joueur : écart moyen entre ce qu'il annonce et ce que **les autres**
- * annoncent avec une main comparable. Positif = plus audacieux qu'eux.
+ * Panache d'un joueur : écart moyen entre ce qu'il annonce au-delà du minimum et ce que
+ * **les autres** annoncent au-delà du minimum avec une main comparable. Positif = plus
+ * audacieux qu'eux.
  *
  * L'habitude est calculée sans lui : se comparer à soi-même donnerait toujours zéro.
  */
