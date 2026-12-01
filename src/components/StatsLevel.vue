@@ -32,7 +32,7 @@ const rows = computed(() => {
     from: x(l.level - Z80 * l.sd),
     width: `${((Z80 * l.sd * 2 * 50) / span).toFixed(1)}%`,
     value: fmt(l.level),
-    margin: `± ${Math.round(Z80 * l.sd)}`,
+    margin: ` ± ${Math.round(Z80 * l.sd)}`,
     deals: l.deals,
   }))
 })
@@ -42,10 +42,10 @@ const rows = computed(() => {
   <section>
     <h2 class="mb-1 font-display text-xl" :class="phone ? 'mt-6' : 'mt-9 font-normal'">Le niveau estimé</h2>
     <p class="mb-3 text-[13px] leading-relaxed text-sage">
-      Ce que chacun apporte à l'écart de points de son équipe, à chaque donne, par rapport à la moyenne du
-      groupe, une fois retirés le partenaire et les adversaires qu'il a eus. Le trait couvre 80 % des valeurs
-      plausibles : tant que deux traits se chevauchent largement, rien ne permet encore de départager les deux
-      joueurs.
+      Ce que chacun apporte à l'écart de points de son équipe, en points par donne, par rapport à la moyenne
+      du groupe, une fois retirés le partenaire et les adversaires qu'il a eus. Le trait couvre 80 % des
+      valeurs plausibles : tant que deux traits se chevauchent largement, rien ne permet encore de départager
+      les deux joueurs.
     </p>
     <p v-if="!rows.length" class="text-[15px] text-sage">
       Pas encore assez de donnes pour estimer un niveau.
@@ -69,16 +69,19 @@ const rows = computed(() => {
             :title="`${r.deals} donnes jouées`"
           ></div>
         </div>
-        <span class="w-[74px] shrink-0 tabular-nums" :class="phone ? 'text-[15px]' : 'text-sm'">
+        <span
+          class="w-[74px] shrink-0 whitespace-nowrap tabular-nums"
+          :class="phone ? 'text-[15px]' : 'text-sm'"
+        >
           <span class="font-bold" :style="{ color: r.color }">{{ r.value }}</span>
-          <span class="text-[12px] text-dusk"> {{ r.margin }}</span>
+          <span class="text-[12px] text-dusk">{{ r.margin }}</span>
         </span>
       </div>
       <div
         class="mt-1 flex justify-between text-[12px] text-dusk"
         :class="phone ? 'mr-[84px] ml-[74px]' : 'mr-[84px] ml-[84px]'"
       >
-        <span>moins que la moyenne</span><span>points par donne</span><span>plus</span>
+        <span>− moins</span><span>moyenne</span><span>plus +</span>
       </div>
     </div>
   </section>

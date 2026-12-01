@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import type { Archive } from '../game/archive'
 import { evenings } from '../game/statsGlobal'
 import { durations, playingTime } from '../game/statsDealLog'
+import { duration } from '../game/display'
 import type { UnfinishedGame } from '../firebase/game'
 import { nameOf } from '../stores/roster'
 
@@ -20,11 +21,6 @@ const minutes = (ms: number): string => {
   const m = Math.round(ms / 60_000)
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
 }
-/** Une durée de donne : « 3 min 40 ». */
-const perDeal = (ms: number): string => {
-  const s = Math.round(ms / 1000)
-  return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`
-}
 const timeOf = (a: Archive): string | null => {
   const t = playingTime(a)
   return t ? minutes(t.ms) : null
@@ -34,7 +30,7 @@ const tiles = computed(() => {
   if (!d.games) return []
   return [
     { what: 'Une partie', value: minutes(d.perGame!), sub: `en moyenne, sur ${d.games}` },
-    { what: 'Une donne', value: perDeal(d.perDeal!), sub: 'en moyenne' },
+    { what: 'Une donne', value: duration(d.perDeal!), sub: 'en moyenne' },
     {
       what: 'La plus longue',
       value: minutes(d.longest!.ms),
