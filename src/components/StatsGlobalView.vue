@@ -28,6 +28,7 @@ import StatsBidding from './StatsBidding.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsGames from './StatsGames.vue'
+import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 
@@ -202,6 +203,7 @@ const panaches = computed(() => {
             <StatsPodium :rows="playerRows" kind="player" phone />
             <h2 class="mt-6 mb-2 font-display text-xl">Joueur par joueur</h2>
             <StatsLines :rows="playerRows" kind="player" phone />
+            <StatsLevel :archives="archives" phone />
           </section>
 
           <section v-if="view === 'players'">

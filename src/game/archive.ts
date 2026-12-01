@@ -74,6 +74,20 @@ export interface PlayerArchive {
   times?: Times
   /** Plis ramassés. Absent des archives déposées avant le 29/10/2026. */
   tricks?: number
+  /**
+   * Soutien du partenaire, **jamais écrit** : calculé à la lecture depuis `dealLog`
+   * (`withSupport`), avant que les bots d'un même niveau ne soient regroupés.
+   */
+  support?: Support
+}
+
+/**
+ * Sur combien de donnes le joueur a parlé après une couleur annoncée par son partenaire
+ * (`chances`), et sur combien il a lui-même annoncé cette couleur ensuite (`given`).
+ */
+export interface Support {
+  chances: number
+  given: number
 }
 
 /**

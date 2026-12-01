@@ -53,10 +53,30 @@ const rateCell = (a: number, b: number, low = 35, span = 40): Cell => {
 const ratioCell = (a: number, b: number): Cell =>
   cell(b ? `${a}/${b}` : '—', b ? a / b + b / 1e6 : -1, { c: b ? LIGHT : '#6f8f82' })
 
+/** Une série : « +3 » en victoires (vert), « −2 » en défaites (orange). */
+const streakCell = (v: number): Cell =>
+  v === 0
+    ? cell('—', 0, { c: '#6f8f82' })
+    : cell(v > 0 ? `+${v}` : `−${-v}`, v, { c: v > 0 ? GOOD : BAD, w: '700' })
+/** Plis ramassés par donne de 8 plis, à une décimale : repère 2 pour un joueur, 4 pour un duo. */
+const tricksCell = (tricks: number, played: number): Cell => {
+  if (played === 0) return cell('—', -1, { c: '#6f8f82' })
+  const v = (tricks / played) * 8
+  const mid = props.kind === 'duo' ? 4 : 2
+  const t = Math.max(0, Math.min(1, (v - mid * 0.7) / (mid * 0.6)))
+  return cell(v.toFixed(1).replace('.', ','), v, {
+    c: '#faf9f5',
+    w: '600',
+    background: `rgba(82,168,132,${(0.08 + t * 0.42).toFixed(2)})`,
+  })
+}
+
 const GROUPS = [
   { t: 'PARTIES', span: 5 },
+  { t: 'SÉRIES', span: 3 },
   { t: 'DONNES', span: 10 },
   { t: 'PLIS', span: 1 },
+  { t: 'SOUTIEN', span: 1 },
 ]
 /** En-têtes, et la colonne qui ouvre chaque groupe, séparée par un filet. */
 const columns = computed(() => [
@@ -65,6 +85,9 @@ const columns = computed(() => [
   { t: '%' },
   { t: 'SCORE MOY' },
   { t: 'PIRE SCORE' },
+  { t: 'EN COURS', title: 'victoires (+) ou défaites (−) d’affilée, jusqu’à la dernière partie' },
+  { t: 'MEILLEURE', title: 'plus longue série de victoires' },
+  { t: 'PIRE', title: 'plus longue série de défaites' },
   { t: 'JOUÉES' },
   { t: 'GAGNÉES', title: 'son contrat tenu, ou celui de l’adversaire chuté' },
   { t: '%' },
@@ -76,14 +99,21 @@ const columns = computed(() => [
   { t: 'COINCHES', title: 'gagnées / tentées' },
   { t: 'CAP./GÉN.', title: 'capots et générales : réussis / annoncés' },
   {
+    t: 'PAR DONNE',
+    title:
+      props.kind === 'duo'
+        ? 'plis ramassés par le duo, sur une donne de 8 plis (4 en moyenne)'
+        : 'plis ramassés par le joueur, sur une donne de 8 plis (2 en moyenne)',
+  },
+  {
     t: '%',
     title:
       props.kind === 'duo'
-        ? 'plis ramassés par le duo, sur les plis joués'
-        : 'plis ramassés par le joueur, sur les plis joués (25 % en moyenne)',
+        ? 'les deux se trouvent : quand l’un a annoncé une couleur, l’autre l’a reprise'
+        : 'quand son partenaire avait annoncé une couleur, il l’a reprise',
   },
 ])
-const FIRST_OF_GROUP = new Set([0, 5, 15])
+const FIRST_OF_GROUP = new Set([0, 5, 8, 18, 19])
 
 const lines = computed(() =>
   props.rows.map((r) => {
@@ -98,6 +128,9 @@ const lines = computed(() =>
         rateCell(l.won, l.games),
         cell(l.averageScore, l.averageScore),
         cell(l.worstScore ?? '—', l.worstScore ?? -1),
+        streakCell(l.streak),
+        cell(l.bestStreak, l.bestStreak),
+        cell(l.worstStreak, l.worstStreak),
         cell(l.deals, l.deals),
         cell(l.dealsWon, l.dealsWon),
         rateCell(l.dealsWon, l.deals),
@@ -108,9 +141,8 @@ const lines = computed(() =>
         cell(l.averageBid ?? '—', l.averageBid ?? -1),
         ratioCell(l.coinchesWon, l.coinches),
         ratioCell(l.bigMade, l.bigTakes),
-        props.kind === 'duo'
-          ? rateCell(l.tricks, l.tricksPlayed)
-          : rateCell(l.tricks, l.tricksPlayed, 15, 20),
+        tricksCell(l.tricks, l.tricksPlayed),
+        rateCell(l.supports, l.supportChances, 20, 40),
       ],
     }
   }),
