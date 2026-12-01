@@ -55,7 +55,8 @@ Une carte se pose en **une seule transaction** : relire la partie et sa main, v�
 
 ## Plan
 
-1. Moteur pur, testé (cette page, `src/enculette/engine.ts`).
+1. Moteur pur, testé (`src/enculette/engine.ts`).
 2. Partie en ligne (ci-dessus).
-3. Bots.
-4. Archives et statistiques.
+3. Archives et statistiques.
+
+Pas de bots : Romain n'en veut pas (décision du 01/12/2026). On joue à trois humains.
