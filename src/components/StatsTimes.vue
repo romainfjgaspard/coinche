@@ -8,6 +8,7 @@ import type { PlayerId } from '../game/players'
 import { TIME_BOUNDS, type Times, histogram, timeLabel, averageOf } from '../game/statsBidding'
 import { nameOf } from '../stores/roster'
 import DistributionGrid, { type GridSeries } from './DistributionGrid.vue'
+import StatsTitle from './StatsTitle.vue'
 
 const props = defineProps<{
   players: PlayerId[]
@@ -40,7 +41,11 @@ const cards = computed(() => series('cards'))
 
 <template>
   <section>
-    <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Temps pour annoncer</h2>
+    <StatsTitle
+      class="mt-6 text-[15px] font-semibold lg:text-[15px]"
+      title="Temps pour annoncer"
+      help="reflexion"
+    />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       Part de ses enchères selon le temps pris ; la coinche, hors tour, n'y est pas.
     </p>
@@ -52,7 +57,11 @@ const cards = computed(() => series('cards'))
     />
   </section>
   <section>
-    <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Temps pour jouer</h2>
+    <StatsTitle
+      class="mt-6 text-[15px] font-semibold lg:text-[15px]"
+      title="Temps pour jouer"
+      help="reflexion"
+    />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       Part de ses cartes selon le temps pris ; la dernière carte, jouée d'office, n'y est pas.
     </p>

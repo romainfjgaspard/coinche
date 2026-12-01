@@ -10,6 +10,7 @@ import { nameOf } from '../stores/roster'
 import { type Timing, balance, cascade, averageBid, average } from '../game/stats'
 import { duration } from '../game/display'
 import StatsGlobalView from './StatsGlobalView.vue'
+import StatsTitle from './StatsTitle.vue'
 import StatsGamePc from './StatsGamePc.vue'
 import StatsGlobalPc from './StatsGlobalPc.vue'
 import { globalSummary } from '../game/statsGlobal'
@@ -543,7 +544,7 @@ const playedTricks = computed(() => {
           </section>
 
           <section v-if="gameView === 'score'">
-            <h2 class="mt-6 text-[15px] font-semibold">Momentum</h2>
+            <StatsTitle class="mt-6 text-[15px] font-semibold" title="Momentum" help="momentum" />
             <p class="mb-2 text-[13px] text-sage">
               Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente — vers le
               haut pour nous, vers le bas pour eux
@@ -591,7 +592,7 @@ const playedTricks = computed(() => {
           </section>
 
           <section v-if="gameView === 'playing'">
-            <h2 class="mt-6 mb-1 text-[15px] font-semibold">Les prises</h2>
+            <StatsTitle class="mt-6 mb-1 text-[15px] font-semibold" title="Les prises" help="prises" />
             <!-- En-têtes : sans eux, la colonne de l'enchère moyenne n'était qu'un nombre isolé -->
             <div
               class="flex items-center gap-2.5 border-b border-white/15 pb-1 text-[12px] tracking-wider text-dusk uppercase"
@@ -632,7 +633,7 @@ const playedTricks = computed(() => {
           </section>
 
           <section v-if="gameView === 'playing'">
-            <h2 class="mt-6 mb-1 text-[15px] font-semibold">Les impasses</h2>
+            <StatsTitle class="mt-6 mb-1 text-[15px] font-semibold" title="Les impasses" help="impasses" />
             <p v-if="noFinesse" class="text-[15px] text-sage">Personne n'a encore gardé un as. Ça viendra.</p>
             <template v-else>
               <div

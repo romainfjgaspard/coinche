@@ -4,6 +4,7 @@
  * sont pas allées au bout — annulées, abandonnées, ou encore en cours.
  */
 import { computed, ref } from 'vue'
+import StatsTitle from './StatsTitle.vue'
 import type { Archive } from '../game/archive'
 import { evenings } from '../game/statsGlobal'
 import { durations, playingTime } from '../game/statsDealLog'
@@ -67,7 +68,11 @@ const teams = (p: UnfinishedGame): string =>
 
 <template>
   <section>
-    <h2 class="mt-5 text-[15px] font-semibold lg:text-[15px]">Le temps de jeu</h2>
+    <StatsTitle
+      class="mt-5 text-[15px] font-semibold lg:text-[15px]"
+      title="Le temps de jeu"
+      help="tempsDeJeu"
+    />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       De la première annonce à la fin de la partie. Plus de 20 minutes entre deux donnes, c'est une pause :
       elle compte pour une donne ordinaire<span v-if="times.paused">
@@ -89,7 +94,7 @@ const teams = (p: UnfinishedGame): string =>
   </section>
 
   <section>
-    <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Les soirées</h2>
+    <StatsTitle class="mt-6 text-[15px] font-semibold lg:text-[15px]" title="Les soirées" help="soirees" />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       Les parties enchaînées avec « Rejouer » forment une soirée.
     </p>

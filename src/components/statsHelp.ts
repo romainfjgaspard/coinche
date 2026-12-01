@@ -1,0 +1,123 @@
+/**
+ * Les bulles d'aide des statistiques : pour chaque stat, le principe (ce qu'elle veut
+ * dire) et le calcul (comment on l'obtient), parfois une clé de lecture. Le détail
+ * technique vit dans docs/STATISTIQUES.md ; ici, de quoi comprendre sans le lire.
+ */
+export interface Help {
+  principle: string
+  /** Un paragraphe, ou une liste quand il y a plusieurs choses à définir */
+  calcul: string | string[]
+  reading?: string
+}
+
+/** Les colonnes des tableaux des duos et des joueurs, groupe par groupe. */
+const TABLE_CALCUL = [
+  'Parties : jouées, gagnées, pourcentage ; score moyen (une partie gagnée compte pour l’objectif + 10, soit 1010 en 1000 : le surplus de la dernière donne n’est que du hasard) ; pire score.',
+  'Séries : victoires (+) ou défaites (−) d’affilée jusqu’à la dernière partie ; la plus longue série de victoires, et de défaites.',
+  'Donnes gagnées : son contrat tenu, ou celui de l’adversaire chuté. Prises et réussies : ses contrats.',
+  'Bilan : valeur des contrats réussis moins celle des contrats chutés (offerte à la défense), divisée par les donnes jouées.',
+  'Enchère moyenne : sur les contrats chiffrés pris (capots et générales à part).',
+  'Coinches gagnées / tentées : sans les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
+  'Plis par donne : plis ramassés, ramenés à une donne de 8 plis (2 en moyenne pour un joueur, 4 pour un duo).',
+  'Soutien : sur les donnes où son partenaire avait annoncé une couleur avant qu’il parle, la part de celles où il a annoncé cette même couleur à son tour (une couleur qu’il avait ouverte lui-même ne compte pas).',
+]
+
+export const HELP = {
+  duos: {
+    principle:
+      'Chaque paire qui a joué ensemble, avec les mêmes colonnes que pour un joueur : les prises, coinches, plis et le soutien de ses deux joueurs réunis. Le classement se fait sur le pourcentage de parties gagnées, puis sur le bilan par donne.',
+    calcul: TABLE_CALCUL,
+    reading:
+      'Toucher un en-tête trie le tableau. Pour un duo, le soutien dit à quel point les deux « se trouvent » : quand l’un annonce une couleur, l’autre la reprend-il ?',
+  },
+  players: {
+    principle:
+      'Chaque joueur, toutes ses parties confondues, quel que soit son partenaire. Le classement se fait sur le pourcentage de parties gagnées, puis sur le bilan par donne.',
+    calcul: TABLE_CALCUL,
+    reading:
+      'Une partie gagnée dépend aussi du partenaire : pour isoler ce que chacun apporte, voir la section suivante. Toucher un en-tête trie le tableau.',
+  },
+  apport: {
+    principle:
+      'Ce que chacun apporte à son équipe, une fois retirés l’effet de ses partenaires et de ses adversaires : jouer souvent avec le plus fort ne gonfle pas les chiffres, jouer souvent contre lui ne les plombe pas.',
+    calcul:
+      'Pour chaque donne, on prend l’écart de points entre les deux équipes. On suppose que cet écart vaut, en moyenne, l’apport des deux partenaires moins celui des deux adversaires ; le reste est le hasard des cartes. On cherche les apports qui expliquent le mieux toutes les donnes jouées (une régression), en partant de l’idée que chacun est dans la moyenne tant que les donnes ne disent pas le contraire : avec peu de donnes, on reste près de zéro. Le chiffre est en points par donne, par rapport à la moyenne du groupe.',
+    reading:
+      'Le trait couvre 80 % des valeurs plausibles. Tant que deux traits se chevauchent largement, rien ne permet encore de départager les deux joueurs : il faut plus de parties.',
+  },
+  details: {
+    principle:
+      'Ce qui se compte joueur par joueur, hors du tableau : belotes, impasses, étoiles de la honte et temps de réflexion.',
+    calcul:
+      'Belote annoncée : roi et dame d’atout déclarés. Belote oubliée : tenus par le camp du preneur sans être annoncés (une belote en défense ne compte pas). Impasse : garder l’as de la couleur entamée quand personne n’a coupé, en fournissant une autre carte ; réussie si l’as ramasse ensuite un dix, ratée s’il se fait couper. Étoile de la honte : un capot fait sans l’avoir annoncé ; elle va aux deux joueurs de l’équipe. Temps de réflexion : moyenne, de l’instant où c’est à lui jusqu’à sa décision, pauses exclues.',
+  },
+  tiersDuo: {
+    principle: 'Jusqu’où chaque duo ose monter, et avec quel succès, palier par palier.',
+    calcul:
+      'Chaque contrat pris par l’un des deux joueurs du duo est rangé à son palier (80, 90… capot). La hauteur de la barre est le nombre de contrats à ce palier ; la part dorée, ceux qui ont été réussis, dont le pourcentage est écrit dans la barre.',
+  },
+  tiersPlayer: {
+    principle: 'Jusqu’où chaque joueur ose monter, et avec quel succès, palier par palier.',
+    calcul:
+      'Chaque contrat pris par le joueur est rangé à son palier (80, 90… capot). La hauteur de la barre est le nombre de contrats à ce palier ; la part dorée, ceux qui ont été réussis, dont le pourcentage est écrit dans la barre.',
+  },
+  panache: {
+    principle:
+      'Le tempérament aux enchères : à main égale, annonce-t-il plus haut ou plus bas que les autres ? On ne compte que ce qu’il annonce de lui-même : monter à 150 parce que l’adversaire a dit 140 n’a rien d’audacieux.',
+    calcul:
+      'Pour chaque contrat chiffré qu’il a pris, on mesure la force de sa main (un barème : atouts, valet et neuf d’atout, as extérieurs, coupes franches) et ce qu’il a annoncé au-delà du minimum (80, ou 10 de plus que la plus haute annonce adverse). On compare à la médiane de ce que les autres annoncent au-delà du minimum avec une main de même force (bande de 3 points). Le panache est la moyenne de ces écarts. Capots et générales à part.',
+    reading: 'Positif : plus audacieux que le groupe. Négatif : plus prudent.',
+  },
+  repartition: {
+    principle:
+      'À quelle hauteur chacun parle quand il annonce : pas seulement l’annonce finale, toutes les prises de parole.',
+    calcul:
+      'Pour chaque joueur, chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier, puis divisée par le total de ses annonces chiffrées : une ligne fait 100 %. La passe est à part, en part de toutes ses prises de parole, avec son annonce moyenne.',
+    reading: 'Plus une case est dorée, plus la part est grande, à l’échelle de tout le tableau.',
+  },
+  roles: {
+    principle: 'Quand son équipe a le contrat, quel rôle il a joué dans les enchères.',
+    calcul:
+      'On regarde la couleur du contrat final. Le premier de l’équipe à l’avoir annoncée est le lanceur, quelles que soient les relances ; celui qui a monté dans la couleur de son partenaire est le suiveur ; celui dont le partenaire n’a jamais suivi a pris seul. Pourcentages sur les contrats de son équipe.',
+  },
+  ecart: {
+    principle:
+      'Quand il prend, de combien il dépasse son annonce s’il réussit, et de combien il la manque s’il chute.',
+    calcul:
+      'Points faits par le preneur (cartes, dix de der, belote) moins la valeur annoncée, en moyenne : séparément pour les contrats réussis (barre verte, à droite) et chutés (barre orange, à gauche). Entre parenthèses, le nombre de contrats. Capots et générales à part : ils se jouent aux plis.',
+    reading:
+      'Une grande marge sur les contrats réussis veut dire qu’il aurait pu annoncer plus haut ; un petit manque sur les chutes, qu’il était proche du compte.',
+  },
+  reflexion: {
+    principle: 'Le rythme de chacun : vite ou longtemps, pour annoncer et pour jouer une carte.',
+    calcul:
+      'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus. Chaque décision est rangée dans sa tranche de temps ; une ligne fait 100 %. La moyenne est en fin de ligne.',
+  },
+  tempsDeJeu: {
+    principle: 'Combien de temps dure une partie, et une donne.',
+    calcul:
+      'De la première annonce de la partie à sa fin, donne par donne. Plus de 20 minutes entre deux donnes, c’est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.',
+  },
+  soirees: {
+    principle: 'Les parties enchaînées le même soir.',
+    calcul:
+      'Les parties lancées avec « Rejouer » forment une soirée ; pour chacune, les victoires de chaque duo et la durée de chaque partie.',
+  },
+  momentum: {
+    principle: 'Qui a pris l’ascendant, et quand.',
+    calcul:
+      'Une barre par donne, de la hauteur des points marqués, qui part de la fin de la précédente : vers le haut pour nous, vers le bas pour eux. La dernière barre arrive à l’écart actuel.',
+  },
+  prises: {
+    principle: 'Qui a pris, et avec quel succès, dans cette partie.',
+    calcul:
+      'Prises, réussies et enchère moyenne de chacun. Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
+  },
+  impasses: {
+    principle: 'Garder l’as de la couleur entamée pour le sortir plus tard sur un dix.',
+    calcul:
+      'Une impasse est tentée quand un joueur fournit une autre carte de la couleur entamée alors qu’il tient l’as et que personne n’a coupé. Réussie si l’as ramasse ensuite un dix, ratée s’il se fait couper, sans suite s’il ramasse un pli sans dix. L’entameur n’en fait jamais, et l’atout entamé ne compte pas.',
+  },
+} satisfies Record<string, Help>
+
+export type HelpKey = keyof typeof HELP

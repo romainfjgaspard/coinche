@@ -9,6 +9,7 @@ import type { Archive } from '../game/archive'
 import type { PlayerId } from '../game/players'
 import { byTier, pairsPlayed, playersOf, playerStats } from '../game/statsGlobal'
 import { nameOf } from '../stores/roster'
+import StatsTitle from './StatsTitle.vue'
 
 const props = defineProps<{ archives: Archive[]; kind: 'duo' | 'player'; phone?: boolean }>()
 
@@ -58,9 +59,12 @@ const summary = computed(() => {
 
 <template>
   <section>
-    <h2 class="mb-1 font-display text-xl" :class="phone ? 'mt-6' : 'mt-9 font-normal'">
-      Jusqu'où {{ kind === 'duo' ? 'chaque duo' : 'chacun' }} peut monter
-    </h2>
+    <StatsTitle
+      class="mb-1 font-display text-xl"
+      :class="phone ? 'mt-6' : 'mt-9 font-normal'"
+      :title="`Jusqu'où ${kind === 'duo' ? 'chaque duo' : 'chacun'} peut monter`"
+      :help="kind === 'duo' ? 'tiersDuo' : 'tiersPlayer'"
+    />
     <p class="mb-2 text-[13px] text-sage">
       Hauteur de la barre : contrats pris à ce palier · part dorée : contrats réussis, dont le pourcentage est
       écrit dans la barre.

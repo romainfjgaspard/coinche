@@ -6,6 +6,7 @@
  * de contrats (le nombre est écrit à côté de chaque moyenne).
  */
 import { computed } from 'vue'
+import StatsTitle from './StatsTitle.vue'
 import type { PlayerId } from '../game/players'
 import { type Gaps, averageOf } from '../game/statsBidding'
 import { nameOf } from '../stores/roster'
@@ -44,7 +45,11 @@ const rows = computed(() => {
 
 <template>
   <section>
-    <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Écart à l'annonce</h2>
+    <StatsTitle
+      class="mt-6 text-[15px] font-semibold lg:text-[15px]"
+      title="Écart à l&#39;annonce"
+      help="ecart"
+    />
     <p class="mb-3 text-[13px] text-sage lg:text-xs">
       Points faits par le preneur (cartes, dix de der, belote) moins son annonce, en moyenne : à droite quand
       il réussit, à gauche quand il chute. Entre parenthèses, le nombre de contrats. Capots et générales à

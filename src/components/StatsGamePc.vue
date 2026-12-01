@@ -2,6 +2,7 @@
 import { bidGaps, bidDistribution, takeRoles, timesByPlayer } from '../game/statsBidding'
 import { gameColors } from '../composables/playerColors'
 import StatsBidding from './StatsBidding.vue'
+import StatsTitle from './StatsTitle.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsDeals from './StatsDeals.vue'
@@ -349,7 +350,7 @@ const gameTimes = computed(() => timesByPlayer(session.events))
           </text>
         </svg>
 
-        <h2 class="mt-4 mb-0.5 text-[13px] font-semibold">Momentum</h2>
+        <StatsTitle class="mt-4 mb-0.5 text-[13px] font-semibold" title="Momentum" help="momentum" />
         <p class="mb-2 text-[11px] text-sage">
           Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente — vers le haut
           pour nous, vers le bas pour eux

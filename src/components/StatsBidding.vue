@@ -17,6 +17,7 @@ import {
 } from '../game/statsBidding'
 import { nameOf } from '../stores/roster'
 import DistributionGrid, { type GridSeries } from './DistributionGrid.vue'
+import StatsTitle from './StatsTitle.vue'
 
 const props = defineProps<{
   players: PlayerId[]
@@ -61,7 +62,11 @@ const pct = (k: number, r: Roles): string => {
 
 <template>
   <section>
-    <h2 class="mt-5 text-[15px] font-semibold lg:text-[15px]">Répartition des annonces</h2>
+    <StatsTitle
+      class="mt-5 text-[15px] font-semibold lg:text-[15px]"
+      title="Répartition des annonces"
+      help="repartition"
+    />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       Chaque prise de parole, pas seulement l'annonce finale. En % de ses annonces chiffrées ; la passe à
       part.
@@ -107,7 +112,11 @@ const pct = (k: number, r: Roles): string => {
   </section>
 
   <section>
-    <h2 class="mt-6 text-[15px] font-semibold lg:text-[15px]">Lanceur, suiveur ou seul</h2>
+    <StatsTitle
+      class="mt-6 text-[15px] font-semibold lg:text-[15px]"
+      title="Lanceur, suiveur ou seul"
+      help="roles"
+    />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
       Quand son équipe a le contrat : a-t-il ouvert la couleur, monté sur son partenaire, ou pris seul ?
     </p>

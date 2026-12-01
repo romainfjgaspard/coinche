@@ -4,6 +4,7 @@ import { globalCalls, globalGaps, globalRoles, globalTimes } from '../game/stats
 import { colorsOf } from '../composables/playerColors'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import StatsBidding from './StatsBidding.vue'
+import StatsTitle from './StatsTitle.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsGames from './StatsGames.vue'
@@ -181,7 +182,11 @@ const titles = computed(() => {
     <template v-if="view === 'duos'">
       <StatsPodium :rows="duoRows" kind="duo" />
 
-      <h2 class="mt-[26px] mb-[3px] font-display text-xl font-normal">Duo par duo</h2>
+      <StatsTitle
+        class="mt-[26px] mb-[3px] font-display text-xl font-normal"
+        title="Duo par duo"
+        help="duos"
+      />
       <p class="mb-2.5 text-xs text-sage">
         {{
           playersOf(archives).length <= 4
@@ -196,7 +201,11 @@ const titles = computed(() => {
     <template v-else-if="view === 'players'">
       <StatsPodium :rows="playerRows" kind="player" />
 
-      <h2 class="mt-7 mb-[3px] font-display text-xl font-normal">Joueur par joueur</h2>
+      <StatsTitle
+        class="mt-7 mb-[3px] font-display text-xl font-normal"
+        title="Joueur par joueur"
+        help="players"
+      />
       <p class="mb-2.5 text-xs text-sage">
         {{
           playersOf(archives).length <= 4
@@ -208,7 +217,11 @@ const titles = computed(() => {
       <StatsLines :rows="playerRows" kind="player" />
       <StatsLevel :archives="archives" />
 
-      <h2 class="mt-7 mb-2.5 font-display text-xl font-normal">Belotes, impasses, étoiles et réflexion</h2>
+      <StatsTitle
+        class="mt-7 mb-2.5 font-display text-xl font-normal"
+        title="Belotes, impasses, étoiles et réflexion"
+        help="details"
+      />
       <div class="grid grid-cols-4 gap-4">
         <div
           v-for="d in details"
@@ -227,7 +240,7 @@ const titles = computed(() => {
 
       <StatsTiers :archives="archives" kind="player" />
 
-      <h2 class="mt-9 mb-1 font-display text-xl font-normal">Le panache</h2>
+      <StatsTitle class="mt-9 mb-1 font-display text-xl font-normal" title="Le panache" help="panache" />
       <p class="mb-3.5 text-[13px] text-sage">
         Force de main : +{{ SCALE.trump }} par atout, +{{ SCALE.trumpJack }} pour le valet, +{{
           SCALE.trumpNine
