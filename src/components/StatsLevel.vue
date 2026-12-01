@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
- * Le niveau estimé de chaque joueur (`levels`) : un point et son intervalle à 80 %, sur
- * un axe centré sur la moyenne du groupe. Sur PC comme sur téléphone.
+ * Ce que chacun apporte (`levels`) : un point et son intervalle à 80 %, sur un axe centré
+ * sur la moyenne du groupe. Sur PC comme sur téléphone. « Niveau estimé » faisait trop
+ * bulletin de notes : le titre parle de ce que chacun apporte à son équipe.
  */
 import { computed } from 'vue'
 import type { Archive } from '../game/archive'
 import { levels } from '../game/statsDealLog'
 import { nameOf } from '../stores/roster'
+import StatsTitle from './StatsTitle.vue'
 
 const props = defineProps<{ archives: Archive[]; phone?: boolean }>()
 
@@ -40,16 +42,17 @@ const rows = computed(() => {
 
 <template>
   <section>
-    <h2 class="mb-1 font-display text-xl" :class="phone ? 'mt-6' : 'mt-9 font-normal'">Le niveau estimé</h2>
+    <StatsTitle
+      class="mb-1 font-display text-xl"
+      :class="phone ? 'mt-6' : 'mt-9 font-normal'"
+      title="Ce que chacun apporte"
+      help="apport"
+    />
     <p class="mb-3 text-[13px] leading-relaxed text-sage">
-      Ce que chacun apporte à l'écart de points de son équipe, en points par donne, par rapport à la moyenne
-      du groupe, une fois retirés le partenaire et les adversaires qu'il a eus. Le trait couvre 80 % des
-      valeurs plausibles : tant que deux traits se chevauchent largement, rien ne permet encore de départager
-      les deux joueurs.
+      En points par donne, par rapport à la moyenne du groupe, partenaires et adversaires mis de côté. Le
+      trait montre la marge d'incertitude.
     </p>
-    <p v-if="!rows.length" class="text-[15px] text-sage">
-      Pas encore assez de donnes pour estimer un niveau.
-    </p>
+    <p v-if="!rows.length" class="text-[15px] text-sage">Pas encore assez de donnes pour le mesurer.</p>
     <div v-else class="flex flex-col gap-2">
       <div v-for="r in rows" :key="r.key" class="flex items-center gap-2.5">
         <span

@@ -21,6 +21,7 @@ import { useSession } from '../stores/session'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import { colorsOf } from '../composables/playerColors'
 import BotFilter from './BotFilter.vue'
+import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
 import StatsBidding from './StatsBidding.vue'
 import StatsGaps from './StatsGaps.vue'
@@ -163,20 +164,24 @@ const panaches = computed(() => {
         <div>
           <section v-if="view === 'duos'">
             <StatsPodium :rows="duoRows" kind="duo" phone />
-            <h2 class="mt-6 mb-2 font-display text-xl">Duo par duo</h2>
+            <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Duo par duo" help="duos" />
             <StatsLines :rows="duoRows" kind="duo" phone />
             <StatsTiers :archives="archives" kind="duo" phone />
           </section>
 
           <section v-if="view === 'players'">
             <StatsPodium :rows="playerRows" kind="player" phone />
-            <h2 class="mt-6 mb-2 font-display text-xl">Joueur par joueur</h2>
+            <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Joueur par joueur" help="players" />
             <StatsLines :rows="playerRows" kind="player" phone />
             <StatsLevel :archives="archives" phone />
           </section>
 
           <section v-if="view === 'players'">
-            <h2 class="mt-6 mb-2 font-display text-xl">Belotes, impasses, étoiles et réflexion</h2>
+            <StatsTitle
+              class="mt-6 mb-2 font-display text-xl"
+              title="Belotes, impasses, étoiles et réflexion"
+              help="details"
+            />
             <div class="grid grid-cols-2 gap-2.5 max-[380px]:gap-2">
               <div
                 v-for="d in details"
@@ -199,7 +204,7 @@ const panaches = computed(() => {
           <StatsTiers v-if="view === 'players'" :archives="archives" kind="player" phone />
 
           <section v-if="view === 'players'">
-            <h2 class="mt-6 mb-1 font-display text-xl">Le panache</h2>
+            <StatsTitle class="mt-6 mb-1 font-display text-xl" title="Le panache" help="panache" />
             <p class="mb-3 text-[13px] leading-relaxed text-sage">
               Écart moyen entre ce qu'un joueur annonce au-delà du minimum (80, ou 10 de plus que la dernière
               annonce adverse) et ce que <em>les autres</em> annoncent au-delà du minimum avec une main de
