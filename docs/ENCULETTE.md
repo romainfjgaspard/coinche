@@ -33,8 +33,8 @@ Un second mode de jeu, à **trois**, chacun pour soi. Règles données par Romai
 
 - **Accueil** : « Créer une enculette (à trois) » ; on la rejoint avec son code comme une coinche (l'accueil reconnaît le jeu au code). Le troisième arrivé fixe les places, tirées au sort, et le premier donneur.
 - **Salon** : la limite (500 ou 1000), le lien à partager, « Distribuer ».
-- **Table** : les deux autres en haut (à gauche celui qui joue après moi), le pli au milieu avec l'atout (ou « sans atout »), ma main en bas, mes cartes jouables relevées. Quand je ne peux pas fournir et qu'il n'y a pas encore d'atout, l'écran prévient que ma carte va le choisir.
-- **Décompte** après chaque donne, puis « Donne suivante » ; **fin de partie** avec le ou les gagnants ; **feuille de scores** dépliable.
+- **Table** (`EnculetteTable.vue`), dans le style de la coinche : le tapis, les deux autres de part et d'autre avec leurs cartes de dos, ma main coupée par le bas de l'écran. Le pli se pose en triangle, chaque carte devant celui qui l'a jouée ; complet, il reste un instant sur le tapis puis part vers celui qui le ramasse. Le dernier pli en vignette (une touche l'agrandit), les plis de chacun sous son nom, l'atout (ou « sans atout ») en haut à droite, les trois totaux dans le bandeau. Quand je ne peux pas fournir et qu'il n'y a pas encore d'atout, l'écran prévient que ma carte va le choisir.
+- **Décompte** par-dessus la table une fois le dernier pli ramassé, puis « Donne suivante » ; **fin de partie** avec le ou les gagnants ; **feuille de scores** (bouton « Scores ») ; quitter demande confirmation, puisque la partie est annulée pour tous.
 
 ### Données (`src/firebase/enculette.ts`)
 

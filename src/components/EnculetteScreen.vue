@@ -1,64 +1,42 @@
 <script setup lang="ts">
 /**
- * L'enculette, de bout en bout sur un seul écran : le salon (trois places, la limite),
- * la table à trois (les deux autres de part et d'autre du pli, ma main en bas), le
- * décompte de chaque donne, la fin de partie et la feuille de scores. Téléphone et PC.
+ * L'enculette : le salon (trois places, la limite, le lien), puis la table à trois
+ * (`EnculetteTable`, dans le style de la coinche), avec par-dessus le décompte de chaque
+ * donne une fois le dernier pli ramassé, la fin de partie et la feuille de scores.
  */
 import { computed, ref } from 'vue'
-import { isTrump, suitOf } from '../game/cards'
 import { SUIT_GLYPH } from '../game/display'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { useEnculette } from '../stores/enculette'
-import { useLargeScreen } from '../composables/useLargeScreen'
 import { TARGETS } from '../firebase/enculette'
-import PlayingCard from './PlayingCard.vue'
+import EnculetteTable from './EnculetteTable.vue'
+import ModalDialog from './ModalDialog.vue'
 
 const enc = useEnculette()
-const large = useLargeScreen()
 
 const g = computed(() => enc.game)
 const me = computed(() => enc.playerId!)
 const phase = computed(() => g.value?.phase)
 const seatedCount = computed(() => Object.keys(g.value?.seats ?? {}).length)
-const trump = computed(() => enc.deal?.trump ?? null)
 const SUIT_NAME: Record<string, string> = { s: 'pique', h: 'cœur', d: 'carreau', c: 'trèfle' }
-
-/** Le pli affiché : celui en cours, sinon le dernier fini (on voit qui l'a ramassé). */
-const shownTrick = computed(() => {
-  const d = enc.deal
-  if (!d) return null
-  if (d.current.length > 0) return { plays: d.current, winner: null as PlayerId | null, done: false }
-  const last = d.completed.at(-1)
-  return last ? { plays: last.plays, winner: last.winner, done: true } : null
-})
-const playOf = (p: PlayerId) => shownTrick.value?.plays.find((x) => x.player === p)?.card ?? null
-
-/** Plis ramassés dans la donne en cours, par joueur. */
-const tricksNow = computed(() => {
-  const out: Record<PlayerId, number> = {}
-  for (const t of enc.deal?.completed ?? []) out[t.winner] = (out[t.winner] ?? 0) + 1
-  return out
-})
-const cardsLeft = (p: PlayerId): number =>
-  8 -
-  (enc.deal
-    ? [...enc.deal.completed.flatMap((t) => t.plays), ...enc.deal.current].filter((x) => x.player === p)
-        .length
-    : 0)
 
 const total = (p: PlayerId): number => g.value?.totals[p] ?? 0
 const lastDeal = computed(() => g.value?.history.at(-1) ?? null)
 const order = computed<PlayerId[]>(() => (g.value?.seating ? [...g.value.seating] : []))
 const sheetOpen = ref(false)
 const rulesOpen = ref(false)
-/** Je ne peux pas fournir, et aucun atout n'est encore fixé : ma carte va le choisir. */
-const choosingTrump = computed(() => {
-  const d = enc.deal
-  if (!enc.myTurn || !d || d.trump || d.current.length === 0) return false
-  const lead = suitOf(d.current[0].card)
-  return !enc.hand.some((c) => suitOf(c) === lead)
-})
+const atTable = computed(
+  () => phase.value === 'playing' || phase.value === 'scoring' || phase.value === 'finished',
+)
+/** Le décompte attend que le dernier pli soit ramassé, comme à la coinche. */
+const table = ref<{ settled: boolean } | null>(null)
+const showResult = computed(
+  () =>
+    (phase.value === 'scoring' || phase.value === 'finished') &&
+    lastDeal.value !== null &&
+    (table.value?.settled ?? true),
+)
 
 const shareLink = computed(() => `${location.origin}${location.pathname}?code=${enc.code}`)
 const copied = ref(false)
@@ -72,24 +50,152 @@ async function copyLink(): Promise<void> {
   }
 }
 
-const cardWidth = computed(() => (large.value ? 84 : 52))
-const trickWidth = computed(() => (large.value ? 100 : 80))
+/** Quitter une partie en cours l'annule pour tous : on le demande d'abord. */
 const confirmQuit = ref(false)
 function quit(): void {
-  if (phase.value === 'playing' || phase.value === 'scoring' || phase.value === 'lobby') {
-    if (!confirmQuit.value) {
-      confirmQuit.value = true
-      return
-    }
-    void enc.cancel().then(() => enc.leave())
-    return
-  }
-  enc.leave()
+  if (phase.value === 'finished' || phase.value === 'cancelled') return enc.leave()
+  confirmQuit.value = true
+}
+function cancelAndLeave(): void {
+  confirmQuit.value = false
+  void enc.cancel().then(() => enc.leave())
 }
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-full max-w-5xl flex-col px-4 pt-3 pb-6 lg:px-8">
+  <!-- La table, en plein écran -->
+  <div v-if="g && atTable && !enc.lost" class="fixed inset-0">
+    <EnculetteTable ref="table" @quit="quit" @sheet="sheetOpen = true" />
+
+    <!-- Le décompte de la donne, la fin de partie : par-dessus le tapis -->
+    <div
+      v-if="showResult && lastDeal"
+      class="absolute inset-0 z-40 flex items-center justify-center bg-black/35 px-4"
+    >
+      <section class="w-full max-w-md rounded-2xl border border-gold/30 bg-felt-dark p-4 shadow-2xl">
+        <h2 class="font-display text-xl">
+          {{ phase === 'finished' ? 'Fin de la partie' : `Donne ${lastDeal.dealNumber}` }}
+        </h2>
+        <p v-if="lastDeal.capot" class="mt-1 text-[14px] text-gold">
+          Capot de {{ lastDeal.capot === me ? 'toi' : nameOf(lastDeal.capot) }} : 0 pour lui, 50 pour les
+          autres.
+        </p>
+        <p v-else class="mt-1 text-[13px] text-sage">
+          {{ lastDeal.trump ? `Atout ${SUIT_NAME[lastDeal.trump]}` : 'Personne n’a coupé : sans atout' }}
+        </p>
+        <table class="mt-2 w-full text-[14px] tabular-nums">
+          <thead>
+            <tr class="text-[12px] text-dusk">
+              <th class="text-left font-semibold"></th>
+              <th class="text-right font-semibold">plis</th>
+              <th class="text-right font-semibold">donne</th>
+              <th class="text-right font-semibold">total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="p in order" :key="p" class="border-t border-white/8">
+              <td class="py-1.5 font-semibold">
+                {{ nameOf(p) }}
+                <span v-if="phase === 'finished' && g.winners.includes(p)" class="ml-1 text-gold"
+                  >★ gagne</span
+                >
+              </td>
+              <td class="py-1.5 text-right text-mist">{{ lastDeal.tricks[p] }}</td>
+              <td class="py-1.5 text-right">+{{ lastDeal.points[p] }}</td>
+              <td
+                class="py-1.5 text-right font-semibold"
+                :class="total(p) > g.target ? 'text-[#f0a293]' : ''"
+              >
+                {{ total(p) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="phase === 'finished'" class="mt-2 text-[14px] text-mist">
+          {{
+            g.winners.length > 1
+              ? `Victoire partagée : ${g.winners.map(nameOf).join(' et ')}.`
+              : `${nameOf(g.winners[0])} gagne avec le moins de points.`
+          }}
+        </p>
+        <button
+          v-if="phase === 'scoring'"
+          type="button"
+          class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-[15px] font-bold text-felt transition hover:brightness-110 disabled:opacity-40"
+          :disabled="enc.busy"
+          @click="enc.nextDeal()"
+        >
+          Donne suivante
+        </button>
+        <button
+          v-else
+          type="button"
+          class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-[15px] font-bold text-felt"
+          @click="enc.leave()"
+        >
+          Retour à l'accueil
+        </button>
+      </section>
+    </div>
+
+    <!-- La feuille de scores -->
+    <ModalDialog v-if="sheetOpen" title="Feuille de scores" @close="sheetOpen = false">
+      <p v-if="!g.history.length" class="text-sm text-sage">Aucune donne terminée.</p>
+      <table v-else class="w-full text-[13px] tabular-nums">
+        <thead>
+          <tr class="text-[12px] text-dusk">
+            <th class="text-left font-semibold">donne</th>
+            <th v-for="p in order" :key="p" class="text-right font-semibold">{{ nameOf(p) }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="d in g.history" :key="d.dealNumber" class="border-t border-white/8">
+            <td class="py-1 text-sage">
+              {{ d.dealNumber }}
+              <span v-if="d.trump" :class="['h', 'd'].includes(d.trump) ? 'text-[#f0a293]' : ''">{{
+                SUIT_GLYPH[d.trump]
+              }}</span>
+              <span v-if="d.capot" class="text-gold"> capot</span>
+            </td>
+            <td v-for="p in order" :key="p" class="py-1 text-right">{{ d.points[p] }}</td>
+          </tr>
+          <tr class="border-t border-white/20 font-semibold">
+            <td class="py-1">total</td>
+            <td v-for="p in order" :key="p" class="py-1 text-right">{{ total(p) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </ModalDialog>
+
+    <ModalDialog v-if="confirmQuit" title="Quitter la partie ?" @close="confirmQuit = false">
+      <p class="text-sm text-mist">Elle sera annulée pour les trois joueurs.</p>
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          class="h-10 flex-1 cursor-pointer rounded-xl border border-white/20 text-sm font-semibold text-mist"
+          @click="confirmQuit = false"
+        >
+          Continuer
+        </button>
+        <button
+          type="button"
+          class="h-10 flex-1 cursor-pointer rounded-xl bg-red-card text-sm font-bold text-ivory"
+          @click="cancelAndLeave"
+        >
+          Annuler la partie
+        </button>
+      </div>
+    </ModalDialog>
+
+    <p
+      v-if="enc.error"
+      class="absolute inset-x-4 top-16 z-50 rounded-lg bg-bad/90 px-3 py-2 text-center text-[14px] text-ivory"
+    >
+      {{ enc.error }}
+    </p>
+  </div>
+
+  <div v-else class="mx-auto flex min-h-full max-w-5xl flex-col px-4 pt-3 pb-6 lg:px-8">
     <!-- En-tête -->
     <header class="flex items-center gap-3">
       <h1 class="font-display text-2xl">Enculette</h1>
@@ -105,15 +211,9 @@ function quit(): void {
             ? 'border-bad bg-bad/20 text-[#f0a293]'
             : 'border-white/20 text-mist hover:border-white/40'
         "
-        @click="quit"
+        @click="confirmQuit ? cancelAndLeave() : phase === 'cancelled' ? enc.leave() : (confirmQuit = true)"
       >
-        {{
-          confirmQuit
-            ? 'Annuler la partie ?'
-            : phase === 'finished' || phase === 'cancelled'
-              ? 'Accueil'
-              : 'Quitter'
-        }}
+        {{ confirmQuit ? 'Annuler la partie ?' : phase === 'cancelled' ? 'Accueil' : 'Quitter' }}
       </button>
     </header>
     <p v-if="enc.error" class="mt-2 rounded-lg bg-bad/20 px-3 py-2 text-[14px] text-[#f0a293]">
@@ -232,222 +332,5 @@ function quit(): void {
         Retour à l'accueil
       </button>
     </section>
-
-    <!-- La table -->
-    <template v-else>
-      <!-- Les deux autres en haut : à ma gauche, à ma droite -->
-      <div class="mt-4 grid grid-cols-2 gap-2 lg:gap-6">
-        <div
-          v-for="(p, i) in enc.others"
-          :key="p"
-          class="rounded-xl border px-3 py-2"
-          :class="[
-            i === 1 ? 'text-right' : '',
-            enc.turn === p ? 'border-gold bg-gold/10' : 'border-white/10 bg-white/4',
-          ]"
-        >
-          <p class="truncate text-[15px] font-semibold">
-            {{ nameOf(p)
-            }}<span v-if="g.dealer === p" class="ml-1.5 text-[11px] font-normal text-gold">donne</span>
-          </p>
-          <p class="text-[13px] text-sage tabular-nums">
-            {{ total(p) }} pts · {{ tricksNow[p] ?? 0 }} pli{{ (tricksNow[p] ?? 0) > 1 ? 's' : '' }}
-          </p>
-          <p class="text-[12px] text-dusk">
-            {{ enc.turn === p ? 'joue…' : `${cardsLeft(p)} carte${cardsLeft(p) > 1 ? 's' : ''}` }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Le pli, au milieu de la table -->
-      <div class="flex min-h-[220px] flex-1 flex-col items-center justify-center py-4">
-        <p
-          class="mb-2 rounded-full px-3 py-1 text-[13px] font-semibold"
-          :class="trump ? 'bg-gold/20 text-gold' : 'bg-white/8 text-mist'"
-        >
-          <template v-if="trump">
-            Atout
-            <span :class="['h', 'd'].includes(trump) ? 'text-[#f0a293]' : 'text-ivory'">{{
-              SUIT_GLYPH[trump]
-            }}</span>
-            {{ SUIT_NAME[trump] }}
-          </template>
-          <template v-else>Sans atout</template>
-        </p>
-        <div class="flex items-end gap-1.5 lg:gap-3">
-          <div v-for="p in [enc.others[0], me, enc.others[1]]" :key="p" class="flex flex-col items-center">
-            <div
-              :style="{ width: `${trickWidth}px`, height: `${trickWidth * 1.45}px` }"
-              class="flex items-end"
-            >
-              <PlayingCard
-                v-if="playOf(p)"
-                :card="playOf(p)!"
-                :width="trickWidth"
-                :trump="isTrump(playOf(p)!, trump)"
-                :winner="shownTrick?.winner === p"
-                :dimmed="shownTrick?.done && shownTrick?.winner !== p"
-              />
-              <div v-else class="h-full w-full rounded-lg border border-dashed border-white/10"></div>
-            </div>
-            <span class="mt-1 text-[11px] text-dusk">{{ p === me ? 'toi' : nameOf(p) }}</span>
-          </div>
-        </div>
-        <p v-if="shownTrick?.done && phase === 'playing'" class="mt-1 text-[12px] text-sage">
-          pli pour {{ shownTrick.winner === me ? 'toi' : nameOf(shownTrick.winner!) }}
-        </p>
-      </div>
-
-      <!-- Le décompte de la donne, la fin de partie -->
-      <section
-        v-if="(phase === 'scoring' || phase === 'finished') && lastDeal"
-        class="mx-auto mt-5 w-full max-w-md rounded-2xl border border-gold/30 bg-felt-dark/80 p-4"
-      >
-        <h2 class="text-[15px] font-semibold">
-          {{ phase === 'finished' ? 'Fin de la partie' : `Donne ${lastDeal.dealNumber}` }}
-        </h2>
-        <p v-if="lastDeal.capot" class="mt-1 text-[14px] text-gold">
-          Capot de {{ lastDeal.capot === me ? 'toi' : nameOf(lastDeal.capot) }} : 0 pour lui, 50 pour les
-          autres.
-        </p>
-        <p v-else class="mt-1 text-[13px] text-sage">
-          {{ lastDeal.trump ? `Atout ${SUIT_NAME[lastDeal.trump]}` : 'Personne n’a coupé : sans atout' }}
-        </p>
-        <table class="mt-2 w-full text-[14px] tabular-nums">
-          <thead>
-            <tr class="text-[12px] text-dusk">
-              <th class="text-left font-semibold"></th>
-              <th class="text-right font-semibold">plis</th>
-              <th class="text-right font-semibold">donne</th>
-              <th class="text-right font-semibold">total</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in order" :key="p" class="border-t border-white/8">
-              <td class="py-1.5 font-semibold">
-                {{ nameOf(p) }}
-                <span v-if="phase === 'finished' && g.winners.includes(p)" class="ml-1 text-gold"
-                  >★ gagne</span
-                >
-              </td>
-              <td class="py-1.5 text-right text-mist">{{ lastDeal.tricks[p] }}</td>
-              <td class="py-1.5 text-right">+{{ lastDeal.points[p] }}</td>
-              <td
-                class="py-1.5 text-right font-semibold"
-                :class="total(p) > g.target ? 'text-[#f0a293]' : ''"
-              >
-                {{ total(p) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="phase === 'finished'" class="mt-2 text-[14px] text-mist">
-          {{
-            g.winners.length > 1
-              ? `Victoire partagée : ${g.winners.map(nameOf).join(' et ')}.`
-              : `${nameOf(g.winners[0])} gagne avec le moins de points.`
-          }}
-        </p>
-        <button
-          v-if="phase === 'scoring'"
-          type="button"
-          class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-[15px] font-bold text-felt transition hover:brightness-110 disabled:opacity-40"
-          :disabled="enc.busy"
-          @click="enc.nextDeal()"
-        >
-          Donne suivante
-        </button>
-        <button
-          v-else
-          type="button"
-          class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-[15px] font-bold text-felt"
-          @click="enc.leave()"
-        >
-          Retour à l'accueil
-        </button>
-      </section>
-
-      <!-- Moi et ma main -->
-      <div class="pt-3">
-        <div class="mb-2 flex items-baseline gap-2">
-          <span class="text-[15px] font-semibold">{{ nameOf(me) }}</span>
-          <span class="text-[13px] text-sage tabular-nums"
-            >{{ total(me) }} pts · {{ tricksNow[me] ?? 0 }} pli{{ (tricksNow[me] ?? 0) > 1 ? 's' : '' }}</span
-          >
-          <span v-if="g.dealer === me" class="text-[11px] text-gold">donne</span>
-          <span
-            v-if="enc.myTurn"
-            class="ml-auto rounded-full bg-gold px-2.5 py-0.5 text-[13px] font-bold text-felt"
-            >À toi</span
-          >
-          <span v-else-if="enc.turn" class="ml-auto text-[13px] text-dusk">à {{ nameOf(enc.turn) }}</span>
-        </div>
-        <div v-if="phase === 'playing'" class="flex justify-center">
-          <button
-            v-for="(c, i) in enc.sortedHand"
-            :key="c"
-            type="button"
-            class="relative transition-transform"
-            :class="[
-              i > 0 ? (large ? '-ml-3' : '-ml-3.5') : '',
-              enc.playableCards.has(c) ? 'cursor-pointer hover:-translate-y-2' : 'cursor-default',
-              enc.playableCards.has(c) ? '-translate-y-1' : '',
-            ]"
-            :disabled="!enc.playableCards.has(c) || enc.busy"
-            :aria-label="`Jouer ${c}`"
-            @click="enc.play(c)"
-          >
-            <PlayingCard
-              :card="c"
-              :width="cardWidth"
-              :trump="isTrump(c, trump)"
-              :dimmed="enc.myTurn && !enc.playableCards.has(c)"
-            />
-          </button>
-        </div>
-        <p v-if="phase === 'playing' && choosingTrump" class="mt-2 text-center text-[13px] text-gold">
-          Tu ne peux pas fournir : la couleur que tu poses deviendra l’atout.
-        </p>
-      </div>
-
-      <!-- La feuille de scores -->
-      <div class="mt-5">
-        <button
-          type="button"
-          class="cursor-pointer text-[13px] text-sage underline underline-offset-4 hover:text-mist"
-          @click="sheetOpen = !sheetOpen"
-        >
-          {{
-            sheetOpen
-              ? 'Masquer la feuille de scores'
-              : `Feuille de scores · ${g.history.length} donne${g.history.length > 1 ? 's' : ''}`
-          }}
-        </button>
-        <table v-if="sheetOpen" class="mt-2 w-full max-w-md text-[13px] tabular-nums">
-          <thead>
-            <tr class="text-[12px] text-dusk">
-              <th class="text-left font-semibold">donne</th>
-              <th v-for="p in order" :key="p" class="text-right font-semibold">{{ nameOf(p) }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="d in g.history" :key="d.dealNumber" class="border-t border-white/8">
-              <td class="py-1 text-sage">
-                {{ d.dealNumber }}
-                <span v-if="d.trump" :class="['h', 'd'].includes(d.trump) ? 'text-[#f0a293]' : ''">{{
-                  SUIT_GLYPH[d.trump]
-                }}</span>
-                <span v-if="d.capot" class="text-gold">capot</span>
-              </td>
-              <td v-for="p in order" :key="p" class="py-1 text-right">{{ d.points[p] }}</td>
-            </tr>
-            <tr class="border-t border-white/20 font-semibold">
-              <td class="py-1">total</td>
-              <td v-for="p in order" :key="p" class="py-1 text-right">{{ total(p) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </template>
   </div>
 </template>
