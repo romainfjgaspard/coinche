@@ -21,7 +21,7 @@
 import { writeFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
 import { initializeApp } from 'firebase-admin/app'
-import { type Firestore, getFirestore } from 'firebase-admin/firestore'
+import { type Firestore, type QuerySnapshot, getFirestore } from 'firebase-admin/firestore'
 import { type Archive, buildArchive } from '../src/game/archive'
 import type { Card } from '../src/game/cards'
 import type { GameEvent } from '../src/game/events'
@@ -32,29 +32,46 @@ const PROJECT = process.env.PROJECT ?? 'coinche-e708b'
 const EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST)
 const WRITE = process.env.ECRIRE === PROJECT
 
+let clients = 0
+
+/** Un client neuf, avec ses propres connexions. */
 function connect(): Firestore {
-  const db = getFirestore(initializeApp({ projectId: PROJECT }))
+  clients += 1
+  const db = getFirestore(initializeApp({ projectId: PROJECT }, `recalcul-${clients}`))
   // REST plutôt que gRPC : dans Cloud Shell, une requête gRPC peut rester pendue 300 s.
   // L'émulateur, lui, ne parle REST qu'avec des identifiants Google : on y garde gRPC.
   db.settings({ ignoreUndefinedProperties: true, ...(EMULATOR ? {} : { preferRest: true }) })
   return db
 }
 
+let db: Firestore
+
+const TIMEOUT_S = 30
+const ATTEMPTS = 10
+
 /**
- * Une lecture qui ne répond pas en une minute est abandonnée et relancée, jusqu'à 4 fois :
- * dans Cloud Shell, une requête peut rester pendue sans jamais échouer.
+ * Une requête qui ne répond pas en 30 s est abandonnée et relancée, jusqu'à 10 fois.
+ * Dans Cloud Shell, une requête peut rester pendue sans jamais échouer, et la relancer sur le
+ * même client échoue souvent aussi (connexion morte gardée en réserve) : chaque nouvel essai
+ * part d'un client neuf.
  */
-async function patiently<T>(label: string, read: () => Promise<T>): Promise<T> {
+async function patiently<T>(label: string, run: (db: Firestore) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`${label} : pas de réponse en 60 s`)), 60_000)
+      timer = setTimeout(
+        () => reject(new Error(`${label} : pas de réponse en ${TIMEOUT_S} s`)),
+        TIMEOUT_S * 1000,
+      )
     })
     try {
-      return await Promise.race([read(), timeout])
+      return await Promise.race([run(db), timeout])
     } catch (e) {
-      if (attempt === 4) throw e
-      console.log(`   ${e instanceof Error ? e.message : String(e)}, nouvel essai (${attempt + 1}/4)…`)
+      if (attempt === ATTEMPTS) throw e
+      console.log(
+        `   ${e instanceof Error ? e.message : String(e)}, nouvel essai (${attempt + 1}/${ATTEMPTS})…`,
+      )
+      db = connect()
     } finally {
       clearTimeout(timer)
     }
@@ -62,26 +79,26 @@ async function patiently<T>(label: string, read: () => Promise<T>): Promise<T> {
 }
 
 /** Le journal d'une partie, par paquets : une grosse lecture d'un coup peut expirer. */
-async function readEvents(db: Firestore, code: string): Promise<GameEvent[]> {
-  const ref = db.collection('games').doc(code).collection('events')
+async function readEvents(code: string): Promise<GameEvent[]> {
   const events: GameEvent[] = []
   let last: number | null = null
   for (;;) {
-    let q = ref.orderBy('seq').limit(300)
-    if (last !== null) q = q.startAfter(last)
-    const query = q
-    const page = (await patiently(`${code}, journal après ${events.length}`, () => query.get())).docs.map(
-      (d) => d.data() as GameEvent,
-    )
+    const after: number | null = last
+    const snap = await patiently(`${code}, journal après ${events.length}`, (db): Promise<QuerySnapshot> => {
+      const q = db.collection('games').doc(code).collection('events').orderBy('seq').limit(300)
+      return (after === null ? q : q.startAfter(after)).get()
+    })
+    const page = snap.docs.map((d) => d.data() as GameEvent)
     events.push(...page)
     if (page.length < 300) return events
     last = page[page.length - 1].seq
   }
 }
 
-async function readHands(db: Firestore, code: string): Promise<Record<number, Record<string, Card[]>>> {
-  const ref = db.collection('games').doc(code).collection('deals')
-  const snap = await patiently(`${code}, mains`, () => ref.get())
+async function readHands(code: string): Promise<Record<number, Record<string, Card[]>>> {
+  const snap = await patiently(`${code}, mains`, (db) =>
+    db.collection('games').doc(code).collection('deals').get(),
+  )
   return Object.fromEntries(
     snap.docs.map((d) => [Number(d.id), (d.data().hands ?? {}) as Record<string, Card[]>]),
   )
@@ -125,7 +142,11 @@ function changes(old: Archive, next: Archive): string[] {
   const { players: np, ...nRest } = next
   compare('', oRest as Record<string, unknown>, nRest as Record<string, unknown>)
   for (const p of Object.keys(np)) {
-    compare(`${p}.`, (op[p] ?? {}) as Record<string, unknown>, np[p] as unknown as Record<string, unknown>)
+    compare(
+      `${p}.`,
+      (op[p] ?? {}) as unknown as Record<string, unknown>,
+      np[p] as unknown as Record<string, unknown>,
+    )
   }
   return out
 }
@@ -134,20 +155,19 @@ describe('recalcul des archives', () => {
   it(
     PROJECT + (EMULATOR ? ' (émulateur)' : ''),
     async () => {
-      const db = connect()
+      db = connect()
       console.log(
         `Projet ${PROJECT}${EMULATOR ? ' (émulateur)' : ''} — ${WRITE ? 'ÉCRITURE' : 'SIMULATION, rien ne sera écrit'}\n`,
       )
-      const archivesRef = db.collection('archives')
-      const archives = (await patiently('archives', () => archivesRef.get())).docs.map(
+      const archives = (await patiently('archives', (db) => db.collection('archives').get())).docs.map(
         (d) => d.data() as Archive,
       )
       const next: Archive[] = []
       let skipped = 0
       for (const old of archives) {
         console.log(`${old.code} : lecture du journal…`)
-        const events = await readEvents(db, old.code)
-        const doc = rebuild(old, events, await readHands(db, old.code))
+        const events = await readEvents(old.code)
+        const doc = rebuild(old, events, await readHands(old.code))
         // Garde-fou : le journal doit redonner le même résultat que l'archive.
         const mismatch =
           events.length === 0 ||
@@ -180,7 +200,7 @@ describe('recalcul des archives', () => {
       console.log(`Copie des archives d'avant : ${backup}`)
       // Réécrire la même archive deux fois ne change rien : relancer une écriture est sans risque.
       for (const doc of next)
-        await patiently(`${doc.code}, écriture`, () => archivesRef.doc(doc.code).set(doc))
+        await patiently(`${doc.code}, écriture`, (db) => db.collection('archives').doc(doc.code).set(doc))
       console.log(`${next.length} archive(s) réécrite(s).`)
     },
     30 * 60 * 1000,
