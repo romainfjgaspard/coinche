@@ -1,0 +1,568 @@
+<script setup lang="ts">
+/**
+ * La table de l'enculette, dans le style de la table de la coinche (`GameTable`,
+ * `GameTablePc`) : le tapis, les deux autres de part et d'autre avec leurs cartes de dos,
+ * ma main coupée par le bas de l'écran. Le pli se pose en triangle, chaque carte devant
+ * celui qui l'a jouée ; une fois complet, il reste un instant sur le tapis, puis part vers
+ * celui qui le ramasse. Le dernier pli en vignette, les plis de chacun dans un coin.
+ *
+ * Deux géométries, comme la coinche : téléphone (une colonne, tapis bord à bord) et grand
+ * écran (`useTableLayout` : le tapis au centre, les mains autour).
+ */
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { type Card, isTrump, suitOf } from '../game/cards'
+import { TRICK_VISIBLE_MS } from '../game/display'
+import type { PlayerId } from '../game/players'
+import type { Trick } from '../enculette/engine'
+import { nameOf } from '../stores/roster'
+import { useEnculette } from '../stores/enculette'
+import { useLargeScreen } from '../composables/useLargeScreen'
+import { useTableLayout } from '../composables/useTableLayout'
+import { GATHER_MS, PLAY_MS } from '../composables/useTrickMotion'
+import PlayingCard from './PlayingCard.vue'
+import CardBack from './CardBack.vue'
+import PlayerChip from './PlayerChip.vue'
+import SuitBadge from './SuitBadge.vue'
+import ModalDialog from './ModalDialog.vue'
+
+const emit = defineEmits<{ quit: []; sheet: [] }>()
+const enc = useEnculette()
+const large = useLargeScreen()
+const L = useTableLayout()
+const px = (n: number) => `${Math.round(n)}px`
+
+type Spot = 'me' | 'left' | 'right'
+interface Vector {
+  x: number
+  y: number
+}
+const SPOTS: Spot[] = ['left', 'right', 'me']
+
+const g = computed(() => enc.game!)
+const me = computed(() => enc.playerId!)
+const around = computed(() => ({ left: enc.others[0], right: enc.others[1] }))
+const spotOf = (p: PlayerId): Spot => (p === me.value ? 'me' : p === around.value.left ? 'left' : 'right')
+const playerAt = (s: Spot): PlayerId => (s === 'me' ? me.value : around.value[s])
+const trump = computed(() => enc.deal?.trump ?? null)
+
+// --- Le pli tenu sur le tapis, le temps de voir qui l'emporte, comme à la coinche.
+const held = ref<Trick | null>(null)
+let heldTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => `${g.value?.dealNumber}:${enc.deal?.completed.length ?? 0}`,
+  (now, before) => {
+    clearTimeout(heldTimer)
+    const [dn, n] = now.split(':').map(Number)
+    const [bdn, bn] = (before ?? '0:0').split(':').map(Number)
+    const last = enc.deal?.completed.at(-1)
+    if (dn === bdn && n > bn && last) {
+      held.value = last
+      heldTimer = setTimeout(() => (held.value = null), TRICK_VISIBLE_MS)
+    } else held.value = null
+  },
+)
+onBeforeUnmount(() => clearTimeout(heldTimer))
+
+const shown = computed(() => {
+  const current = enc.deal?.current ?? []
+  if (current.length) return { plays: current, winner: null as PlayerId | null }
+  if (held.value) return { plays: held.value.plays, winner: held.value.winner }
+  return { plays: [], winner: null as PlayerId | null }
+})
+const trickAt = computed(() => {
+  const m: Partial<Record<Spot, Card>> = {}
+  for (const p of shown.value.plays) m[spotOf(p.player)] = p.card
+  return m
+})
+const trickOrder = computed(() => {
+  const m: Partial<Record<Spot, number>> = {}
+  shown.value.plays.forEach((p, i) => (m[spotOf(p.player)] = i))
+  return m
+})
+const winnerCard = computed(
+  () => shown.value.plays.find((p) => p.player === shown.value.winner)?.card ?? null,
+)
+/** Qui ramasse : retenu au-delà du ramassage, pour que les cartes partent de son côté. */
+const lastWinner = ref<Spot | null>(null)
+watch(
+  () => shown.value.winner,
+  (w) => {
+    if (w) lastWinner.value = spotOf(w)
+  },
+)
+/** La place où l'on attend une carte. */
+const turnSpot = computed<Spot | null>(() => {
+  if (g.value.phase !== 'playing' || held.value || !enc.turn) return null
+  const s = spotOf(enc.turn)
+  return trickAt.value[s] ? null : s
+})
+/** Les plis ramassés : celui encore sur le tapis ne compte qu'une fois parti. */
+const taken = computed(() => {
+  const all = enc.deal?.completed ?? []
+  return held.value && !enc.deal?.current.length ? all.slice(0, -1) : all
+})
+const lastTrick = computed(() => taken.value.at(-1) ?? null)
+const tricksOf = (p: PlayerId): number => taken.value.filter((t) => t.winner === p).length
+const remaining = (p: PlayerId): number => {
+  const d = enc.deal
+  if (!d || g.value.phase !== 'playing') return 0
+  return 8 - [...d.completed.flatMap((t) => t.plays), ...d.current].filter((x) => x.player === p).length
+}
+/** Le décompte attend que le dernier pli soit ramassé : on voit qui l'emporte. */
+const settled = ref(true)
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+watch(held, (now, before) => {
+  clearTimeout(settleTimer)
+  if (now) settled.value = false
+  else if (before) settleTimer = setTimeout(() => (settled.value = true), GATHER_MS + 150)
+})
+onBeforeUnmount(() => clearTimeout(settleTimer))
+defineExpose({ settled })
+
+// --- Géométrie : téléphone
+
+/** Dos des cartes des autres : à moitié sortis de l'écran, comme tenus hors champ. */
+const BACK = 30
+const BACK_H = Math.round(BACK * 1.44)
+const width = computed(() => Math.min(L.value.width, 448))
+const handCardWidth = computed(() => Math.min(132, Math.round(width.value * 0.33)))
+const visibleMain = computed(() => Math.round(handCardWidth.value * 1.44 * 0.58))
+const TRICK_TOP = 96
+const trickFloor = computed(() => visibleMain.value + 50)
+/** Le triangle : deux cartes en haut (les deux autres), la mienne en bas, au milieu. */
+const RISE = 1.85
+const cardWidth = computed(() => {
+  const free = L.value.height - TRICK_TOP - trickFloor.value
+  return Math.round(Math.max(56, Math.min(124, free / (1.44 * RISE), (width.value - 70) / 2.35)))
+})
+const cardHeight = computed(() => Math.round(cardWidth.value * 1.44))
+const phoneBox = computed(() => {
+  const w = Math.round(cardWidth.value * 2.35)
+  const h = Math.round(cardHeight.value * RISE)
+  const free = L.value.height - TRICK_TOP - trickFloor.value
+  return {
+    w,
+    h,
+    top: TRICK_TOP + Math.max(0, Math.round((free - h) / 2)),
+    left: Math.round((width.value - w) / 2),
+  }
+})
+const middle = computed(() => phoneBox.value.top + cardHeight.value / 2)
+function backsLength(n: number): number {
+  return BACK + Math.max(0, n - 1) * 12
+}
+
+// --- Le pli : le centre de chaque carte, et d'où elle vient, dans le repère de l'écran.
+
+const centers = computed<Record<Spot, Vector>>(() => {
+  if (large.value) {
+    const h = Math.round(L.value.trickW * 1.44)
+    const cx = L.value.felt.x + L.value.felt.w / 2
+    const cy = L.value.felt.y + L.value.felt.h / 2
+    const dx = Math.round(L.value.trickW * 0.78)
+    const dy = Math.round(h * 0.36)
+    return { left: { x: cx - dx, y: cy - dy }, right: { x: cx + dx, y: cy - dy }, me: { x: cx, y: cy + dy } }
+  }
+  const b = phoneBox.value
+  const offset = Math.round((L.value.width - width.value) / 2)
+  const cw = cardWidth.value
+  const ch = cardHeight.value
+  return {
+    left: { x: offset + b.left + cw / 2, y: b.top + ch / 2 },
+    right: { x: offset + b.left + b.w - cw / 2, y: b.top + ch / 2 },
+    me: { x: offset + b.left + b.w / 2, y: b.top + b.h - ch / 2 },
+  }
+})
+const trickW = computed(() => (large.value ? L.value.trickW : cardWidth.value))
+const trickStyle = (s: Spot) => ({
+  left: px(centers.value[s].x - trickW.value / 2),
+  top: px(centers.value[s].y - (trickW.value * 1.44) / 2),
+  zIndex: 10 + (trickOrder.value[s] ?? 0),
+})
+/** De chaque carte posée vers la main de son joueur. */
+const origins = computed<Record<Spot, Vector>>(() => {
+  const c = centers.value
+  if (large.value) {
+    const l = L.value
+    return {
+      me: { x: 0, y: l.height - l.handVisible / 2 - c.me.y },
+      left: { x: l.sideX - c.left.x, y: 0 },
+      right: { x: l.width - l.sideX - c.right.x, y: 0 },
+    }
+  }
+  return {
+    me: { x: 0, y: L.value.height - visibleMain.value / 2 - c.me.y },
+    left: { x: -10 - c.left.x, y: 0 },
+    right: { x: L.value.width + 10 - c.right.x, y: 0 },
+  }
+})
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function enter(s: Spot) {
+  return (el: Element, done: () => void) => {
+    if (reduced()) return done()
+    const o = origins.value[s]
+    const a = (el as HTMLElement).animate(
+      [
+        { transform: `translate(${o.x}px, ${o.y}px) scale(.82)`, opacity: 0.6 },
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      ],
+      { duration: PLAY_MS, easing: 'cubic-bezier(.2,.75,.3,1)' },
+    )
+    a.onfinish = () => done()
+    a.oncancel = () => done()
+  }
+}
+function leave(s: Spot) {
+  return (el: Element, done: () => void) => {
+    const w = lastWinner.value
+    if (reduced() || !w) return done()
+    const c = centers.value
+    const to = {
+      x: c[w].x - c[s].x + origins.value[w].x * 0.8,
+      y: c[w].y - c[s].y + origins.value[w].y * 0.8,
+    }
+    const a = (el as HTMLElement).animate(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(${to.x}px, ${to.y}px) scale(.7)`, opacity: 0 },
+      ],
+      { duration: GATHER_MS, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' },
+    )
+    a.onfinish = () => done()
+    a.oncancel = () => done()
+  }
+}
+
+// --- Ma main
+
+const hand = computed(() => {
+  const n = enc.sortedHand.length
+  if (large.value) {
+    const total = L.value.cardW + Math.max(0, n - 1) * L.value.handStep
+    const x0 = Math.round(L.value.width / 2 - total / 2)
+    return enc.sortedHand.map((card, i) => ({ card, left: x0 + i * L.value.handStep }))
+  }
+  const step = Math.min(
+    handCardWidth.value - 10,
+    (width.value - 16 - handCardWidth.value) / Math.max(1, n - 1),
+  )
+  const total = handCardWidth.value + Math.max(0, n - 1) * step
+  const offset = Math.round((L.value.width - width.value) / 2)
+  const x0 = offset + Math.round(width.value / 2 - total / 2)
+  return enc.sortedHand.map((card, i) => ({ card, left: Math.round(x0 + i * step) }))
+})
+const canPlay = (c: Card): boolean => enc.playableCards.has(c) && !enc.busy && !held.value
+const hovered = ref<Card | null>(null)
+const lift = computed(() => L.value.cardH - L.value.handVisible + Math.round(10 * L.value.u))
+/** Je ne peux pas fournir, et aucun atout n'est encore fixé : ma carte va le choisir. */
+const choosingTrump = computed(() => {
+  const d = enc.deal
+  if (!enc.myTurn || !d || d.trump || d.current.length === 0) return false
+  const lead = suitOf(d.current[0].card)
+  return !enc.hand.some((c) => suitOf(c) === lead)
+})
+const lastTrickOpen = ref(false)
+const order = computed<PlayerId[]>(() => [me.value, around.value.left, around.value.right])
+/** Le dernier pli en vignette : la carte de chacun à sa place, comme sur le tapis. */
+const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.player) === s)?.card ?? null
+</script>
+
+<template>
+  <div class="relative h-full overflow-hidden bg-[#071d15] text-ivory">
+    <!-- Tapis : bord à bord sur téléphone, avec rebord et liseré sur grand écran -->
+    <div
+      v-if="!large"
+      class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
+      style="
+        background-color: #15583f;
+        background-image:
+          repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.028) 0 2px, transparent 2px 5px),
+          repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.055) 0 2px, transparent 2px 5px);
+      "
+    ></div>
+    <div
+      v-else
+      class="absolute shadow-[inset_0_0_0_3px_rgba(217,164,65,.22),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
+      :style="{
+        left: px(L.felt.x),
+        top: px(L.felt.y),
+        width: px(L.felt.w),
+        height: px(L.felt.h),
+        borderRadius: px(44 * L.u),
+        border: `${L.rim}px solid #33241a`,
+        backgroundColor: '#15583f',
+        backgroundImage:
+          'repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 5px),' +
+          'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)',
+      }"
+    >
+      <div
+        class="absolute border border-dashed border-gold/30"
+        :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
+      ></div>
+    </div>
+
+    <!-- Bandeau : la donne, les trois totaux -->
+    <header
+      class="absolute inset-x-0 top-0 z-30 bg-felt-dark"
+      :style="{ height: large ? px(L.header) : '56px' }"
+    >
+      <div
+        class="flex h-14 items-center gap-2 px-3"
+        :class="large ? 'h-16 gap-3 px-8' : ''"
+        :style="large ? { zoom: L.t } : {}"
+      >
+        <button
+          type="button"
+          class="shrink-0 cursor-pointer rounded-lg border border-white/15 px-2.5 py-1.5 text-sm font-semibold text-mist"
+          @click="emit('quit')"
+        >
+          Quitter
+        </button>
+        <div class="flex grow flex-col items-center">
+          <span class="text-[10px] font-medium tracking-wider whitespace-nowrap text-sage lg:text-xs"
+            >ENCULETTE · DONNE {{ g.dealNumber }} · {{ g.target }}</span
+          >
+          <div class="flex items-baseline gap-3">
+            <span v-for="p in order" :key="p" class="flex items-baseline gap-1">
+              <span class="text-[11px] text-mist lg:text-sm">{{ p === me ? 'toi' : nameOf(p) }}</span>
+              <span
+                class="font-display text-[22px] leading-none tabular-nums lg:text-3xl"
+                :class="p === me ? 'text-gold' : 'text-ivory'"
+                >{{ g.totals[p] ?? 0 }}</span
+              >
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="shrink-0 cursor-pointer rounded-lg border border-white/15 px-2.5 py-1.5 text-sm font-semibold text-mist"
+          @click="emit('sheet')"
+        >
+          Scores
+        </button>
+      </div>
+    </header>
+
+    <!-- L'atout, en haut à droite : fixé par la première coupe -->
+    <div
+      class="absolute z-20 flex items-center gap-1.5 rounded-full border bg-felt-dark/85 py-0.5 pr-3 pl-0.5"
+      :class="trump ? 'border-gold/50' : 'border-white/15 pl-3'"
+      :style="
+        large
+          ? {
+              right: px(L.width - L.felt.x - L.felt.w + L.rim + 28 * L.u),
+              top: px(L.felt.y + L.rim + 24 * L.u),
+              zoom: L.t * 1.3,
+            }
+          : { right: '8px', top: '62px' }
+      "
+    >
+      <SuitBadge v-if="trump" :suit="trump" :size="30" />
+      <span class="text-[15px] font-bold" :class="trump ? 'text-gold' : 'text-mist'">{{
+        trump ? 'Atout' : 'Sans atout'
+      }}</span>
+    </div>
+
+    <!-- Les deux autres : leurs cartes de dos, leur nom -->
+    <template v-for="side in ['left', 'right'] as const" :key="side">
+      <template v-if="!large">
+        <div
+          class="absolute flex flex-col"
+          :style="{
+            [side]: px(-BACK_H / 2),
+            top: px(middle - backsLength(remaining(around[side])) / 2),
+          }"
+        >
+          <CardBack
+            v-for="i in remaining(around[side])"
+            :key="i"
+            :width="BACK"
+            rotated
+            :style="{ marginTop: i === 1 ? '0' : `${12 - BACK}px` }"
+          />
+        </div>
+        <div
+          class="absolute z-10 flex flex-col gap-0.5"
+          :class="side === 'left' ? 'items-start' : 'items-end'"
+          :style="{ [side]: '6px', top: px(Math.min(middle - backsLength(8) / 2, phoneBox.top) - 44) }"
+        >
+          <PlayerChip
+            :player="around[side]"
+            :dealer="g.dealer === around[side]"
+            :active="enc.turn === around[side]"
+          />
+          <span class="px-1 text-[11px] text-sage"
+            >{{ tricksOf(around[side]) }} pli{{ tricksOf(around[side]) > 1 ? 's' : '' }}</span
+          >
+        </div>
+      </template>
+      <div
+        v-else
+        class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+        :style="{
+          left: px(side === 'left' ? L.sideX : L.width - L.sideX),
+          top: px(L.felt.y + L.felt.h / 2),
+          gap: px(14 * L.u),
+        }"
+      >
+        <div class="flex flex-col">
+          <CardBack
+            v-for="i in remaining(around[side])"
+            :key="i"
+            :width="L.backW"
+            rotated
+            :style="{ marginTop: i === 1 ? '0' : px(L.backStep - L.backW) }"
+          />
+        </div>
+        <div class="flex flex-col items-center gap-1" :style="{ zoom: L.t * 1.35 }">
+          <PlayerChip
+            :player="around[side]"
+            :dealer="g.dealer === around[side]"
+            :active="enc.turn === around[side]"
+            large
+          />
+          <span class="text-xs text-sage"
+            >{{ tricksOf(around[side]) }} pli{{ tricksOf(around[side]) > 1 ? 's' : '' }}</span
+          >
+        </div>
+      </div>
+    </template>
+
+    <!-- La place où l'on attend une carte -->
+    <span
+      v-if="turnSpot"
+      class="absolute rounded-lg border-2 border-dashed bg-black/10"
+      :class="turnSpot === 'me' ? 'border-gold/70' : 'border-ivory/35'"
+      :style="{ ...trickStyle(turnSpot), zIndex: 1, width: px(trickW), height: px(trickW * 1.44) }"
+    ></span>
+    <!-- Le pli : chaque carte arrive de son joueur, le pli part vers qui le ramasse -->
+    <template v-for="s in SPOTS" :key="s">
+      <Transition
+        :css="false"
+        @enter="(el, done) => enter(s)(el, done)"
+        @leave="(el, done) => leave(s)(el, done)"
+      >
+        <div v-if="trickAt[s]" :key="trickAt[s]" class="absolute" :style="trickStyle(s)">
+          <PlayingCard
+            :card="trickAt[s]!"
+            :width="trickW"
+            :trump="isTrump(trickAt[s]!, trump)"
+            :winner="trickAt[s] === winnerCard"
+          />
+        </div>
+      </Transition>
+    </template>
+
+    <!-- Le dernier pli en vignette : une touche l'agrandit -->
+    <button
+      v-if="lastTrick"
+      type="button"
+      class="absolute z-20 flex cursor-pointer flex-col items-start gap-1 rounded-lg p-1 transition active:bg-white/10"
+      :style="
+        large
+          ? {
+              left: px(L.felt.x + L.rim + 28 * L.u),
+              bottom: px(L.height - L.felt.y - L.felt.h + L.rim + 22 * L.u),
+              zoom: L.t * 1.3,
+            }
+          : { left: '8px', bottom: px(visibleMain + 46) }
+      "
+      aria-label="Voir le dernier pli"
+      @click="lastTrickOpen = true"
+    >
+      <span class="text-[11px] tracking-widest text-sage">DERNIER PLI</span>
+      <span class="relative block h-[76px] w-[78px]">
+        <span
+          v-for="s in SPOTS"
+          :key="s"
+          class="absolute"
+          :class="{
+            'top-0 left-0': s === 'left',
+            'top-0 right-0': s === 'right',
+            'bottom-0 left-[22px]': s === 'me',
+          }"
+        >
+          <PlayingCard
+            v-if="miniAt(lastTrick, s)"
+            :card="miniAt(lastTrick, s)!"
+            :width="34"
+            :winner="lastTrick.winner === playerAt(s)"
+          />
+        </span>
+      </span>
+    </button>
+    <ModalDialog v-if="lastTrickOpen && lastTrick" title="Dernier pli" @close="lastTrickOpen = false">
+      <div class="flex flex-col items-center gap-3">
+        <div class="flex items-end gap-2">
+          <div v-for="s in SPOTS" :key="s" class="flex flex-col items-center gap-1">
+            <PlayingCard
+              v-if="miniAt(lastTrick, s)"
+              :card="miniAt(lastTrick, s)!"
+              :width="68"
+              :winner="lastTrick.winner === playerAt(s)"
+            />
+            <span class="text-xs text-sage">{{ s === 'me' ? 'toi' : nameOf(playerAt(s)) }}</span>
+          </div>
+        </div>
+        <p class="text-sm text-mist">
+          pris par
+          <span class="font-semibold text-gold">{{
+            lastTrick.winner === me ? 'toi' : nameOf(lastTrick.winner)
+          }}</span>
+        </p>
+      </div>
+    </ModalDialog>
+
+    <!-- Moi, entre le tapis et ma main -->
+    <div
+      class="absolute z-10 flex items-center justify-center gap-2"
+      :class="large ? '-translate-x-1/2 -translate-y-1/2' : 'inset-x-0'"
+      :style="large ? { left: '50%', top: px(L.meY) } : { bottom: px(visibleMain + 10) }"
+    >
+      <div class="flex items-center gap-2" :style="large ? { zoom: L.t * 1.35 } : {}">
+        <PlayerChip :player="me" :dealer="g.dealer === me" :active="enc.myTurn" :large="large" me />
+        <span class="text-[12px] text-sage">{{ tricksOf(me) }} pli{{ tricksOf(me) > 1 ? 's' : '' }}</span>
+        <span v-if="enc.myTurn && !held" class="text-[15px] font-semibold text-gold lg:text-sm"
+          >à toi de jouer</span
+        >
+      </div>
+    </div>
+    <p
+      v-if="choosingTrump && !held"
+      class="absolute inset-x-0 z-20 px-4 text-center text-[13px] font-semibold text-gold"
+      :style="{ bottom: large ? px(L.height - L.meY + 34 * L.t) : px(visibleMain + 46) }"
+    >
+      Tu ne peux pas fournir : la couleur que tu poses devient l’atout.
+    </p>
+
+    <!-- Ma main, tenue en main : coupée par le bas de l'écran -->
+    <div
+      data-testid="main"
+      class="absolute inset-x-0 bottom-0"
+      :style="{ height: px(large ? L.handVisible : visibleMain) }"
+    >
+      <div
+        v-for="c in hand"
+        :key="c.card"
+        class="absolute top-0 transition-transform duration-150"
+        :style="{
+          left: px(c.left),
+          transform: large && hovered === c.card ? `translateY(-${lift}px)` : undefined,
+          zIndex: large && hovered === c.card ? 30 : 1,
+        }"
+        @mouseenter="hovered = c.card"
+        @mouseleave="hovered = null"
+      >
+        <PlayingCard
+          :card="c.card"
+          :width="large ? L.cardW : handCardWidth"
+          :dimmed="enc.myTurn && !enc.playableCards.has(c.card)"
+          :trump="isTrump(c.card, trump)"
+          :clickable="canPlay(c.card)"
+          @select="enc.play($event)"
+        />
+      </div>
+    </div>
+  </div>
+</template>
