@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Archive, ArchiveDeal, PlayerArchive } from '../archive'
 import type { BiddingEntry } from '../bidding'
 import type { Seating } from '../players'
-import { PAUSE_MS, durations, levels, playingTime, supportOf } from '../statsDealLog'
-import { duoStats, groupBots, playerStats, streaksOf } from '../statsGlobal'
+import { PAUSE_MS, durations, floorOf, levels, playingTime, supportOf } from '../statsDealLog'
+import { duoStats, groupBots, playerStats, streaksOf, takesWithStrength } from '../statsGlobal'
 
 const empty = (): PlayerArchive => ({
   takes: 0,
@@ -190,5 +190,46 @@ describe('le niveau estimé', () => {
 
   it('ne dit rien sans donnes', () => {
     expect(levels([game(SEATING, [], { dealLog: undefined })])).toEqual([])
+  })
+})
+
+describe('le minimum à annoncer, pour le panache', () => {
+  it("vaut 80 sans annonce adverse, l'annonce adverse + 10 sinon", () => {
+    const a = game(SEATING, [
+      // Romain ouvre à 80, Benel monte à 130, Viv soutient à 140, Romain finit à 150.
+      deal(1, {
+        bids: [
+          bid('romain', 80, 'h'),
+          bid('benel', 130, 's'),
+          bid('viv', 140, 'h'),
+          pass('roux'),
+          bid('romain', 150, 'h'),
+        ],
+      }),
+      deal(2, { bids: [pass('romain'), bid('benel', 100, 'd'), pass('viv'), pass('roux')] }),
+    ])
+    // Le 140 de Viv, son partenaire, ne relève pas le minimum : seul le 130 de Benel compte.
+    expect(floorOf(a, 1, 'romain')).toBe(140)
+    expect(floorOf(a, 2, 'benel')).toBe(80)
+    expect(floorOf(a, 3, 'benel')).toBeNull()
+  })
+
+  it('mesure le panache au-delà du minimum, capots à part', () => {
+    const a = game(SEATING, [
+      deal(1, {
+        bids: [
+          bid('romain', 80, 'h'),
+          bid('benel', 130, 's'),
+          pass('viv'),
+          pass('roux'),
+          bid('romain', 150, 'h'),
+        ],
+      }),
+    ])
+    a.players.romain.detail = [
+      { deal: 1, value: 150, strength: 12, isMade: true, capot: false },
+      { deal: 2, value: 250, strength: 18, isMade: true, capot: true },
+    ]
+    expect(takesWithStrength(groupBots([a]))).toEqual([{ player: 'romain', strength: 12, value: 10 }])
   })
 })

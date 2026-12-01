@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Les enchères de chacun : la répartition de ses annonces (une courbe par joueur sur
- * l'échelle 80 → 170, capot, générale ; la passe à part, en légende), et qui lance ou
- * suit la couleur quand son équipe prend. Sert à la partie et à toutes les parties.
+ * Les enchères de chacun : la répartition de ses annonces (un tableau coloré, une ligne
+ * par joueur sur l'échelle 80 → 170, capot, générale ; la passe à part, en fin de ligne),
+ * et qui lance ou suit la couleur quand son équipe prend. Sert à la partie et à toutes
+ * les parties.
  */
 import { computed, ref } from 'vue'
 import type { PlayerId } from '../game/players'
@@ -15,7 +16,7 @@ import {
   averageBidOf,
 } from '../game/statsBidding'
 import { nameOf } from '../stores/roster'
-import DistributionCurves, { type CurveSeries } from './DistributionCurves.vue'
+import DistributionGrid, { type GridSeries } from './DistributionGrid.vue'
 
 const props = defineProps<{
   players: PlayerId[]
@@ -29,7 +30,7 @@ const detail = ref(false)
 const total = (r: BidDistribution): number => BID_CATEGORIES.reduce((s, c) => s + (r[c] ?? 0), 0)
 const numbered = (r: BidDistribution): number => BID_LEVELS.reduce((s, c) => s + (r[c] ?? 0), 0)
 
-const series = computed<CurveSeries[]>(() =>
+const series = computed<GridSeries[]>(() =>
   props.players
     .filter((p) => numbered(props.calls.get(p) ?? {}) > 0)
     .map((p) => {
@@ -42,8 +43,6 @@ const series = computed<CurveSeries[]>(() =>
         name: nameOf(p),
         color: props.colors[p],
         values: BID_LEVELS.map((c) => (100 * (r[c] ?? 0)) / n),
-        // Les paliers sont espacés de 10 : 80 à l'indice 0, 170 à l'indice 9.
-        average: avg === null ? null : (avg - 80) / 10,
         note: `passe ${pass} %${avg === null ? '' : ` · moy. ${Math.round(avg)}`}`,
       }
     }),
@@ -67,9 +66,10 @@ const pct = (k: number, r: Roles): string => {
       Chaque prise de parole, pas seulement l'annonce finale. En % de ses annonces chiffrées ; la passe à
       part.
     </p>
-    <DistributionCurves
+    <DistributionGrid
       :series="series"
       :categories="BID_LEVELS.map((c) => BID_LABEL[c])"
+      unit="de ses annonces chiffrées"
       empty="Aucune annonce pour l'instant."
     />
     <button

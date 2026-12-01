@@ -9,7 +9,7 @@ import { RULES } from './rules'
 import { type TakeStrength, panacheOf } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
 import { type Timing, addTiming, average } from './stats'
-import { withSupport } from './statsDealLog'
+import { withDealLog } from './statsDealLog'
 import {
   type Gaps,
   type BidDistribution,
@@ -333,13 +333,17 @@ export function globalSummary(archives: Archive[]): {
   }
 }
 
-/** Toutes les prises dont la force est connue, pour la référence du groupe. */
+/**
+ * Toutes les prises chiffrées dont la force est connue, pour le panache : ce qui compte
+ * est ce qu'il a annoncé **au-delà du minimum** (80, ou l'annonce adverse + 10, voir
+ * `floorOf`). Capots et générales à part : ils se jouent aux plis, pas aux points.
+ */
 export function takesWithStrength(archives: Archive[]): TakeStrength[] {
   return archives.flatMap((a) =>
     Object.entries(a.players).flatMap(([p, j]) =>
       j.detail
-        .filter((d): d is TakeDetail & { strength: number } => d.strength !== null)
-        .map((d) => ({ player: p, strength: d.strength, value: d.value })),
+        .filter((d): d is TakeDetail & { strength: number } => d.strength !== null && !isBigTake(d))
+        .map((d) => ({ player: p, strength: d.strength, value: d.value - (d.floor ?? 80) })),
     ),
   )
 }
@@ -458,11 +462,12 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
 }
 
 /**
- * Les archives vues par les statistiques globales : le soutien de chacun calculé (il faut
- * encore savoir quel bot était le partenaire de qui), puis les bots regroupés par niveau.
+ * Les archives vues par les statistiques globales : le soutien de chacun et le minimum de
+ * chaque prise calculés (il faut encore savoir quel bot était le partenaire de qui), puis
+ * les bots regroupés par niveau.
  */
 export function groupBots(archives: Archive[]): Archive[] {
-  return archives.map(withSupport).map((a) => {
+  return archives.map(withDealLog).map((a) => {
     if (!a.seating.some(isBotId)) return a
     const players: Record<PlayerId, PlayerArchive> = {}
     for (const [p, v] of Object.entries(a.players)) {

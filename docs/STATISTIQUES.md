@@ -17,10 +17,10 @@ Par défaut, seules les parties comparables comptent : **sans bot, en 1000, norm
 
 | Sous-onglet | Contenu |
 |---|---|
-| Duos | les trois premiers duos (parties gagnées) ; le tableau duo par duo (voir plus bas) |
-| Joueurs | les quatre premiers joueurs (parties gagnées) ; le tableau joueur par joueur, le même que celui des duos ; le **niveau estimé** ; belotes, impasses, étoiles et temps de réflexion de chacun ; « jusqu'où chacun peut monter » (contrats pris et réussis à chaque palier) ; le **panache** |
-| Enchères | les mêmes courbes que pour la partie en cours, sur toutes les parties |
-| Temps | la distribution des temps de réflexion, pour annoncer et pour jouer |
+| Duos | les trois premiers duos (parties gagnées) ; le tableau duo par duo (voir plus bas) ; « jusqu'où chaque duo peut monter » (contrats pris et réussis à chaque palier, duo par duo) |
+| Joueurs | les quatre premiers joueurs (parties gagnées) ; le tableau joueur par joueur, le même que celui des duos ; le **niveau estimé** ; belotes, impasses, étoiles et temps de réflexion de chacun ; « jusqu'où chacun peut monter » (contrats pris et réussis à chaque palier, joueur par joueur) ; le **panache** |
+| Enchères | la répartition des annonces (tableau coloré), lanceur / suiveur / seul, l'écart à l'annonce (barres), comme pour la partie en cours, sur toutes les parties |
+| Temps | la distribution des temps de réflexion, pour annoncer et pour jouer (tableaux colorés) |
 | Parties | le **temps de jeu**, les **soirées** (parties enchaînées avec « Rejouer », chacune avec sa durée) et les **parties non finies** |
 
 Les tableaux des duos et des joueurs ont les mêmes colonnes, triables d'un clic ; sur téléphone, ils glissent de côté, le nom restant fixé :
@@ -36,9 +36,9 @@ Pour un duo, prises, coinches, capots, plis et soutien sont ceux de ses deux jou
 ## Les définitions
 
 - **Bilan** : ce qu'un joueur a rapporté en prenant — la valeur de ses contrats réussis, moins celle de ses contrats chutés (offerte à la défense). Par donne jouée, pour comparer des joueurs qui n'ont pas joué autant.
-- **Répartition des annonces** : chaque prise de parole, pas seulement l'annonce finale, en part des annonces chiffrées (80 à 170, capot, générale) ; la passe à part. La moyenne de chacun est un trait pointillé.
+- **Répartition des annonces** : chaque prise de parole, pas seulement l'annonce finale, en part des annonces chiffrées (80 à 170, capot, générale) ; la passe à part. Un tableau joueur × palier, chaque case teintée d'or d'autant plus que la part est grande (à l'échelle de tout le tableau) ; la passe et la moyenne de chacun en fin de ligne. Les courbes lissées d'avant inventaient des bosses entre deux paliers.
 - **Lanceur, suiveur, seul** : quand son équipe a le contrat, qui a ouvert la couleur finale. Le premier de l'équipe à l'avoir annoncée est le lanceur, quelles que soient les relances ; celui qui a monté dans la couleur de son partenaire est le suiveur ; celui dont le partenaire n'a jamais suivi a pris seul.
-- **Écart à l'annonce** : pour le preneur, les points faits (cartes, dix de der, belote) moins la valeur annoncée, séparément pour les contrats réussis et chutés. Capots et générales à part : ils se jouent aux plis.
+- **Écart à l'annonce** : pour le preneur, les points faits (cartes, dix de der, belote) moins la valeur annoncée, séparément pour les contrats réussis et chutés : une barre verte à droite (en plus), une orange à gauche (ce qui manquait), avec le nombre de contrats. Capots et générales à part : ils se jouent aux plis.
 - **Temps de réflexion** : mesuré sur l'écran de chacun, de l'instant où c'est à lui jusqu'à sa décision ; une pause n'y compte pas, la dernière carte (jouée d'office) non plus.
 - **Impasse** : garder l'as de la couleur entamée alors que personne n'a coupé. Réussie si l'as ramasse ensuite un dix, ratée s'il se fait couper (détail dans `docs/MODELE-DONNEES.md`).
 - **Coinche de désespoir** : posée quand le preneur gagnait la partie en faisant son contrat (son score avant la donne plus le contrat dépasse l'objectif). Elle ne coûtait rien : elle n'entre pas dans les coinches tentées ni gagnées.
@@ -47,6 +47,6 @@ Pour un duo, prises, coinches, capots, plis et soutien sont ceux de ses deux jou
 - **Soutien du partenaire** (`statsDealLog.ts`) : sur une donne, un joueur a une occasion de soutenir quand il parle (passe, annonce ou coinche) alors que la dernière couleur annoncée par son partenaire est en jeu ; il soutient s'il annonce ensuite cette couleur. Une couleur qu'il avait ouverte lui-même ne compte pas (c'est le partenaire qui l'a soutenu). Une occasion au plus par donne.
 - **Niveau estimé** (`statsDealLog.ts`) : l'écart de points d'une donne (points d'une équipe moins ceux de l'autre) est modélisé comme la somme des niveaux des deux partenaires moins celle des deux adversaires, plus un bruit gaussien. Chaque niveau suit a priori une loi normale centrée d'écart type 20 points (un joueur qui a peu joué reste près de la moyenne) ; la variance du bruit est estimée par EM. On affiche le niveau par rapport à la moyenne du groupe, en points par donne, avec un intervalle à 80 % (± 1,28 écart type a posteriori). Les bots d'un même niveau regroupés ne font qu'un joueur.
 - **Temps de jeu** (`statsDealLog.ts`) : de la première annonce de la partie à sa fin, donne par donne. Plus de 20 minutes entre deux donnes, c'est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.
-- **Panache** : l'écart moyen entre ce qu'un joueur annonce et ce que **les autres** annoncent avec une main de force comparable (même bande de 3 points de force ; on prend la médiane des autres). Positif : plus audacieux que le groupe ; négatif : plus prudent.
+- **Panache** : l'écart moyen entre ce qu'un joueur annonce **au-delà du minimum** et ce que **les autres** annoncent au-delà du minimum avec une main de force comparable (même bande de 3 points de force ; on prend la médiane des autres). Le minimum est 80, ou 10 de plus que la plus haute annonce adverse avant son annonce finale (`floorOf`) : monter à 150 parce que l'adversaire a dit 140 n'a rien d'audacieux. Capots et générales à part. Positif : plus audacieux que le groupe ; négatif : plus prudent.
 - **Soirée** : une partie et toutes celles enchaînées avec « Rejouer » derrière elle.
 - **Partie non finie** : commencée (au moins une donne) mais jamais terminée. « En cours » les six premières heures, « abandonnée » ensuite, « annulée » si un joueur l'a arrêtée. Elle ne compte dans aucune autre statistique.

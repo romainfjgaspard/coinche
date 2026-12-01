@@ -34,6 +34,11 @@ export interface TakeDetail {
   strength: number | null
   isMade: boolean
   capot: boolean
+  /**
+   * Le minimum qu'il pouvait annoncer : 80, ou 10 de plus que la dernière annonce adverse.
+   * **Jamais écrit** : calculé à la lecture depuis `dealLog` (`withDealLog`).
+   */
+  floor?: number
 }
 
 export interface PlayerArchive {
@@ -76,7 +81,7 @@ export interface PlayerArchive {
   tricks?: number
   /**
    * Soutien du partenaire, **jamais écrit** : calculé à la lecture depuis `dealLog`
-   * (`withSupport`), avant que les bots d'un même niveau ne soient regroupés.
+   * (`withDealLog`), avant que les bots d'un même niveau ne soient regroupés.
    */
   support?: Support
 }
