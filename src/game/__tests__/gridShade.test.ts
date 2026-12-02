@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DARK_INK,
+  EMPTY_CELL,
+  LIGHT_INK,
+  contrastRatio,
+  intensities,
+  percentLabel,
+  shadeOf,
+} from '../gridShade'
+
+describe('intensities', () => {
+  const grid = [
+    [10, 30, 0],
+    [20, 10, 0],
+  ]
+
+  it('on the table scale, divides each cell by the largest cell of the grid', () => {
+    expect(intensities(grid, 'table')).toEqual([
+      [1 / 3, 1, 0],
+      [2 / 3, 1 / 3, 0],
+    ])
+  })
+
+  it('per column, divides each cell by the sum of its column', () => {
+    expect(intensities(grid, 'column')).toEqual([
+      [1 / 3, 3 / 4, 0],
+      [2 / 3, 1 / 4, 0],
+    ])
+  })
+
+  it('per column, a column of one row is full whatever its value', () => {
+    expect(intensities([[4, 0.5]], 'column')).toEqual([[1, 1]])
+  })
+
+  it('leaves an empty grid, or an empty column, at zero', () => {
+    expect(intensities([], 'table')).toEqual([])
+    expect(intensities([[0, 0]], 'table')).toEqual([[0, 0]])
+    expect(intensities([[0], [0]], 'column')).toEqual([[0], [0]])
+  })
+})
+
+describe('shadeOf', () => {
+  it('leaves an empty cell uncoloured, in light ink', () => {
+    expect(shadeOf(0, 'gold')).toEqual({ background: EMPTY_CELL, ink: LIGHT_INK })
+  })
+
+  it('tints with the hue of the outcome, more opaque as the intensity grows', () => {
+    expect(shadeOf(1, 'gold').background).toBe('rgba(217,164,65,0.85)')
+    expect(shadeOf(1, 'green').background).toBe('rgba(82,168,132,0.85)')
+    expect(shadeOf(1, 'red').background).toBe('rgba(204,107,74,0.85)')
+    expect(shadeOf(0.2, 'gold').background).toBe('rgba(217,164,65,0.25)')
+  })
+
+  it('keeps a faint tint for the smallest non-empty cell', () => {
+    expect(shadeOf(0.001, 'gold').background).toBe('rgba(217,164,65,0.10)')
+  })
+
+  it('writes dark ink on a strong gold or green, light ink on a faint tint', () => {
+    expect(shadeOf(1, 'gold').ink).toBe(DARK_INK)
+    expect(shadeOf(1, 'green').ink).toBe(DARK_INK)
+    expect(shadeOf(0.1, 'gold').ink).toBe(LIGHT_INK)
+    expect(shadeOf(0.1, 'green').ink).toBe(LIGHT_INK)
+  })
+
+  it('keeps light ink on the red, darker than the gold at the same intensity', () => {
+    expect(shadeOf(1, 'red').ink).toBe(LIGHT_INK)
+  })
+
+  it('always picks the ink of better contrast', () => {
+    for (const hue of ['gold', 'green', 'red'] as const)
+      for (let t = 0.05; t <= 1; t += 0.05) {
+        const { ink } = shadeOf(t, hue)
+        const other = ink === DARK_INK ? LIGHT_INK : DARK_INK
+        const bg = shadeOf(t, hue).background
+        expect(contrastRatio(ink, bg)).toBeGreaterThanOrEqual(contrastRatio(other, bg))
+      }
+  })
+})
+
+describe('contrastRatio', () => {
+  it('follows WCAG 2: black on white is 21, a colour on itself is 1', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21)
+    expect(contrastRatio('#d9a441', '#d9a441')).toBeCloseTo(1)
+  })
+})
+
+describe('percentLabel', () => {
+  it('writes the unit, and nothing for an empty cell', () => {
+    expect(percentLabel(0)).toBe('')
+    expect(percentLabel(12.4)).toBe('12\u00a0%')
+    expect(percentLabel(100)).toBe('100\u00a0%')
+  })
+
+  it('writes « <1 % » under one percent', () => {
+    expect(percentLabel(0.4)).toBe('<1\u00a0%')
+    expect(percentLabel(0.99)).toBe('<1\u00a0%')
+    expect(percentLabel(1)).toBe('1\u00a0%')
+  })
+})

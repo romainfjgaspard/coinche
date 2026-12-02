@@ -36,14 +36,13 @@ const series = computed<GridSeries[]>(() =>
     .filter((p) => numbered(props.calls.get(p) ?? {}) > 0)
     .map((p) => {
       const r = props.calls.get(p)!
-      const n = numbered(r)
       const avg = averageBidOf(r)
       const pass = total(r) ? Math.round((100 * (r.pass ?? 0)) / total(r)) : 0
       return {
         id: p,
         name: nameOf(p),
         color: props.colors[p],
-        values: BID_LEVELS.map((c) => (100 * (r[c] ?? 0)) / n),
+        counts: BID_LEVELS.map((c) => r[c] ?? 0),
         note: `passe ${pass} %${avg === null ? '' : ` · moy. ${Math.round(avg)}`}`,
       }
     }),
@@ -74,7 +73,7 @@ const pct = (k: number, r: Roles): string => {
     <DistributionGrid
       :series="series"
       :categories="BID_LEVELS.map((c) => BID_LABEL[c])"
-      unit="de ses annonces chiffrées"
+      share="de ses annonces chiffrées"
       empty="Aucune annonce pour l'instant."
     />
     <button

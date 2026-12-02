@@ -4,7 +4,7 @@
  * Pur : on ne relit jamais le journal ici. Chaque partie terminée a déposé son
  * condensé, et c'est lui qu'on additionne.
  */
-import type { Archive, PlayerArchive, TakeDetail } from './archive'
+import type { Archive, ArchiveDeal, PlayerArchive, TakeDetail } from './archive'
 import { RULES } from './rules'
 import { type TakeStrength, panacheOf } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
@@ -15,7 +15,10 @@ import {
   type BidDistribution,
   type Roles,
   type Times,
+  type BidCategory,
+  BID_LEVELS,
   addDistribution,
+  bidCategory,
   emptyGaps,
   emptyRoles,
   emptyTimes,
@@ -364,31 +367,138 @@ export function takesWithStrength(archives: Archive[]): TakeStrength[] {
   )
 }
 
-/** Paliers d'enchère, capot compris, pour les barres. */
-export const BID_LEVELS = [80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 'capot'] as const
-export type Tier = (typeof BID_LEVELS)[number]
+// --- "How high each one climbs" and "how high each one coinches": one grid line per duo or player.
 
-const tierOf = (d: TakeDetail): Tier => (d.capot ? 'capot' : (d.value as Tier))
+/**
+ * Contracts at each tier (`BID_LEVELS` of statsBidding: 80 to 170, capot, générale),
+ * split by outcome: made and failed for a contract; won and lost for a coinche, which is
+ * won when the contract fails. Both arrays follow the order of `BID_LEVELS`.
+ */
+export interface TierCounts {
+  wins: number[]
+  losses: number[]
+}
 
-/** Contrats pris et réussis par palier, pour un joueur ou pour tout le monde. */
-export function byTier(
-  archives: Archive[],
-  who: PlayerId[] = playersOf(archives),
-): { tier: Tier; madeGaps: number; downs: number }[] {
-  const tally = new Map<Tier, { madeGaps: number; downs: number }>()
-  for (const p of BID_LEVELS) tally.set(p, { madeGaps: 0, downs: 0 })
+/** A line of "how high each one climbs": its contracts by tier, and what the deal log says of them. */
+export interface ClimbLine extends TierCounts {
+  /** Its contracts in the games that have a deal log: the base of the next two counts. */
+  loggedTakes: number
+  /** Those the opponents coinched (desperate coinches aside), and those made anyway. */
+  coinched: number
+  coinchedMade: number
+  /** Surcoinches it laid, and those won (the contract made). */
+  surcoinches: number
+  surcoinchesWon: number
+}
+
+export interface TierGrids {
+  /** By duo (`pairKey`) or by player. */
+  climb: Map<string, ClimbLine>
+  coinches: Map<string, TierCounts>
+  /** Games without a deal log, left out of the coinches. */
+  unlogged: number
+}
+
+const emptyTiers = (): TierCounts => ({
+  wins: BID_LEVELS.map(() => 0),
+  losses: BID_LEVELS.map(() => 0),
+})
+const emptyClimb = (): ClimbLine => ({
+  ...emptyTiers(),
+  loggedTakes: 0,
+  coinched: 0,
+  coinchedMade: 0,
+  surcoinches: 0,
+  surcoinchesWon: 0,
+})
+
+/** The tier of a contract taken: a générale has no capot flag, but is worth more than 170. */
+function tierOfTake(d: TakeDetail): number {
+  const tier: BidCategory = d.capot ? 'capot' : d.value > 170 ? 'generale' : (String(d.value) as BidCategory)
+  return BID_LEVELS.indexOf(tier)
+}
+
+/** The tier of the contract of a logged deal: its last announcement. */
+function tierOfDeal(d: ArchiveDeal): number {
+  const last = [...d.bids]
+    .reverse()
+    .find((b) => b.kind === 'contract' || b.kind === 'capot' || b.kind === 'generale')
+  const tier = last ? bidCategory(last) : null
+  return tier ? BID_LEVELS.indexOf(tier) : -1
+}
+
+function count(c: TierCounts, tier: number, won: boolean): void {
+  if (tier < 0) return
+  if (won) c.wins[tier] += 1
+  else c.losses[tier] += 1
+}
+
+/**
+ * The two grids under the table of the duos or of the players:
+ *
+ * - how high each one climbs: its contracts by tier, taken from the condensed archive
+ *   (every game has it); a duo adds up the contracts of its two players. At the end of
+ *   the line, from the deal log: its contracts coinched by the opponents, and its
+ *   surcoinches;
+ * - how high each one coinches: its coinches by tier of the opposing contract, won when
+ *   the contract fails. Desperate coinches (they cost nothing) are left out, and so is a
+ *   game without a deal log.
+ *
+ * The deal log keeps the bots under their own seat: they are read with the seating they
+ * had (`rawSeating`), so that a bot of each team does not mix the two teams once grouped.
+ */
+export function tierGrids(archives: Archive[], kind: 'duo' | 'player'): TierGrids {
+  const climb = new Map<string, ClimbLine>()
+  const coinches = new Map<string, TierCounts>()
+  const climbOf = (key: string): ClimbLine => {
+    if (!climb.has(key)) climb.set(key, emptyClimb())
+    return climb.get(key)!
+  }
+  const coinchesOf = (key: string): TierCounts => {
+    if (!coinches.has(key)) coinches.set(key, emptyTiers())
+    return coinches.get(key)!
+  }
+  let unlogged = 0
 
   for (const a of archives) {
-    for (const j of who) {
-      for (const d of a.players[j]?.detail ?? []) {
-        const c = tally.get(tierOf(d))
-        if (!c) continue
-        if (d.isMade) c.madeGaps += 1
-        else c.downs += 1
+    const pairs = pairsOf(a)
+    // Each side's contracts, from the condensed archive.
+    const sides: [string, PlayerId[]][] =
+      kind === 'duo'
+        ? pairs.map((pair) => [pairKey(pair), [...new Set(pair)]])
+        : [...new Set(a.seating)].map((p) => [p, [p]])
+    for (const [key, who] of sides) {
+      const line = climbOf(key)
+      for (const p of who) for (const d of a.players[p]?.detail ?? []) count(line, tierOfTake(d), d.isMade)
+    }
+
+    if (!a.dealLog) {
+      unlogged += 1
+      continue
+    }
+    const seating = a.rawSeating ?? a.seating
+    const keyOf = (p: PlayerId): string =>
+      kind === 'duo' ? pairKey(pairs[teamOfPlayer(p, seating)]) : a.seating.includes(p) ? p : playerKey(p)
+    for (const d of a.dealLog) {
+      if (!d.taker) continue
+      const made = d.status !== 'down'
+      const taker = climbOf(keyOf(d.taker))
+      taker.loggedTakes += 1
+      const coinche = d.bids.find((b) => b.kind === 'coinche')
+      if (coinche && !d.desperate) {
+        taker.coinched += 1
+        if (made) taker.coinchedMade += 1
+        count(coinchesOf(keyOf(coinche.player)), tierOfDeal(d), !made)
+      }
+      for (const b of d.bids) {
+        if (b.kind !== 'surcoinche') continue
+        const line = climbOf(keyOf(b.player))
+        line.surcoinches += 1
+        if (made) line.surcoinchesWon += 1
       }
     }
   }
-  return BID_LEVELS.map((tier) => ({ tier, ...tally.get(tier)! }))
+  return { climb, coinches, unlogged }
 }
 
 /** Toutes les prises d'un joueur, pour le nuage force × annonce. */
@@ -493,6 +603,7 @@ export function groupBots(archives: Archive[]): Archive[] {
     return {
       ...a,
       teamShameStars: teamShameStars(a),
+      rawSeating: a.seating,
       seating: a.seating.map(playerKey) as unknown as Seating,
       bots: [...new Set((a.bots ?? []).map(playerKey))],
       players,

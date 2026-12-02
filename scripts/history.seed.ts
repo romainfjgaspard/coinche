@@ -45,6 +45,19 @@ const TEMPERAMENT: Record<PlayerId, number> = { benel: -10, roux: 0, viv: 10, ro
 
 const random = (p: number) => Math.random() < p
 
+/** Typical thinking time of each one, in seconds: some decide fast, others take their time. */
+const PACE: Record<PlayerId, number> = { benel: 6, roux: 3, viv: 2, romain: 4 }
+
+/**
+ * A plausible thinking time, in ms, so that the time grids have data: spread around the
+ * player's pace (a log-normal draw), now and then a long pause for thought.
+ */
+function thinkMs(player: PlayerId): number {
+  const normal = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random())
+  const seconds = (PACE[player] ?? 3) * Math.exp(0.8 * normal) * (random(0.05) ? 6 : 1)
+  return Math.round(seconds * 1000)
+}
+
 async function hand(c: Client, code: string, player: PlayerId): Promise<Card[]> {
   return ((await getDoc(handRef(code, player, c))).data()?.cards ?? []) as Card[]
 }
@@ -60,7 +73,7 @@ async function speak(clients: Record<PlayerId, Client>, code: string, game: Game
     const entry: BiddingEntry = random(0.2)
       ? { kind: 'surcoinche', player: player }
       : { kind: 'pass', player: player }
-    await placeBid(code, entry, c)
+    await placeBid(code, entry, c, thinkMs(player))
     return
   }
   const bestOption = highestBid(state)
@@ -76,18 +89,18 @@ async function speak(clients: Record<PlayerId, Client>, code: string, game: Game
     teamOfPlayer(bestOption.player, tableOf(game)) !== teamOfPlayer(player, tableOf(game)) &&
     random(0.12)
   ) {
-    await placeBid(code, { kind: 'coinche', player: player }, c)
+    await placeBid(code, { kind: 'coinche', player: player }, c, thinkMs(player))
     return
   }
 
   const choice = chooseBid(hand_, state, player)
   if (!choice) {
-    await placeBid(code, { kind: 'pass', player: player }, c)
+    await placeBid(code, { kind: 'pass', player: player }, c, thinkMs(player))
     return
   }
   const gap = random(0.5) ? TEMPERAMENT[player] : 0
   const value = Math.min(160, Math.max(floorBid + 10, 80, choice.value + gap))
-  await placeBid(code, { kind: 'contract', player: player, value, suit: choice.trump }, c)
+  await placeBid(code, { kind: 'contract', player: player, value, suit: choice.trump }, c, thinkMs(player))
 }
 
 async function placeCard(clients: Record<PlayerId, Client>, code: string, game: GameDoc, player: PlayerId) {
@@ -113,7 +126,7 @@ async function placeCard(clients: Record<PlayerId, Client>, code: string, game: 
   )
   // BEL-2 : la belote s'annonce… sauf quand on l'oublie.
   const belote = canDeclareBelote(state, player, card, hand_, state.trump) && random(0.8)
-  await playCard(code, player, card, belote, c)
+  await playCard(code, player, card, belote, c, thinkMs(player))
 }
 
 /**

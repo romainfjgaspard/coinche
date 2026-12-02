@@ -1,0 +1,95 @@
+/**
+ * The tint of the cells of a distribution grid (`DistributionGrid.vue`): how strong each
+ * cell is, in which hue, and which ink stays readable on it.
+ *
+ * - On the table scale, a cell is measured against the largest cell of the grid: it
+ *   compares rows with one another.
+ * - Per column, a cell is measured against the sum of its column: each column makes
+ *   100 %, which shows who "holds" a category.
+ *
+ * Gold reads all the contracts, green the made ones (or the won coinches), red the
+ * failed ones. Pure: no Vue, so that it is tested on its own.
+ */
+
+export type ShadeScale = 'table' | 'column'
+export type ShadeHue = 'gold' | 'green' | 'red'
+
+export const SHADE_HUES: Readonly<Record<ShadeHue, string>> = {
+  gold: '#d9a441',
+  green: '#52a884',
+  red: '#cc6b4a',
+}
+/** The surface under the grid, through which the translucent tints are seen. */
+export const GRID_SURFACE = '#0a2a1f'
+export const DARK_INK = '#0a2a1f'
+export const LIGHT_INK = '#faf9f5'
+export const EMPTY_CELL = 'rgba(255,255,255,.03)'
+
+/** Opacity of the faintest and of the strongest tint. */
+const MIN_ALPHA = 0.1
+const MAX_ALPHA = 0.85
+
+/** The intensity of every cell, between 0 and 1, on the chosen scale. */
+export function intensities(values: number[][], scale: ShadeScale): number[][] {
+  if (scale === 'table') {
+    const max = Math.max(0, ...values.flat())
+    return values.map((row) => row.map((v) => (max > 0 ? v / max : 0)))
+  }
+  const width = Math.max(0, ...values.map((row) => row.length))
+  const sums = Array.from({ length: width }, (_, i) => values.reduce((s, row) => s + (row[i] ?? 0), 0))
+  return values.map((row) => row.map((v, i) => (sums[i] > 0 ? v / sums[i] : 0)))
+}
+
+export interface Shade {
+  background: string
+  ink: string
+}
+
+/** The background of a cell of this intensity in this hue, and the ink of better contrast on it. */
+export function shadeOf(intensity: number, hue: ShadeHue): Shade {
+  if (intensity <= 0) return { background: EMPTY_CELL, ink: LIGHT_INK }
+  const alpha = MIN_ALPHA + Math.min(1, intensity) * (MAX_ALPHA - MIN_ALPHA)
+  const [r, g, b] = rgbOf(SHADE_HUES[hue])
+  const background = `rgba(${r},${g},${b},${alpha.toFixed(2)})`
+  const ink =
+    contrastRatio(DARK_INK, background) > contrastRatio(LIGHT_INK, background) ? DARK_INK : LIGHT_INK
+  return { background, ink }
+}
+
+/** The text of a cell: « 12 % », « <1 % » under one percent, nothing for an empty cell. */
+export function percentLabel(percent: number): string {
+  if (percent <= 0) return ''
+  return percent < 1 ? '<1\u00a0%' : `${Math.round(percent)}\u00a0%`
+}
+
+/**
+ * The WCAG 2 contrast ratio of two colours, `#rrggbb` or `rgba(r,g,b,a)`; a translucent
+ * colour is first laid over the grid surface.
+ */
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(opaque(a)), luminance(opaque(b))].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+
+type Rgb = [number, number, number]
+
+function rgbOf(hex: string): Rgb {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function opaque(color: string): Rgb {
+  const m = /^rgba\(([^)]+)\)$/.exec(color)
+  if (!m) return rgbOf(color)
+  const [r, g, b, alpha] = m[1].split(',').map(Number)
+  const surface = rgbOf(GRID_SURFACE)
+  return [r, g, b].map((c, i) => c * alpha + surface[i] * (1 - alpha)) as Rgb
+}
+
+function luminance([r, g, b]: Rgb): number {
+  const lin = (c: number): number => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}

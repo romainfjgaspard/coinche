@@ -30,7 +30,7 @@ function series(what: 'bids' | 'cards'): GridSeries[] {
         id: p,
         name: nameOf(p),
         color: props.colors[p],
-        values: histogram(v, TIME_BOUNDS, timeLabel).map((t) => t.share),
+        counts: histogram(v, TIME_BOUNDS, timeLabel).map((t) => t.count),
         note: `moy. ${seconds(avg)}`,
       }
     })
@@ -52,7 +52,7 @@ const cards = computed(() => series('cards'))
     <DistributionGrid
       :series="calls"
       :categories="categories"
-      unit="de ses enchères"
+      share="de ses enchères"
       empty="Aucun temps mesuré pour l'instant."
     />
   </section>
@@ -68,7 +68,7 @@ const cards = computed(() => series('cards'))
     <DistributionGrid
       :series="cards"
       :categories="categories"
-      unit="de ses cartes"
+      share="de ses cartes"
       empty="Aucun temps mesuré pour l'instant."
     />
   </section>

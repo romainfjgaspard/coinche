@@ -12,6 +12,10 @@ export interface Help {
   reading?: string
 }
 
+/** How to read a distribution grid and its colour switch. */
+const GRID_READING =
+  'Toucher ou survoler une case dit sa part, son nombre et, par palier, la réussite. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : chaque colonne fait 100 %, ce qui montre qui « tient » un palier.'
+
 /** Les colonnes des tableaux des duos et des joueurs, groupe par groupe. */
 const TABLE_CALCUL = [
   'Parties : jouées, gagnées, pourcentage ; score moyen (une partie gagnée compte pour l’objectif + 10, soit 1010 en 1000 : le surplus de la dernière donne n’est que du hasard) ; pire score.',
@@ -58,13 +62,32 @@ export const HELP = {
   },
   tiersDuo: {
     principle: 'Jusqu’où chaque duo ose monter, et avec quel succès, palier par palier.',
-    calcul:
-      'Chaque contrat pris par l’un des deux joueurs du duo est rangé à son palier (80, 90… capot). La hauteur de la barre est le nombre de contrats à ce palier ; la part dorée, ceux qui ont été réussis, dont le pourcentage est écrit dans la barre.',
+    calcul: [
+      'Chaque contrat pris par l’un des deux joueurs du duo est rangé à son palier : 80 à 170, capot, générale. Une case est la part de tous les contrats du duo pris à ce palier : la ligne fait 100 %.',
+      'Réussis, chutés : la case garde la même base, tous les contrats du duo. Réussis et chutés font tous, case par case, et la ligne des réussis fait au total son taux de réussite (colonne RÉUSSIS).',
+      'En fin de ligne : ★, les capots faits sans les avoir annoncés (une étoile par capot de l’équipe) ; coinchés, ses contrats que l’adversaire a coinchés, sur tous ses contrats (hors coinches de désespoir) ; surcoinches, gagnées / tentées.',
+    ],
+    reading: GRID_READING,
   },
   tiersPlayer: {
-    principle: 'Jusqu’où chaque joueur ose monter, et avec quel succès, palier par palier.',
-    calcul:
-      'Chaque contrat pris par le joueur est rangé à son palier (80, 90… capot). La hauteur de la barre est le nombre de contrats à ce palier ; la part dorée, ceux qui ont été réussis, dont le pourcentage est écrit dans la barre.',
+    principle: 'Jusqu’où chacun ose monter, et avec quel succès, palier par palier.',
+    calcul: [
+      'Chaque contrat pris par le joueur est rangé à son palier : 80 à 170, capot, générale. Une case est la part de tous ses contrats pris à ce palier : la ligne fait 100 %.',
+      'Réussis, chutés : la case garde la même base, tous ses contrats. Réussis et chutés font tous, case par case, et la ligne des réussis fait au total son taux de réussite (colonne RÉUSSIS).',
+      'En fin de ligne : ★, les capots faits sans les avoir annoncés ; coinchés, ses contrats que l’adversaire a coinchés, sur tous ses contrats (hors coinches de désespoir) ; surcoinches, gagnées / tentées.',
+    ],
+    example:
+      'Une case à 20 % sous 110 : un contrat sur cinq de ce joueur était à 110. En réussis, 15 % : trois quarts de ces 110 ont été faits.',
+    reading: GRID_READING,
+  },
+  tiersCoinche: {
+    principle: 'À quelle hauteur on ose coincher l’adversaire, et avec quel succès.',
+    calcul: [
+      'Chaque coinche est rangée au palier du contrat adverse qu’elle double : 80 à 170, capot, générale. Une case est la part de toutes les coinches de la ligne (un duo réunit celles de ses deux joueurs) : la ligne fait 100 %.',
+      'Une coinche est gagnée quand le contrat chute. Gagnées et perdues gardent la même base : ensemble, elles font toutes.',
+      'Les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas : elles ne coûtaient rien. Les surcoinches non plus : elles sont en fin de ligne de la grille du dessus.',
+    ],
+    reading: GRID_READING,
   },
   panache: {
     principle:
@@ -78,7 +101,8 @@ export const HELP = {
       'À quelle hauteur chacun parle quand il annonce : pas seulement l’annonce finale, toutes les prises de parole.',
     calcul:
       'Pour chaque joueur, chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier, puis divisée par le total de ses annonces chiffrées : une ligne fait 100 %. La passe est à part, en part de toutes ses prises de parole, avec son annonce moyenne.',
-    reading: 'Plus une case est dorée, plus la part est grande, à l’échelle de tout le tableau.',
+    reading:
+      'Toucher ou survoler une case dit sa part et son nombre. Couleur à l’échelle du tableau : plus la case est dorée, plus la part est grande, pour comparer les joueurs. Par colonne : chaque colonne fait 100 %, ce qui montre qui annonce le plus à ce palier.',
   },
   roles: {
     principle: 'Quand son équipe a le contrat, quel rôle il a joué dans les enchères.',
@@ -97,6 +121,8 @@ export const HELP = {
     principle: 'Le rythme de chacun : vite ou longtemps, pour annoncer et pour jouer une carte.',
     calcul:
       'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus. Chaque décision est rangée dans sa tranche de temps ; une ligne fait 100 %. La moyenne est en fin de ligne.',
+    reading:
+      'Couleur à l’échelle du tableau : plus la case est dorée, plus la part est grande. Par colonne : chaque colonne fait 100 %, ce qui montre qui prend le plus souvent ce temps-là.',
   },
   tempsDeJeu: {
     principle: 'Combien de temps dure une partie, et une donne.',

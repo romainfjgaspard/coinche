@@ -11,7 +11,7 @@ import StatsGames from './StatsGames.vue'
 import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
-import StatsTiers from './StatsTiers.vue'
+import StatsClimb from './StatsClimb.vue'
 import StatsDetails from './StatsDetails.vue'
 import StatsPanache from './StatsPanache.vue'
 /**
@@ -73,7 +73,7 @@ const playerRows = computed(() =>
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="duoRows" kind="duo" />
-      <StatsTiers :archives="archives" kind="duo" />
+      <StatsClimb :archives="archives" :rows="duoRows" kind="duo" />
     </template>
     <template v-else-if="view === 'players'">
       <StatsPodium :rows="playerRows" kind="player" />
@@ -92,11 +92,10 @@ const playerRows = computed(() =>
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="playerRows" kind="player" />
+      <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
       <StatsLevel :archives="archives" />
 
       <StatsDetails :players="players" />
-
-      <StatsTiers :archives="archives" kind="player" />
 
       <StatsPanache :players="players" :archives="archives" with-titles />
     </template>
