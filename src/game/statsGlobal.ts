@@ -88,6 +88,11 @@ export interface Line {
    */
   supportChances: number
   supports: number
+  /**
+   * Shame stars (a capot made without announcing it): a player's own; for a duo, one per
+   * capot of the team, although both players get the star.
+   */
+  shameStars: number
 }
 
 /** Un capot ou une générale : la générale (ENC-9) n'a pas le drapeau capot, mais vaut plus que 170. */
@@ -171,6 +176,7 @@ const emptyLine = (): Line => ({
   worstStreak: 0,
   supportChances: 0,
   supports: 0,
+  shameStars: 0,
 })
 
 /** Ce qu'une ligne garde en route : contrats chiffrés, scores et résultats, dans l'ordre des parties. */
@@ -221,6 +227,17 @@ export interface DuoStats extends Line {
   against: Pair[]
 }
 
+/**
+ * The shame stars of each team in a game. Both partners get each star, so the team counts
+ * it once: the larger count of its two players, or what `groupBots` kept before merging bots.
+ */
+export function teamShameStars(a: Archive): [number, number] {
+  if (a.teamShameStars) return a.teamShameStars
+  const of = (team: 0 | 1): number =>
+    Math.max(0, ...pairsOf(a)[team].map((p) => a.players[p]?.shameStars ?? 0))
+  return [of(0), of(1)]
+}
+
 /** Les deux paires d'une partie, déduites du placement. */
 export function pairsOf(a: Archive): [Pair, Pair] {
   return [
@@ -248,6 +265,7 @@ export function duoStats(archives: Archive[]): DuoStats[] {
       }
       if (!acc.d.against.some((x) => pairKey(x) === pairKey(against))) acc.d.against.push(against)
       addGame(acc.d, acc.acc, a, pair, against, team)
+      acc.d.shameStars += teamShameStars(a)[team]
     }
   }
 
@@ -259,7 +277,6 @@ export interface PlayerStats extends Line {
   downs: number
   belotesDeclared: number
   belotesForgotten: number
-  shameStars: number
   finesses: number
   finessesWon: number
   finessesFailed: number
@@ -283,7 +300,6 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
         downs: 0,
         belotesDeclared: 0,
         belotesForgotten: 0,
-        shameStars: 0,
         finesses: 0,
         finessesWon: 0,
         finessesFailed: 0,
@@ -476,6 +492,7 @@ export function groupBots(archives: Archive[]): Archive[] {
     }
     return {
       ...a,
+      teamShameStars: teamShameStars(a),
       seating: a.seating.map(playerKey) as unknown as Seating,
       bots: [...new Set((a.bots ?? []).map(playerKey))],
       players,

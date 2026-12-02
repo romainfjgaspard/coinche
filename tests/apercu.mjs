@@ -15,14 +15,10 @@
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { SIZES, closeTable, openTable } from './table.mjs'
 
 const SP = process.env.OUT_DIR ?? 'captures'
 mkdirSync(SP, { recursive: true })
-const URL = 'http://localhost:5173/coinche/'
-const SIZES = [
-  { name: 'tel', width: 390, height: 844 },
-  { name: 'pc', width: 1920, height: 1080 },
-]
 const GAME_VIEWS = [
   ['score', 'Score'],
   ['bidding', 'Enchères'],
@@ -44,49 +40,9 @@ const HIDE_TURN_BANNER = '[role="alert"] { visibility: hidden !important; }'
 const browser = await chromium.launch()
 const errors = []
 
-async function open(name, size) {
-  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
-  const p = await ctx.newPage()
-  p.on('pageerror', (e) => errors.push(`${name}: ${e}`))
-  p.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`))
-  await p.goto(URL, { waitUntil: 'domcontentloaded' })
-  return p
-}
-
 for (const size of SIZES) {
-  const benel = await open('Benel', size)
-  await benel.getByRole('button', { name: 'Benel' }).first().click()
-  await benel.getByRole('button', { name: 'Créer une nouvelle partie' }).click()
-  await benel.waitForSelector('text=Code de la partie', { timeout: 20000 })
-  const code = (
-    await benel.locator('text=Code de la partie :').locator('xpath=following-sibling::span[1]').innerText()
-  ).trim()
-
-  const others = []
-  for (const name of ['Roux', 'Viv', 'Romain']) {
-    const p = await open(name, size)
-    await p.getByRole('button', { name: name, exact: false }).first().click()
-    await p.locator('#code').fill(code)
-    await p.getByRole('button', { name: 'Rejoindre' }).click()
-    await p.waitForSelector('text=Code de la partie', { timeout: 20000 })
-    others.push(p)
-  }
-
-  // The dealer deals: the button only shows on their screen once the table is full.
-  for (const p of [benel, ...others]) {
-    const b = p.getByRole('button', { name: /^Distribuer$/ })
-    const ready = await b
-      .waitFor({ timeout: 5000 })
-      .then(() => true)
-      .catch(() => false)
-    if (ready) {
-      await b.click()
-      break
-    }
-  }
-  // The table is reached once its Stats button shows (the deal label varies with the width).
-  await benel.getByRole('button', { name: 'Stats' }).waitFor({ timeout: 30000 })
-  await benel.waitForTimeout(1500)
+  const table = await openTable(browser, size, errors)
+  const { benel } = table
   await benel.screenshot({ path: `${SP}/table-${size.name}.png` })
   await benel.getByRole('button', { name: 'Stats' }).click()
   await benel.waitForTimeout(800)
@@ -121,7 +77,7 @@ for (const size of SIZES) {
   await benel.waitForTimeout(1200)
   await captureViews('global', GLOBAL_VIEWS)
 
-  for (const p of [benel, ...others]) await p.context().close()
+  await closeTable(table)
 }
 
 console.log('errors:', errors.length ? errors.slice(0, 5) : 'none')

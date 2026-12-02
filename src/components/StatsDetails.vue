@@ -40,11 +40,11 @@ const cards = computed(() =>
         { what: 'Étoiles de la honte', value: String(j.shameStars), color: GOLD },
         // Thinking times are measured since 24/09/2026: older games have none.
         {
-          what: "Temps d'annonce",
+          what: 'Temps pour annoncer',
           value: j.bidTime === null ? '—' : duration(j.bidTime),
           color: LIGHT,
         },
-        { what: 'Temps de jeu', value: j.cardTime === null ? '—' : duration(j.cardTime), color: LIGHT },
+        { what: 'Temps pour jouer', value: j.cardTime === null ? '—' : duration(j.cardTime), color: LIGHT },
       ],
     }
   }),

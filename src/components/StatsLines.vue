@@ -17,6 +17,7 @@ const props = defineProps<{
 const GOOD = '#52a884'
 const BAD = '#cc6b4a'
 const LIGHT = '#cfe0d8'
+const GOLD = '#d9a441'
 
 const rate = (a: number, b: number): number => (b === 0 ? 0 : Math.round((a / b) * 100))
 /** Un nombre à une décimale, virgule française, signe toujours écrit. */
@@ -74,7 +75,7 @@ const tricksCell = (tricks: number, played: number): Cell => {
 const GROUPS = [
   { t: 'PARTIES', span: 5 },
   { t: 'SÉRIES', span: 3 },
-  { t: 'DONNES', span: 10 },
+  { t: 'DONNES', span: 11 },
   { t: 'PLIS', span: 1 },
   { t: 'SOUTIEN', span: 1 },
 ]
@@ -99,6 +100,13 @@ const columns = computed(() => [
   { t: 'COINCHES', title: 'gagnées / tentées' },
   { t: 'CAP./GÉN.', title: 'capots et générales : réussis / annoncés' },
   {
+    t: '★',
+    title:
+      props.kind === 'duo'
+        ? 'étoiles de la honte : capots faits sans les avoir annoncés, une par capot de l’équipe'
+        : 'étoiles de la honte : capots faits sans les avoir annoncés',
+  },
+  {
     t: 'PAR DONNE',
     title:
       props.kind === 'duo'
@@ -113,7 +121,7 @@ const columns = computed(() => [
         : 'quand son partenaire avait annoncé une couleur, il l’a reprise',
   },
 ])
-const FIRST_OF_GROUP = new Set([0, 5, 8, 18, 19])
+const FIRST_OF_GROUP = new Set([0, 5, 8, 19, 20])
 
 const lines = computed(() =>
   props.rows.map((r) => {
@@ -141,6 +149,7 @@ const lines = computed(() =>
         cell(l.averageBid ?? '—', l.averageBid ?? -1),
         ratioCell(l.coinchesWon, l.coinches),
         ratioCell(l.bigMade, l.bigTakes),
+        cell(l.shameStars, l.shameStars, { c: l.shameStars ? GOLD : '#6f8f82' }),
         tricksCell(l.tricks, l.tricksPlayed),
         rateCell(l.supports, l.supportChances, 20, 40),
       ],

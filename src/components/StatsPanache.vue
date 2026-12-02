@@ -116,7 +116,8 @@ const titles = computed(() => {
 </script>
 
 <template>
-  <section>
+  <!-- The title shares the block of the bars, so that its bubble covers them and no more. -->
+  <section :class="phone ? '' : 'max-w-[720px]'">
     <StatsTitle
       class="mb-1 font-display text-xl"
       :class="phone ? 'mt-6' : 'mt-9 font-normal'"
@@ -137,61 +138,54 @@ const titles = computed(() => {
       au-delà du minimum (80, ou 10 de plus que la dernière annonce adverse) et ce que les autres annoncent
       au-delà du minimum avec une main de même force. Capots et générales à part.
     </p>
-    <div :class="phone ? '' : 'max-w-[720px]'">
-      <h3 v-if="!phone" class="mb-3 text-[15px] font-semibold">Audacieux ou prudent</h3>
-      <p v-if="!bars.length" class="text-sage" :class="phone ? 'text-[15px]' : 'text-sm'">
-        Pas encore assez de prises pour comparer les tempéraments.
-      </p>
-      <template v-else>
-        <div class="flex flex-col" :class="phone ? 'gap-2' : 'gap-2.5'">
-          <div
-            v-for="b in bars"
-            :key="b.name"
-            class="flex items-center"
-            :class="phone ? 'gap-2.5' : 'gap-3.5'"
+    <h3 v-if="!phone" class="mb-3 text-[15px] font-semibold">Audacieux ou prudent</h3>
+    <p v-if="!bars.length" class="text-sage" :class="phone ? 'text-[15px]' : 'text-sm'">
+      Pas encore assez de prises pour comparer les tempéraments.
+    </p>
+    <template v-else>
+      <div class="flex flex-col" :class="phone ? 'gap-2' : 'gap-2.5'">
+        <div v-for="b in bars" :key="b.name" class="flex items-center" :class="phone ? 'gap-2.5' : 'gap-3.5'">
+          <span
+            class="shrink-0 text-right font-semibold"
+            :class="phone ? 'w-16 text-[15px]' : 'w-[74px] text-sm'"
+            >{{ b.name }}</span
           >
-            <span
-              class="shrink-0 text-right font-semibold"
-              :class="phone ? 'w-16 text-[15px]' : 'w-[74px] text-sm'"
-              >{{ b.name }}</span
-            >
-            <div class="relative grow" :class="phone ? 'h-6' : 'h-[30px]'">
-              <div
-                class="absolute left-1/2 w-px"
-                :class="phone ? 'top-0 bottom-0 bg-white/20' : '-top-[3px] -bottom-[3px] bg-white/22'"
-              ></div>
-              <div
-                class="absolute top-0 rounded"
-                :class="phone ? 'h-6' : 'h-[30px]'"
-                :style="{ background: b.fill, left: b.left, width: b.width }"
-              ></div>
-            </div>
-            <span
-              class="shrink-0 font-bold tabular-nums"
-              :class="phone ? 'w-12 text-[15px]' : 'w-11 text-sm'"
-              :style="{ color: b.fill }"
-              >{{ b.value }}</span
-            >
+          <div class="relative grow" :class="phone ? 'h-6' : 'h-[30px]'">
+            <div
+              class="absolute left-1/2 w-px"
+              :class="phone ? 'top-0 bottom-0 bg-white/20' : '-top-[3px] -bottom-[3px] bg-white/22'"
+            ></div>
+            <div
+              class="absolute top-0 rounded"
+              :class="phone ? 'h-6' : 'h-[30px]'"
+              :style="{ background: b.fill, left: b.left, width: b.width }"
+            ></div>
           </div>
+          <span
+            class="shrink-0 font-bold tabular-nums"
+            :class="phone ? 'w-12 text-[15px]' : 'w-11 text-sm'"
+            :style="{ color: b.fill }"
+            >{{ b.value }}</span
+          >
         </div>
-        <div
-          class="flex justify-between text-dusk"
-          :class="phone ? 'mt-3 mr-14 ml-[74px] text-[12px]' : 'mt-2 ml-[88px] text-[11px]'"
-        >
-          <span>{{ phone ? 'plus prudent' : 'plus prudent que le groupe' }}</span>
-          <span>plus audacieux</span>
-        </div>
-      </template>
-      <div v-if="titles.length" class="mt-4 flex flex-col gap-2">
-        <div
-          v-for="t in titles"
-          :key="t.title"
-          class="flex items-baseline gap-3 rounded-[10px] border border-white/8 bg-white/4 px-[15px] py-[11px]"
-        >
-          <span class="w-[140px] text-[12.5px] font-semibold" :style="{ color: t.color }">{{ t.title }}</span>
-          <span class="text-sm font-semibold">{{ t.who }}</span>
-          <span class="grow text-right text-xs text-sage">{{ t.detail }}</span>
-        </div>
+      </div>
+      <div
+        class="flex justify-between text-dusk"
+        :class="phone ? 'mt-3 mr-14 ml-[74px] text-[12px]' : 'mt-2 ml-[88px] text-[11px]'"
+      >
+        <span>{{ phone ? 'plus prudent' : 'plus prudent que le groupe' }}</span>
+        <span>plus audacieux</span>
+      </div>
+    </template>
+    <div v-if="titles.length" class="mt-4 flex flex-col gap-2">
+      <div
+        v-for="t in titles"
+        :key="t.title"
+        class="flex items-baseline gap-3 rounded-[10px] border border-white/8 bg-white/4 px-[15px] py-[11px]"
+      >
+        <span class="w-[140px] text-[12.5px] font-semibold" :style="{ color: t.color }">{{ t.title }}</span>
+        <span class="text-sm font-semibold">{{ t.who }}</span>
+        <span class="grow text-right text-xs text-sage">{{ t.detail }}</span>
       </div>
     </div>
   </section>
