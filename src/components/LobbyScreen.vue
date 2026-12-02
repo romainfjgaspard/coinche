@@ -17,12 +17,14 @@ import {
 import DealerChip from './DealerChip.vue'
 import { TARGETS } from '../firebase/game'
 import { useSession } from '../stores/session'
+import { useGameSwitch } from '../stores/gameSwitch'
 import { nameOf, useRoster } from '../stores/roster'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useFitZoom } from '../composables/useFitZoom'
 
 const session = useSession()
+const gameSwitch = useGameSwitch()
 const roster = useRoster()
 onMounted(() => void roster.load())
 const large = useLargeScreen()
@@ -38,6 +40,8 @@ const zoom = useFitZoom(
 )
 
 const seatedCount = computed(() => session.present.length)
+/** The enculette is played by three humans: bots do not follow, a fourth human blocks it. */
+const humans = computed(() => Object.values(session.game?.seats ?? {}).filter((s) => s && !s.bot).length)
 const seating = computed<Seating | null>(() => session.game?.seating ?? null)
 /** Le donneur n'est tiré qu'avec le placement, quand la table est complète. */
 const dealer = computed<PlayerId | null>(() => (seating.value ? (session.game?.dealer ?? null) : null))
@@ -199,8 +203,33 @@ const myPartner = computed(() =>
         </button>
       </div>
 
+      <!-- The game: switching to the enculette moves the whole lobby (docs/ENCULETTE.md) -->
+      <div class="mt-5 flex items-center gap-2">
+        <span class="w-12 text-base text-mist lg:w-auto lg:text-sm">Jeu</span>
+        <button
+          type="button"
+          aria-pressed="true"
+          class="h-12 grow cursor-default rounded-lg border border-gold bg-gold/15 text-[17px] font-semibold text-gold lg:h-9 lg:text-sm"
+        >
+          Coinche
+        </button>
+        <button
+          type="button"
+          aria-pressed="false"
+          :disabled="session.busy || gameSwitch.busy || humans > 3"
+          class="h-12 grow cursor-pointer rounded-lg border border-white/15 text-[17px] font-semibold text-mist transition enabled:hover:border-white/35 disabled:cursor-default disabled:opacity-50 lg:h-9 lg:text-sm"
+          @click="gameSwitch.toEnculette()"
+        >
+          {{ gameSwitch.busy ? 'Enculette…' : 'Enculette (à trois)' }}
+        </button>
+      </div>
+      <p v-if="humans > 3" class="mt-1.5 text-sm text-sage lg:text-xs">
+        L'enculette se joue à trois : vous êtes quatre à table.
+      </p>
+      <p v-if="gameSwitch.error" class="mt-1.5 text-sm text-[#f0a293] lg:text-xs">{{ gameSwitch.error }}</p>
+
       <!-- Les règles de cette partie : figées à la première donne -->
-      <div class="mt-5 lg:flex lg:items-stretch lg:gap-3">
+      <div class="mt-3 lg:flex lg:items-stretch lg:gap-3">
         <div class="flex items-center gap-2 lg:grow">
           <span class="w-12 text-base text-mist lg:w-auto lg:text-sm">En</span>
           <button

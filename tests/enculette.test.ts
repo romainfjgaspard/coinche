@@ -24,13 +24,16 @@ import {
   createEnculette,
   dealOf,
   encRef,
+  followSwitches,
   isEnculette,
   joinEnculette,
   playEncCard,
   setTarget,
   startDeal,
+  switchLobbyToCoinche,
+  switchLobbyToEnculette,
 } from '../src/firebase/enculette'
-import { signIn } from '../src/firebase/game'
+import { type GameDoc, createGame, gameRef, signIn, takeSeat } from '../src/firebase/game'
 import type { Card } from '../src/game/cards'
 import { currentPlayer, playable } from '../src/enculette/engine'
 
@@ -151,6 +154,94 @@ describe('la partie', () => {
     // La partie finie, les donnes distribuées s'ouvrent.
     expect((await getDoc(doc(clients.viv.db, 'enculettes', code, 'deals', '1'))).exists()).toBe(true)
   }, 120_000)
+})
+
+describe('switching the lobby between coinche and enculette', () => {
+  let coinche: string
+  let enculette: string
+  let roux: Client
+  const readGame = async (c: string): Promise<GameDoc> =>
+    (await getDoc(gameRef(c, clients.romain))).data() as GameDoc
+  const readEnc = async (c: string): Promise<EncDoc> =>
+    (await getDoc(encRef(c, clients.romain))).data() as EncDoc
+
+  beforeAll(async () => {
+    roux = await makeClient('switch-roux')
+    await signIn(roux)
+    // A coinche lobby in 2000 with three humans: the enculette keeps 1000, its highest target.
+    coinche = await createGame('romain', null, 'romain', clients.romain, { target: 2000 })
+    await takeSeat(coinche, 'benel', clients.benel)
+    await takeSeat(coinche, 'viv', clients.viv)
+  }, 30_000)
+
+  it('one transaction: the coinche lobby is cancelled and points to a new enculette', async () => {
+    enculette = await switchLobbyToEnculette(coinche, 'benel', clients.benel)
+    const g = await readGame(coinche)
+    expect(g.phase).toBe('cancelled')
+    expect(g.switchedTo).toBe(enculette)
+    const e = await readEnc(enculette)
+    expect(e.phase).toBe('lobby')
+    expect(e.creatorId).toBe('benel')
+    expect(Object.keys(e.seats)).toEqual(['benel'])
+    expect(e.target).toBe(1000)
+  })
+
+  it('a second switch, from another player, follows the first', async () => {
+    expect(await switchLobbyToEnculette(coinche, 'viv', clients.viv)).toBe(enculette)
+  })
+
+  it('the others join, and an old code leads to the enculette', async () => {
+    await joinEnculette(enculette, 'romain', clients.romain)
+    await joinEnculette(enculette, 'viv', clients.viv)
+    expect((await readEnc(enculette)).seating).not.toBeNull()
+    expect(await followSwitches(coinche, roux)).toBe(enculette)
+  })
+
+  it('back to the coinche before the first deal, and the chain follows', async () => {
+    const back = await switchLobbyToCoinche(enculette, 'viv', clients.viv)
+    const e = await readEnc(enculette)
+    expect(e.phase).toBe('cancelled')
+    expect(e.switchedTo).toBe(back)
+    const g = await readGame(back)
+    expect(g.phase).toBe('lobby')
+    expect(g.creatorId).toBe('viv')
+    expect(g.target).toBe(1000)
+    expect(await followSwitches(coinche, roux)).toBe(back)
+  })
+
+  it('refused with four humans at the coinche lobby', async () => {
+    const full = await createGame('romain', null, 'romain', clients.romain)
+    await takeSeat(full, 'benel', clients.benel)
+    await takeSeat(full, 'viv', clients.viv)
+    await takeSeat(full, 'roux', roux)
+    await expect(switchLobbyToEnculette(full, 'roux', roux)).rejects.toThrow('trois')
+    expect((await readGame(full)).phase).toBe('lobby')
+  })
+
+  it('refused once the enculette is dealt', async () => {
+    const dealt = await createEnculette('romain', 500, clients.romain)
+    await joinEnculette(dealt, 'benel', clients.benel)
+    await joinEnculette(dealt, 'viv', clients.viv)
+    await startDeal(dealt, 'romain', clients.romain)
+    await expect(switchLobbyToCoinche(dealt, 'viv', clients.viv)).rejects.toThrow()
+  })
+
+  it('the rules refuse a pointer to a lobby the player did not create', async () => {
+    const lobby = await createGame('romain', null, 'romain', clients.romain)
+    await takeSeat(lobby, 'viv', clients.viv)
+    const others = await createEnculette('benel', 1000, clients.benel)
+    const g = await readGame(lobby)
+    await expect(
+      updateDoc(gameRef(lobby, clients.viv), {
+        phase: 'cancelled',
+        eventSeq: g.eventSeq + 1,
+        switchedTo: others,
+      }),
+    ).rejects.toThrow()
+    // Nor can a stranger switch a lobby they do not sit in.
+    await expect(switchLobbyToEnculette(lobby, 'roux', roux)).rejects.toThrow()
+    expect((await readGame(lobby)).phase).toBe('lobby')
+  })
 })
 
 function collectionOfEvents(c: Client) {

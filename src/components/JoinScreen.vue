@@ -7,7 +7,7 @@ import { nameOf, useRoster } from '../stores/roster'
 import { LAST_CODE_KEY } from '../stores/session'
 import { NAME_MAX } from '../firebase/players'
 import { type LiveGame, readLiveGames } from '../firebase/game'
-import { isEnculette } from '../firebase/enculette'
+import { followSwitches, isEnculette } from '../firebase/enculette'
 import { useEnculette } from '../stores/enculette'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
@@ -68,17 +68,9 @@ function remove(p: PlayerId): void {
   if (chosen.value === p) chosen.value = null
 }
 /** Créer ou rejoindre prend plusieurs allers-retours avec la base : on le montre. */
-const pendingAction = ref<'create' | 'join' | 'enculette' | null>(null)
+const pendingAction = ref<'create' | 'join' | null>(null)
 /** Le code tapé est celui d'une enculette : « Rejoindre » mène à sa table à trois. */
 const encFound = ref(false)
-async function createEnculette(): Promise<void> {
-  pendingAction.value = 'enculette'
-  try {
-    await enc.create(chosen.value!)
-  } finally {
-    pendingAction.value = null
-  }
-}
 async function create(): Promise<void> {
   pendingAction.value = 'create'
   try {
@@ -110,6 +102,12 @@ watch(
     prefilled = false
     encFound.value = false
     if (value.length !== 4) return
+    // The code of a lobby that switched game: the field moves on to the game that replaced it.
+    const current = await followSwitches(value).catch(() => value)
+    if (current !== value) {
+      if (cleanCode.value === value) code.value = current
+      return
+    }
     // Une enculette se rejoint par le même code : on la reconnaît avant de chercher une coinche.
     encFound.value = await isEnculette(value).catch(() => false)
     if (encFound.value) {
@@ -396,15 +394,6 @@ async function add(): Promise<void> {
         @click="create"
       >
         {{ pendingAction === 'create' ? 'Création de la partie…' : 'Créer une nouvelle partie' }}
-      </button>
-      <!-- L'enculette : à trois, chacun pour soi (docs/ENCULETTE.md) -->
-      <button
-        type="button"
-        :disabled="!chosen || enc.busy"
-        class="mt-2 h-[46px] cursor-pointer rounded-xl border border-white/15 text-sm font-medium text-mist transition enabled:hover:border-white/35 enabled:hover:bg-white/5 disabled:cursor-default disabled:opacity-40"
-        @click="createEnculette"
-      >
-        {{ pendingAction === 'enculette' ? 'Création de l’enculette…' : 'Créer une enculette (à trois)' }}
       </button>
       <p v-if="encFound && cleanCode.length === 4" class="mt-1.5 text-xs text-sage">
         {{ cleanCode }} est une enculette : trois joueurs, chacun pour soi.

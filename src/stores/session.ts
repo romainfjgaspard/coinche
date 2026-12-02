@@ -77,6 +77,7 @@ import { mainClient } from '../firebase/app'
 import { nameOf } from './roster'
 import { lastRefusal, pendingUndo, undoableBid, undoableCard, withoutUndone } from '../game/undo'
 import { saveAnalysis, watchAnalyses } from '../firebase/analyses'
+import { followSwitches, readEnculette } from '../firebase/enculette'
 import { pointTable, readTable, tableFromAddress } from '../firebase/tables'
 import type { JudgedCard } from '../game/cardAnalysis'
 
@@ -1023,7 +1024,8 @@ export const useSession = defineStore('session', () => {
   watch(
     () => game.value?.phase,
     (phase) => {
-      if (phase !== 'cancelled') return
+      // A lobby that switched to an enculette is not a cancellation: `gameSwitch` follows it.
+      if (phase !== 'cancelled' || game.value?.switchedTo) return
       const by = [...events.value].reverse().find((e) => e.type === 'game_cancelled')
       const who = by && by.type === 'game_cancelled' ? by.player : null
       if (who !== playerId.value) {
@@ -1080,18 +1082,27 @@ export const useSession = defineStore('session', () => {
       const name = tableName.value
       await run(async () => {
         uid.value = await signIn()
-        const current = await readTable(name)
+        const pointed = await readTable(name)
+        // A lobby that switched game points to its replacement: the table follows it.
+        const current = pointed ? await followSwitches(pointed) : null
         const g = current ? ((await getDoc(gameRef(current))).data() as GameDoc | undefined) : undefined
+        const e = current && !g ? await readEnculette(current) : null
         const live = g && g.phase !== 'finished' && g.phase !== 'cancelled'
-        tableIdle.value = !live
+        const enculetteLive = Boolean(e && e.phase !== 'finished' && e.phase !== 'cancelled')
+        tableIdle.value = !live && !enculetteLive
         tableChecked.value = true
         if (live) {
           opened = current
           linkedCode.value = current
-        } else if (code.value) {
-          // La partie mémorisée n'est plus celle de la table : l'accueil propose la suivante.
-          code.value = null
-          persist({ playerId: playerId.value, code: null })
+        } else {
+          // The table plays an enculette: the home pre-fills its code, and the enculette
+          // screen takes over by itself if this device already sits in it.
+          if (enculetteLive) linkedCode.value = current
+          if (code.value) {
+            // La partie mémorisée n'est plus celle de la table : l'accueil propose la suivante.
+            code.value = null
+            persist({ playerId: playerId.value, code: null })
+          }
         }
       })
     }
