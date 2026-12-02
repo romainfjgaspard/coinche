@@ -24,6 +24,7 @@ import {
   primeJournal,
   playCard,
   readArchives,
+  recoverArchive,
   recoverDeal,
   replay as replayGame,
   reclaimSeat as reclaimSeatInDb,
@@ -83,6 +84,8 @@ import type { JudgedCard } from '../game/cardAnalysis'
 const STORE_KEY = 'coinche.session'
 /** Le dernier pli posé, le décompte suit en une seconde au plus : au-delà, il s'est perdu. */
 const UNDECIDED_DEAL_MS = 4000
+/** How long the client that ended a game has to write its archive before others step in. */
+const UNARCHIVED_GAME_MS = 8000
 /** Le dernier code de partie utilisé : l'accueil le pré-remplit. */
 export const LAST_CODE_KEY = 'coinche.dernierCode'
 
@@ -339,6 +342,25 @@ export const useSession = defineStore('session', () => {
       undecidedTimer = setTimeout(
         () => void recoverDeal(gameCode).catch((e) => console.warn('[décompte]', gameCode, e)),
         UNDECIDED_DEAL_MS + Math.random() * 1500,
+      )
+    },
+    { immediate: true },
+  )
+  /**
+   * A finished game whose archive was never written: the client that ended it vanished
+   * right after the last deal. A few seconds later, every seated player checks and writes
+   * it if it is still missing. Each game is checked once per tab, and the timer is not
+   * cancelled on leaving: « Rejouer » moves everyone to the next game within seconds.
+   */
+  const archiveChecked = new Set<string>()
+  watch(
+    () => (game.value?.phase === 'finished' && seated.value ? code.value : null),
+    (gameCode) => {
+      if (!gameCode || archiveChecked.has(gameCode)) return
+      archiveChecked.add(gameCode)
+      setTimeout(
+        () => void recoverArchive(gameCode).catch((e) => console.warn('[archive]', gameCode, e)),
+        UNARCHIVED_GAME_MS + Math.random() * 4000,
       )
     },
     { immediate: true },

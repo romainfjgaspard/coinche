@@ -4,9 +4,10 @@
  * Lancement : npm run test:rules
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import { getDoc } from 'firebase/firestore'
+import { getDoc, updateDoc } from 'firebase/firestore'
 import {
   appendEvent,
+  archiveRef,
   createGame,
   deal,
   gameRef,
@@ -14,6 +15,7 @@ import {
   placeBid,
   playCard,
   readEvents,
+  recoverArchive,
   recoverDeal,
   signIn,
   takeSeat,
@@ -84,5 +86,34 @@ describe('donne jouée mais jamais décomptée', () => {
     const before = (await readEvents(code)).length
     expect(await recoverDeal(code)).toBe(false)
     expect(await readEvents(code)).toHaveLength(before)
+  })
+})
+
+describe('finished game whose archive was never written', () => {
+  it('nothing to do while the game is not finished', async () => {
+    expect(await recoverArchive(code)).toBe(false)
+    expect((await getDoc(archiveRef(code))).exists()).toBe(false)
+  })
+
+  it('the four phones write it together: one archive', async () => {
+    // Ends the game without the archive, as when the last phone vanishes. The rules want a
+    // journal number on each write, scores rising by at most one deal, and a target passed.
+    const g = (await getDoc(gameRef(code))).data() as GameDoc
+    await updateDoc(gameRef(code), { eventSeq: g.eventSeq + 1, scores: [g.scores[0] + 510, g.scores[1]] })
+    await updateDoc(gameRef(code), {
+      eventSeq: g.eventSeq + 2,
+      phase: 'finished',
+      scores: [g.scores[0] + 1010, g.scores[1]],
+    })
+    expect((await getDoc(archiveRef(code))).exists()).toBe(false)
+
+    const results = await Promise.all(PLAYER_IDS.map(() => recoverArchive(code)))
+    expect(results.some(Boolean)).toBe(true)
+    const archive = (await getDoc(archiveRef(code))).data()
+    expect(archive).toMatchObject({ code, deals: 1, seating: DEFAULT_SEATING })
+  }, 30_000)
+
+  it('once archived, a recovery only reads', async () => {
+    expect(await recoverArchive(code)).toBe(false)
   })
 })

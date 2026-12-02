@@ -51,6 +51,31 @@ npx firebase deploy --only firestore:rules --project prod
 
 Vérifier ensuite dans la console (**Firestore → Règles**) qu'on voit bien `holdsSeat`, `claimsSeat` et le bloc `match /hands/{playerId}`.
 
+## Sauvegardes
+
+La base garde ce qui ne se rejoue pas : le journal de chaque partie et les archives des soirées. Les règles empêchent l'app de rien effacer, mais pas une erreur de manipulation dans la console ou un script lancé sur la vraie base (`archives:recalcul`, `seed:stats:prod`). Firestore sait se sauvegarder tout seul : ni code, ni CI, ni clé, un réglage fait une fois. Il faut l'offre Blaze, en place depuis le 13/10/2026.
+
+**Réglé le 02/12/2026 : une sauvegarde par semaine, le mercredi**, lendemain de la soirée du mardi : elle prend la base juste après les parties. Firestore permet en plus un programme quotidien (un quotidien et un hebdomadaire au plus par base), inutile tant qu'on ne joue qu'un soir par semaine. La durée de conservation va jusqu'à 14 semaines.
+
+**Par la console** : console Google Cloud du projet → **Firestore** → **Bases de données** → colonne *Sauvegardes programmées* → **Modifier les paramètres**. Les sauvegardes faites se voient dans **Reprise après sinistre**.
+
+**Ou par la CLI**, connecté avec le compte du projet (comme pour les règles) :
+
+```powershell
+npx firebase firestore:backups:schedules:create --project prod --database '(default)' --recurrence WEEKLY --day-of-week WEDNESDAY --retention 14w
+npx firebase firestore:backups:schedules:list --project prod --database '(default)'
+```
+
+Après le premier mercredi, `npx firebase firestore:backups:list --project prod` doit montrer la première sauvegarde. Le stockage se paie au Go par mois, et la base ne pèse que quelques Mo : le coût est négligeable.
+
+**Restaurer** ne remplace pas la base : la sauvegarde est recopiée dans une **nouvelle** base, à côté de la vraie, d'où l'on reprend ce qui manque (par un script, comme `archives:recalcul`). Le nom complet de la sauvegarde vient de `firestore:backups:list` :
+
+```powershell
+npx firebase firestore:databases:restore --project prod --backup '<nom complet de la sauvegarde>' --database 'restauration'
+```
+
+Supprimer un programme garde les sauvegardes déjà faites ; une sauvegarde supprimée, elle, est perdue. Référence : <https://firebase.google.com/docs/firestore/backups>.
+
 ## Index
 
 Aucun index composite n'est nécessaire : chaque requête porte sur un seul champ (`seq`, `finishedAt`, `dealNumber`), que Firestore indexe tout seul.
