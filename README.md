@@ -12,6 +12,7 @@ places libres se confient à des bots. Une **table nommée** donne un lien fixe,
 | Règles             | Nos règles maison (`docs/REGLES.md`) : coinche, surcoinche, capot, générale, belote à annoncer, blitz, objectif au choix       |
 | Partie             | Salon (équipes tirées au sort ou choisies), enchères, jeu de la carte, décompte, « Rejouer » (même soirée) ; une enchère faite par erreur s'annule si les trois autres acceptent |
 | Robustesse         | Pause ; bots repris par un autre onglet si le leur se ferme ; joueur absent remplaçable par un bot, qui peut reprendre sa place |
+| Enculette          | Le second jeu, à trois et chacun pour soi (`docs/ENCULETTE.md`), choisi au salon comme le blitz ; le salon entier suit                    |
 | Fin de donne       | Décompte détaillé pli par pli ; « Revoir la donne » : mains de départ, huit plis                                               |
 | Analyse            | À cartes ouvertes (le contrat était-il faisable ?) et carte par carte, avec l'information du joueur, comme aux échecs ; gardée en base pour les quatre une fois faite |
 | Bots               | « bot » : les réflexes d'un bon joueur (soutien, tirage d'atout, coinche) ; « bot ★ » : chaque carte réfléchie au solveur. Aucun ne voit le jeu des autres |
@@ -23,6 +24,7 @@ Stack : Vue 3 + TypeScript + Vite + Pinia + Tailwind v4, Firebase (Firestore, au
 ## Documents
 
 - **`docs/REGLES.md`** — nos règles ; chaque point porte un identifiant (`ENC-5`…)
+- **`docs/ENCULETTE.md`** — l'enculette : ses règles, le salon, la partie en ligne et ses données
 - **`docs/BOTS.md`** — les deux niveaux de bots, comment ils enchérissent et jouent, le tournoi qui les mesure
 - **`docs/ANALYSE.md`** — revoir une donne, « Aurait-on pu gagner ? », l'analyse carte par carte et le solveur
 - **`docs/STATISTIQUES.md`** — chaque statistique, et comment elle se calcule (panache, bilan, lanceur…)
@@ -70,7 +72,7 @@ Les tests ne parlent **jamais** à la vraie base : `vite.config.ts` et `src/fire
 l'émulateur dès que le mode est `test`.
 
 Parcours dans de vrais navigateurs (Playwright), avec l'émulateur et `npm run dev:emu` déjà lancés :
-`npm run test:e2e` (partie complète à quatre), `npm run test:bot` (un humain, trois bots),
+`npm run test:e2e` (partie complète à quatre), `npm run test:bot` (un humain, trois bots), `npm run test:enculette` (le salon passe de la coinche à l'enculette et retour, à trois puis à quatre),
 `npm run test:apercu` (captures des stats), `npm run test:lectures` (lectures Firestore d'une partie, voir `docs/MODELE-DONNEES.md`), `node tests/audit.mjs` (revue d'affichage). Captures dans
 `captures/` (ignoré par git), ou dans `$env:OUT_DIR`. Chromium s'installe avec
 `npx playwright install chromium`.

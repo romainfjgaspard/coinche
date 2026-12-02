@@ -9,11 +9,13 @@ import { SUIT_GLYPH } from '../game/display'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { useEnculette } from '../stores/enculette'
+import { useGameSwitch } from '../stores/gameSwitch'
 import { TARGETS } from '../firebase/enculette'
 import EnculetteTable from './EnculetteTable.vue'
 import ModalDialog from './ModalDialog.vue'
 
 const enc = useEnculette()
+const gameSwitch = useGameSwitch()
 
 const g = computed(() => enc.game)
 const me = computed(() => enc.playerId!)
@@ -254,6 +256,28 @@ function cancelAndLeave(): void {
         pour les deux autres. La partie s'arrête quand quelqu'un dépasse la limite.
       </div>
 
+      <!-- The game: back to the coinche moves the whole lobby, as the coinche lobby does -->
+      <h2 class="mt-5 mb-2 text-[15px] font-semibold">Jeu</h2>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          aria-pressed="false"
+          class="flex-1 cursor-pointer rounded-xl border border-white/15 py-2 text-[15px] font-semibold text-mist transition enabled:hover:border-white/35 disabled:cursor-default disabled:opacity-50"
+          :disabled="enc.busy || gameSwitch.busy"
+          @click="gameSwitch.toCoinche()"
+        >
+          {{ gameSwitch.busy ? 'Coinche…' : 'Coinche' }}
+        </button>
+        <button
+          type="button"
+          aria-pressed="true"
+          class="flex-1 cursor-default rounded-xl border border-gold bg-gold/20 py-2 text-[15px] font-semibold text-gold"
+        >
+          Enculette
+        </button>
+      </div>
+      <p v-if="gameSwitch.error" class="mt-2 text-[13px] text-[#f0a293]">{{ gameSwitch.error }}</p>
+
       <div class="mt-5 rounded-2xl border border-white/10 bg-white/4 p-4">
         <p class="text-[13px] tracking-[.08em] text-dusk">CODE DE LA PARTIE</p>
         <div class="mt-1 flex items-center gap-3">
@@ -323,8 +347,10 @@ function cancelAndLeave(): void {
 
     <!-- La partie annulée -->
     <section v-else-if="phase === 'cancelled'" class="mt-10 text-center">
-      <p class="text-[15px] text-sage">Cette partie a été annulée.</p>
+      <p v-if="g.switchedTo" class="text-[15px] text-sage">On passe à la coinche…</p>
+      <p v-else class="text-[15px] text-sage">Cette partie a été annulée.</p>
       <button
+        v-if="!g.switchedTo"
         type="button"
         class="mt-3 rounded-xl bg-gold px-5 py-2 font-bold text-felt"
         @click="enc.leave()"

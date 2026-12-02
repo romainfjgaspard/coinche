@@ -15,7 +15,6 @@ import { signIn } from '../firebase/game'
 import {
   type EncDoc,
   cancelEnculette,
-  createEnculette,
   dealOf,
   joinEnculette,
   playEncCard,
@@ -105,12 +104,6 @@ export const useEnculette = defineStore('enculette', () => {
     subscribe(c, p)
   }
 
-  const create = (p: PlayerId, target = 1000) =>
-    run(async () => {
-      const c = await createEnculette(p, target)
-      await enter(c, p)
-    })
-
   const join = (c: string, p: PlayerId) =>
     run(async () => {
       await joinEnculette(c, p)
@@ -179,7 +172,6 @@ export const useEnculette = defineStore('enculette', () => {
     playableCards,
     others,
     resume,
-    create,
     join,
     leave,
     play,

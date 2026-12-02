@@ -113,7 +113,7 @@ export type GameEvent = Base &
     | { type: 'pause'; player: PlayerId }
     | { type: 'resume'; player: PlayerId }
     /** Un joueur arrête la partie pour tous : elle n'est pas archivée. */
-    | { type: 'game_cancelled'; player: PlayerId }
+    | { type: 'game_cancelled'; player: PlayerId; switchedTo?: string }
     | { type: 'player_joined'; player: PlayerId }
     /** Les équipes changées au salon, avant la première donne. */
     | { type: 'seating_set'; player: PlayerId; seating: Seating; dealer: PlayerId }

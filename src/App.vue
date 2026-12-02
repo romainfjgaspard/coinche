@@ -8,10 +8,13 @@ import RulesScreen from './components/RulesScreen.vue'
 import EnculetteScreen from './components/EnculetteScreen.vue'
 import { useSession } from './stores/session'
 import { useEnculette } from './stores/enculette'
+import { useGameSwitch } from './stores/gameSwitch'
 import { readStatsAddress } from './composables/statsAddress'
 
 const session = useSession()
 const enc = useEnculette()
+// Started here, once: it follows a lobby switch made by another player.
+useGameSwitch()
 
 onMounted(() => {
   void session.resume()
@@ -31,6 +34,8 @@ const screen = computed<Screen>(() => {
   if (enc.code && enc.playerId) return 'enculette'
   if (!session.code || !session.playerId) return 'join'
   if (!session.game) return 'loading'
+  // The lobby switched to an enculette: a moment, the time to join it.
+  if (session.game.switchedTo) return 'loading'
   // Une donne blanche repasse la partie en « lobby » pour redistribuer : on reste à
   // table. Le salon — et son choix d'équipes — n'existe qu'avant la première donne.
   return session.game.phase === 'lobby' && session.game.dealNumber === 0 ? 'lobby' : 'table'
@@ -69,7 +74,8 @@ watch(
     v-else
     class="flex min-h-full flex-col items-center justify-center gap-4 px-6 text-center text-sm text-sage"
   >
-    <p>Connexion à la partie {{ session.code }}…</p>
+    <p v-if="session.game?.switchedTo">On passe à l'enculette…</p>
+    <p v-else>Connexion à la partie {{ session.code }}…</p>
     <template v-if="slow">
       <p class="max-w-xs">
         La partie ne répond pas. Elle a peut-être été supprimée, ou la connexion est coupée.

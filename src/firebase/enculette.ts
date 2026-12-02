@@ -25,7 +25,7 @@ import {
 } from 'firebase/firestore'
 import { getDoc, onSnapshot, runTransaction } from './meter'
 import { type Client, mainClient } from './app'
-import { newCode, signIn } from './game'
+import { type GameDoc, cancelGame, createGame, newCode, signIn } from './game'
 import type { Card, Suit } from '../game/cards'
 import type { PlayerId } from '../game/players'
 import {
@@ -78,6 +78,8 @@ export interface EncDoc {
   createdAt: unknown
   /** Le siège touché par la dernière arrivée : les règles le contrôlent */
   lastSeat?: PlayerId
+  /** Set when the lobby switched to a coinche: the code of the game that replaces it */
+  switchedTo?: string
 }
 
 /** Le journal de l'enculette. */
@@ -98,7 +100,7 @@ export type EncEvent = { seq: number; at: number } & (
       totals: Record<PlayerId, number>
     }
   | { type: 'game_over'; totals: Record<PlayerId, number>; winners: PlayerId[] }
-  | { type: 'cancelled'; player: PlayerId }
+  | { type: 'cancelled'; player: PlayerId; switchedTo?: string }
 )
 type NewEncEvent = EncEvent extends infer E ? (E extends unknown ? Omit<E, 'seq' | 'at'> : never) : never
 
@@ -109,6 +111,35 @@ const handRef = (code: string, p: PlayerId, c: Client) => doc(c.db, 'enculettes'
 const dealRef = (code: string, n: number, c: Client) => doc(c.db, 'enculettes', code, 'deals', String(n))
 const eventsRef = (code: string, c: Client) => collection(c.db, 'enculettes', code, 'events')
 const gameRefCoinche = (code: string, c: Client) => doc(c.db, 'games', code)
+
+/** Firestore errors that mean "someone wrote first": a fresh attempt reads the new state. */
+const CONCURRENT_CODES = new Set(['permission-denied', 'aborted', 'failed-precondition'])
+const ATTEMPTS = 6
+
+/**
+ * Runs a transaction, again when a concurrent write beat it.
+ *
+ * The rules check each write against the document as it is at commit time. A write
+ * computed from a state that has just moved (two players joining at once, two clicks on
+ * « Distribuer ») is refused as `permission-denied`, before Firestore can replay the
+ * transaction by itself. A new attempt reads the new state. An error of the game itself
+ * (a full table, a card out of turn) is a plain `Error`, thrown at once.
+ */
+async function transact<T>(c: Client, update: (tx: Transaction) => Promise<T>): Promise<T> {
+  let last: unknown
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    try {
+      return await runTransaction(c.db, update)
+    } catch (e) {
+      const code = (e as { code?: unknown }).code
+      if (typeof code !== 'string' || !CONCURRENT_CODES.has(code)) throw e
+      last = e
+      // Growing wait with some randomness: two clients refused together must not retry in step.
+      await new Promise((r) => setTimeout(r, Math.min(800, 50 * 2 ** attempt) + Math.random() * 60))
+    }
+  }
+  throw last
+}
 
 /** Un événement de plus au journal, dans la transaction en cours ; renvoie le nouveau numéro. */
 function logEvent(tx: Transaction, code: string, g: EncDoc, events: NewEncEvent[], c: Client): number {
@@ -136,6 +167,35 @@ function shuffleSeating(players: PlayerId[], random: () => number): Seating3 {
   return out as unknown as Seating3
 }
 
+/** Writes a new enculette in the transaction: its creator alone in the lobby. */
+function writeNewEnculette(
+  tx: Transaction,
+  code: string,
+  creator: PlayerId,
+  uid: string,
+  target: number,
+  c: Client,
+): void {
+  const g: EncDoc = {
+    seats: { [creator]: { uid } },
+    seatedUids: [uid],
+    creatorId: creator,
+    seating: null,
+    dealer: null,
+    phase: 'lobby',
+    dealNumber: 0,
+    plays: [],
+    totals: {},
+    history: [],
+    target,
+    winners: [],
+    eventSeq: 0,
+    createdAt: serverTimestamp(),
+  }
+  tx.set(encRef(code, c), { ...g, eventSeq: 1 })
+  logEvent(tx, code, g, [{ type: 'created', player: creator, target }], c)
+}
+
 /**
  * Crée une partie : son créateur y est assis. Le code est tiré parmi ceux qui ne sont pris
  * ni par une enculette ni par une coinche, pour qu'un code rejoint ne soit jamais ambigu.
@@ -148,32 +208,123 @@ export async function createEnculette(
   const uid = await signIn(c)
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = newCode()
-    const free = await runTransaction(c.db, async (tx) => {
+    const free = await transact(c, async (tx) => {
       if ((await tx.get(encRef(code, c))).exists()) return false
       if ((await tx.get(gameRefCoinche(code, c))).exists()) return false
-      const g: EncDoc = {
-        seats: { [creator]: { uid } },
-        seatedUids: [uid],
-        creatorId: creator,
-        seating: null,
-        dealer: null,
-        phase: 'lobby',
-        dealNumber: 0,
-        plays: [],
-        totals: {},
-        history: [],
-        target,
-        winners: [],
-        eventSeq: 0,
-        createdAt: serverTimestamp(),
-      }
-      tx.set(encRef(code, c), { ...g, eventSeq: 1 })
-      logEvent(tx, code, g, [{ type: 'created', player: creator, target }], c)
+      writeNewEnculette(tx, code, creator, uid, target, c)
       return true
     })
     if (free) return code
   }
   throw new Error('Impossible de trouver un code de partie libre')
+}
+
+/** The enculette offers fewer targets than the coinche: 1500 and 2000 fall back to 1000. */
+const enculetteTarget = (target: number | undefined): number =>
+  (TARGETS as readonly number[]).includes(target ?? 1000) ? (target ?? 1000) : 1000
+
+/** Humans seated in a coinche lobby: bots do not follow to the enculette. */
+const humansIn = (g: GameDoc): number => Object.values(g.seats).filter((s) => s && !s.bot).length
+
+/**
+ * Turns a coinche lobby into an enculette, from the lobby, before the first deal. One
+ * transaction creates the enculette with the player alone in it, and cancels the coinche
+ * lobby with a pointer to it (`switchedTo`): the others follow that pointer and join, and
+ * so does a table link or an old code. Refused with more than three humans seated.
+ *
+ * Returns the enculette code; if someone switched first, the code they created.
+ */
+export async function switchLobbyToEnculette(
+  code: string,
+  player: PlayerId,
+  c: Client = mainClient,
+): Promise<string> {
+  const uid = await signIn(c)
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const next = newCode()
+    const result = await transact(c, async (tx) => {
+      const snap = await tx.get(gameRefCoinche(code, c))
+      if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
+      const g = snap.data() as GameDoc
+      if (g.switchedTo) return g.switchedTo
+      if (g.phase !== 'lobby' || g.dealNumber !== 0) throw new Error('La partie a déjà commencé')
+      if (humansIn(g) > 3) throw new Error('L’enculette se joue à trois')
+      if ((await tx.get(encRef(next, c))).exists()) return null
+      if ((await tx.get(gameRefCoinche(next, c))).exists()) return null
+      writeNewEnculette(tx, next, player, uid, enculetteTarget(g.target), c)
+      const seq = (g.eventSeq ?? 0) + 1
+      tx.update(gameRefCoinche(code, c), { phase: 'cancelled', eventSeq: seq, switchedTo: next })
+      tx.set(doc(collection(c.db, 'games', code, 'events')), {
+        type: 'game_cancelled',
+        player,
+        switchedTo: next,
+        seq,
+        at: Date.now(),
+      })
+      return next
+    })
+    if (result) return result
+  }
+  throw new Error('Impossible de trouver un code de partie libre')
+}
+
+/**
+ * Turns an enculette lobby back into a coinche lobby, before the first deal: the coinche
+ * is created with the player alone in it, then the enculette is cancelled with a pointer
+ * to it. The coinche is created first (its creation takes several writes, which a
+ * transaction cannot hold); if the enculette can no longer switch, it is cancelled.
+ *
+ * Returns the coinche code; if someone switched first, the code they created.
+ */
+export async function switchLobbyToCoinche(
+  code: string,
+  player: PlayerId,
+  c: Client = mainClient,
+): Promise<string> {
+  const g = (await getDoc(encRef(code, c))).data() as EncDoc | undefined
+  if (!g) throw new Error(`Partie ${code} introuvable`)
+  if (g.switchedTo) return g.switchedTo
+  if (g.phase !== 'lobby' || g.dealNumber !== 0) throw new Error('La partie a déjà commencé')
+  const next = await createGame(player, null, player, c, { target: g.target })
+  let kept: string
+  try {
+    kept = await transact(c, async (tx) => {
+      const now = (await tx.get(encRef(code, c))).data() as EncDoc
+      if (now.switchedTo) return now.switchedTo
+      if (now.phase !== 'lobby' || now.dealNumber !== 0) throw new Error('La partie a déjà commencé')
+      tx.update(encRef(code, c), { phase: 'cancelled', eventSeq: now.eventSeq + 1, switchedTo: next })
+      logEvent(tx, code, now, [{ type: 'cancelled', player, switchedTo: next }], c)
+      return next
+    })
+  } catch (e) {
+    await cancelGame(next, player, c).catch(() => undefined)
+    throw e
+  }
+  if (kept !== next) await cancelGame(next, player, c).catch(() => undefined)
+  return kept
+}
+
+/** The enculette under this code, or null if there is none. */
+export async function readEnculette(code: string, c: Client = mainClient): Promise<EncDoc | null> {
+  await signIn(c)
+  return ((await getDoc(encRef(code, c))).data() as EncDoc | undefined) ?? null
+}
+
+/**
+ * Follows lobby switches from a code: a lobby that switched game points to the lobby that
+ * replaced it, coinche or enculette. Returns the last code of the chain, the code itself
+ * when nothing switched. A table link and an old code thus lead to the game being played.
+ */
+export async function followSwitches(code: string, c: Client = mainClient): Promise<string> {
+  await signIn(c)
+  let current = code
+  for (let hop = 0; hop < 8; hop++) {
+    const game = (await getDoc(gameRefCoinche(current, c))).data() as GameDoc | undefined
+    const next = game ? game.switchedTo : (await readEnculette(current, c))?.switchedTo
+    if (!next) return current
+    current = next
+  }
+  return current
 }
 
 /** Une enculette existe-t-elle sous ce code ? Sert à l'accueil, qui ne sait pas quel jeu on rejoint. */
@@ -193,7 +344,7 @@ export async function joinEnculette(
   random: () => number = Math.random,
 ): Promise<void> {
   const uid = await signIn(c)
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
     const g = snap.data() as EncDoc
@@ -241,7 +392,7 @@ export async function startDeal(
   c: Client = mainClient,
   random: () => number = Math.random,
 ): Promise<void> {
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
     const g = snap.data() as EncDoc
@@ -268,7 +419,7 @@ export async function playEncCard(
   card: Card,
   c: Client = mainClient,
 ): Promise<void> {
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
     const g = snap.data() as EncDoc
@@ -322,7 +473,7 @@ export async function playEncCard(
 
 /** Annule la partie : plus personne n'y joue. */
 export async function cancelEnculette(code: string, player: PlayerId, c: Client = mainClient): Promise<void> {
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) return
     const g = snap.data() as EncDoc

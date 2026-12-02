@@ -143,6 +143,25 @@ service cloud.firestore {
              && request.resource.data.nextGame is string;
     }
 
+    // --- The lobby switches to an enculette: the coinche lobby is cancelled and points to
+    // the enculette that replaces it, created by the same player in the same transaction.
+    function toEnculette(code) {
+      let d = request.resource.data;
+      let o = resource.data;
+      return isPlayer(code)
+             && changed().hasOnly(['phase', 'eventSeq', 'switchedTo'])
+             && o.phase == 'lobby' && o.dealNumber == 0
+             && d.phase == 'cancelled'
+             && d.eventSeq == o.eventSeq + 1
+             && d.switchedTo is string
+             && existsAfter(/databases/$(database)/documents/enculettes/$(d.switchedTo))
+             && createdBySelf(getAfter(/databases/$(database)/documents/enculettes/$(d.switchedTo)).data);
+    }
+    // A lobby that the requesting account created and still sits in.
+    function createdBySelf(g) {
+      return g.phase == 'lobby' && g.seats[g.creatorId].uid == request.auth.uid;
+    }
+
     // Les joueurs ajoutés : on en crée, on n'en modifie ni n'en supprime jamais —
     // leurs statistiques portent leur identifiant. Le préfixe « bot » est réservé.
     match /players/{playerId} {
@@ -172,7 +191,7 @@ service cloud.firestore {
                     && request.resource.data.moveSeq == 0
                     && request.resource.data.scores == [0, 0];
       allow update: if request.auth != null
-                    && (seatChange() || lobbyOptions(code) || progress(code) || nextGame(code));
+                    && (seatChange() || lobbyOptions(code) || progress(code) || nextGame(code) || toEnculette(code));
       allow delete: if false;
 
       // La distribution : le donneur écrit les mains dans la transaction qui ouvre la donne.
@@ -299,6 +318,20 @@ service cloud.firestore {
              && resource.data.dealNumber == 0
              && request.resource.data.target in [500, 1000];
     }
+    // The lobby switches back to a coinche: cancelled, pointing to a coinche lobby that the
+    // same player created.
+    function encToCoinche(code) {
+      let d = request.resource.data;
+      let o = resource.data;
+      return encPlayer(code)
+             && changed().hasOnly(['phase', 'eventSeq', 'switchedTo'])
+             && o.phase == 'lobby' && o.dealNumber == 0
+             && d.phase == 'cancelled'
+             && d.eventSeq == o.eventSeq + 1
+             && d.switchedTo is string
+             && exists(/databases/$(database)/documents/games/$(d.switchedTo))
+             && createdBySelf(game(d.switchedTo));
+    }
     // Le cours de la partie : une donne qui commence, une carte de plus, ou l'annulation.
     function encProgress(code) {
       let d = request.resource.data;
@@ -334,7 +367,7 @@ service cloud.firestore {
                     && request.resource.data.history.size() == 0
                     && request.resource.data.target in [500, 1000]
                     && request.resource.data.eventSeq == 1;
-      allow update: if request.auth != null && (encSeat() || encTarget(code) || encProgress(code));
+      allow update: if request.auth != null && (encSeat() || encTarget(code) || encProgress(code) || encToCoinche(code));
       allow delete: if false;
 
       // Distribuer : un joueur assis, dans la transaction qui ouvre la donne suivante.

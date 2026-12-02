@@ -96,6 +96,8 @@ export interface GameDoc {
   lastSeat?: PlayerId
   /** En pause : qui l'a mise, et depuis quand. Absent ou nul : on joue. */
   pause?: { by: PlayerId; since: number } | null
+  /** Set when the lobby switched to an enculette: the code of the enculette that replaces it */
+  switchedTo?: string
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ' // sans I ni O, illisibles à l'écran
