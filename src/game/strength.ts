@@ -6,6 +6,7 @@
  * une main comparable.
  */
 import { type Card, SUITS, type Suit, rankOf, suitOf } from './cards'
+import type { Situation } from './statsBids'
 
 export const SCALE = {
   trump: 1,
@@ -46,8 +47,11 @@ export const bandOf = (strength: number): number => Math.floor(strength / BAND_W
 export interface TakeStrength {
   player: string
   strength: number
-  /** Ce qu'il a annoncé au-delà du minimum (voir `takesWithStrength`) */
+  /** What he announced above the floor (see `takesWithStrength`) */
   value: number
+  made: boolean
+  /** At the opening or in support (`takeSituation`): each is compared within its own */
+  situation: Situation
 }
 
 const median = (values: number[]): number => {
@@ -71,24 +75,55 @@ export function groupHabit(takes: TakeStrength[]): Map<number, number> {
 }
 
 /**
- * Panache d'un joueur : écart moyen entre ce qu'il annonce au-delà du minimum et ce que
- * **les autres** annoncent au-delà du minimum avec une main comparable. Positif = plus
- * audacieux qu'eux.
- *
- * L'habitude est calculée sans lui : se comparer à soi-même donnerait toujours zéro.
+ * A panache: the mean gap (`value`, null without any compared take), over `takes`, his
+ * takes that found a reference in their band, of which `made` were made.
  */
-export function panacheOf(player: string, takes: TakeStrength[]): number | null {
-  const theirs = takes.filter((p) => p.player === player)
-  if (theirs.length === 0) return null
-
-  const habit = groupHabit(takes.filter((p) => p.player !== player))
-  const gaps = theirs
-    .map((p) => {
-      const ref = habit.get(bandOf(p.strength))
-      return ref === undefined ? null : p.value - ref
-    })
-    .filter((e): e is number => e !== null)
-
-  if (gaps.length === 0) return null
-  return Math.round((gaps.reduce((s, e) => s + e, 0) / gaps.length) * 10) / 10
+export interface Panache {
+  value: number | null
+  takes: number
+  made: number
 }
+
+/** Under this many compared takes, a panache says « pas assez de prises ». */
+export const PANACHE_MIN_TAKES = 10
+
+export const isMeasured = (p: Panache): boolean => p.value !== null && p.takes >= PANACHE_MIN_TAKES
+
+/**
+ * A player's panache over a pool of comparable takes: the mean gap between what he
+ * announces above the floor and what **the others** announce above the floor with a hand
+ * of the same band. Positive: more daring than them.
+ *
+ * The habit is computed without him: compared with himself, everybody would be at zero.
+ */
+export function panacheOf(player: string, takes: TakeStrength[]): Panache {
+  const habit = groupHabit(takes.filter((p) => p.player !== player))
+  const compared = takes
+    .filter((p) => p.player === player)
+    .flatMap((p) => {
+      const ref = habit.get(bandOf(p.strength))
+      return ref === undefined ? [] : [{ gap: p.value - ref, made: p.made }]
+    })
+  if (compared.length === 0) return { value: null, takes: 0, made: 0 }
+  const mean = compared.reduce((s, c) => s + c.gap, 0) / compared.length
+  return {
+    value: Math.round(mean * 10) / 10,
+    takes: compared.length,
+    made: compared.filter((c) => c.made).length,
+  }
+}
+
+/**
+ * The two panaches of a player: at the opening (a hand alone) and in support (what he adds
+ * above his partner), each one against the group in the same situation.
+ */
+export const panacheBySituation = (player: string, takes: TakeStrength[]): Record<Situation, Panache> => ({
+  opening: panacheOf(
+    player,
+    takes.filter((t) => t.situation === 'opening'),
+  ),
+  support: panacheOf(
+    player,
+    takes.filter((t) => t.situation === 'support'),
+  ),
+})

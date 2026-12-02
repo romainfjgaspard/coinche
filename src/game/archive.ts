@@ -15,6 +15,7 @@ import { handStrength } from './strength'
 import { finesseTallies, finessesOfGame } from './finesses'
 import { type PlayerId, type Seating, partnerOf, teamOfPlayer } from './players'
 import { type ThinkTime, deals, thinkTimes } from './stats'
+import type { Situation } from './statsBids'
 import {
   type Gaps,
   type BidDistribution,
@@ -33,10 +34,13 @@ export interface TakeDetail {
   isMade: boolean
   capot: boolean
   /**
-   * Le minimum qu'il pouvait annoncer : 80, ou 10 de plus que la dernière annonce adverse.
-   * **Jamais écrit** : calculé à la lecture depuis `dealLog` (`withDealLog`).
+   * The least he could announce (`floorOf`): 80, the opponents' highest announcement + 10,
+   * and in support his partner's last announcement in the colour + 10.
+   * **Never written**: computed at read time from `dealLog` (`withDealLog`).
    */
   floor?: number
+  /** At the opening or in support (`situationOf`). **Never written**, like `floor`. */
+  situation?: Situation
 }
 
 export interface PlayerArchive {
@@ -60,9 +64,20 @@ export interface PlayerArchive {
   belotesDeclared: number
   belotesForgotten: number
   shameStars: number
+  /** Finesses tried (see `finesses.ts`) */
   finesses: number
-  finessesWon: number
+  /** Finesses failed: the ace did not take the trick where it fell. Passed = tried − failed. */
   finessesFailed: number
+  /**
+   * Passed finesses where an opponent played the ten of the ace's suit in the trick of the
+   * ace. Absent from the archives laid before 02/12/2026 and not rebuilt since.
+   */
+  finessesTenTaken?: number
+  /**
+   * Finesses where the ace took a trick holding any ten, the partner's or another suit's.
+   * **No longer written nor read**: kept for the archives that carry it.
+   */
+  finessesWon?: number
   detail: TakeDetail[]
   /** Temps de réflexion mesurés. Absent des archives déposées avant le 24/09/2026. */
   thinkTime?: ThinkTime
@@ -166,8 +181,8 @@ const empty = (): PlayerArchive => ({
   belotesForgotten: 0,
   shameStars: 0,
   finesses: 0,
-  finessesWon: 0,
   finessesFailed: 0,
+  finessesTenTaken: 0,
   detail: [],
 })
 
@@ -297,8 +312,8 @@ export function buildArchive(
 
   for (const [p, t] of finesseTallies(finessesOfGame(events, seating[1], seating))) {
     players[p].finesses = t.tried
-    players[p].finessesWon = t.made
     players[p].finessesFailed = t.failed
+    players[p].finessesTenTaken = t.tenTaken
   }
 
   const scores: [number, number] = [

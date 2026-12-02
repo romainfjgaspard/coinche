@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '../cards'
-import { SCALE, bandOf, handStrength, groupHabit, panacheOf } from '../strength'
+import {
+  PANACHE_MIN_TAKES,
+  SCALE,
+  bandOf,
+  handStrength,
+  groupHabit,
+  isMeasured,
+  panacheBySituation,
+  panacheOf,
+} from '../strength'
 
 describe('force de main', () => {
   // Les mains font huit cartes : une main courte inventerait des chicanes.
@@ -49,10 +58,10 @@ describe('force de main', () => {
 describe('habitude du groupe', () => {
   // Forces 9, 10 et 11 tombent dans la même bande : 9/3 = 10/3 = 11/3 = 3
   const takes = [
-    { player: 'benel', strength: 9, value: 80 },
-    { player: 'viv', strength: 10, value: 100 },
-    { player: 'romain', strength: 11, value: 90 },
-    { player: 'roux', strength: 10, value: 140 },
+    { player: 'benel', strength: 9, value: 80, made: true, situation: 'opening' as const },
+    { player: 'viv', strength: 10, value: 100, made: true, situation: 'opening' as const },
+    { player: 'romain', strength: 11, value: 90, made: false, situation: 'opening' as const },
+    { player: 'roux', strength: 10, value: 140, made: false, situation: 'opening' as const },
   ]
 
   it('regroupe les forces voisines dans une même bande', () => {
@@ -66,13 +75,47 @@ describe('habitude du groupe', () => {
 
   it('exclut le joueur mesuré de sa propre référence', () => {
     // Sans Roux, le groupe annonce 90 : lui annonce 140, donc +50
-    expect(panacheOf('roux', takes)).toBe(50)
+    expect(panacheOf('roux', takes)).toEqual({ value: 50, takes: 1, made: 0 })
     // Sans Benel, le groupe annonce 100 : lui annonce 80, donc −20
-    expect(panacheOf('benel', takes)).toBe(-20)
+    expect(panacheOf('benel', takes)).toEqual({ value: -20, takes: 1, made: 1 })
   })
 
   it('reste indéfini sans prise, ou sans référence comparable', () => {
-    expect(panacheOf('inconnu', takes)).toBeNull()
-    expect(panacheOf('alone', [{ player: 'alone', strength: 3, value: 160 }])).toBeNull()
+    expect(panacheOf('inconnu', takes)).toEqual({ value: null, takes: 0, made: 0 })
+    expect(
+      panacheOf('alone', [{ player: 'alone', strength: 3, value: 160, made: true, situation: 'opening' }]),
+    ).toEqual({ value: null, takes: 0, made: 0 })
+  })
+})
+
+describe('two panaches: at the opening and in support', () => {
+  const take = (player: string, value: number, situation: 'opening' | 'support', strength = 10) => ({
+    player,
+    strength,
+    value,
+    made: true,
+    situation,
+  })
+
+  it('compares each take with the others in the same situation only', () => {
+    const takes = [
+      take('roux', 40, 'opening'),
+      take('viv', 20, 'opening'),
+      take('roux', 10, 'support'),
+      take('viv', 0, 'support'),
+      take('benel', 30, 'support'),
+    ]
+    const roux = panacheBySituation('roux', takes)
+    // At the opening the others (Viv) say 20 above the floor: Roux says 40, so +20.
+    expect(roux.opening).toEqual({ value: 20, takes: 1, made: 1 })
+    // In support the others say 0 and 30, median 15: Roux says 10, so −5.
+    expect(roux.support).toEqual({ value: -5, takes: 1, made: 1 })
+  })
+
+  it('is measured from ten compared takes on', () => {
+    expect(PANACHE_MIN_TAKES).toBe(10)
+    expect(isMeasured({ value: 3, takes: 9, made: 5 })).toBe(false)
+    expect(isMeasured({ value: 3, takes: 10, made: 5 })).toBe(true)
+    expect(isMeasured({ value: null, takes: 0, made: 0 })).toBe(false)
   })
 })

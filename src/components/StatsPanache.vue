@@ -1,20 +1,26 @@
 <script setup lang="ts">
 /**
- * The panache: one bar per player, from the group's median at the centre, more daring to
- * the right, more cautious to the left. Shared by the phone and the PC layouts; the PC
- * adds the titles (le panache, le kamikaze, le comptable, la prise du siècle).
+ * The panache: two bars per player, at the opening and in support, each against the
+ * group's median in the same situation at the centre, more daring to the right, more
+ * cautious to the left, with the number of takes compared. Shared by the phone and the PC
+ * layouts; the PC adds the titles (le panache, le kamikaze, le comptable, la prise du
+ * siècle), read on the panache at the opening.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { Archive } from '../game/archive'
-import type { PlayerId } from '../game/players'
-import type { PlayerStats } from '../game/statsGlobal'
-import { SCALE } from '../game/strength'
+import { panacheBars } from '../game/panacheBars'
+import type { Situation } from '../game/statsBids'
+import { type PlayerStats, panacheTitles, takeOfTheCentury } from '../game/statsGlobal'
+import { PANACHE_MIN_TAKES, SCALE } from '../game/strength'
+import { useFloatingTip } from '../composables/useFloatingTip'
 import { nameOf } from '../stores/roster'
+import FloatingTip from './FloatingTip.vue'
 import StatsTitle from './StatsTitle.vue'
+import { unloggedNote } from './statsHelp'
 
 const props = defineProps<{
   players: PlayerStats[]
-  /** Read for "la prise du siècle" only. */
+  /** Read for "la prise du siècle" and the games without their deal summary. */
   archives: Archive[]
   phone?: boolean
   /** Show the titles under the bars. */
@@ -25,85 +31,67 @@ const GOOD = '#52a884'
 const BAD = '#cc6b4a'
 const LIGHT = '#cfe0d8'
 
-const rate = (a: number, b: number): number => (b === 0 ? 0 : Math.round((a / b) * 100))
 /** One decimal, French comma, sign always written. */
 const signed = (v: number): string =>
   v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1).replace('.', ',')}`
+const takesText = (n: number): string => `${n} prise${n > 1 ? 's' : ''}`
 
-const bars = computed(() => {
-  const measured = props.players.filter((j) => j.panache !== null)
-  const max = Math.max(10, ...measured.map((j) => Math.abs(j.panache!)))
-  return [...measured]
-    .sort((a, b) => b.panache! - a.panache!)
-    .map((j) => {
-      const share = (Math.abs(j.panache!) / max) * 50
-      const positive = j.panache! > 0
-      // More daring than the group in orange, more cautious in green.
+const SITUATIONS: { key: Situation; label: string; short: string }[] = [
+  { key: 'opening', label: 'à l’ouverture', short: 'ouverture' },
+  { key: 'support', label: 'en soutien', short: 'soutien' },
+]
+
+const rows = computed(() =>
+  panacheBars(props.players).map((r) => ({
+    id: r.player,
+    name: nameOf(r.player),
+    bars: SITUATIONS.map(({ key, label, short }) => {
+      const b = r[key]
+      const positive = (b.value ?? 0) > 0
       return {
-        name: nameOf(j.player),
+        key,
+        label: props.phone ? short : label,
+        ...b,
+        // More daring than the group in orange, more cautious in green.
         fill: positive ? BAD : GOOD,
-        left: `${(positive ? 50 : 50 - share).toFixed(1)}%`,
-        width: `${share.toFixed(1)}%`,
-        value: signed(j.panache!),
+        text: b.measured ? signed(b.value!) : '—',
+        tip: [
+          `${nameOf(r.player)}, ${label}`,
+          b.measured
+            ? `Panache ${signed(b.value!)} : ${positive ? 'plus audacieux' : b.value! < 0 ? 'plus prudent' : 'comme'} que le groupe`
+            : `Pas assez de prises : il en faut ${PANACHE_MIN_TAKES}`,
+          `${takesText(b.takes)} comparée${b.takes > 1 ? 's' : ''}, ${b.made} réussie${b.made > 1 ? 's' : ''}`,
+        ],
       }
-    })
-})
+    }),
+  })),
+)
 
-const groupRate = computed(() => {
-  const t = props.players.reduce((s, j) => ({ r: s.r + j.made, p: s.p + j.takes }), { r: 0, p: 0 })
-  return rate(t.r, t.p)
-})
+const unlogged = computed(() => unloggedNote(props.archives.filter((a) => !a.dealLog).length))
 
 /** Who dares, who dares too much, who counts, and the finest take. */
+const TITLES = {
+  dashing: { title: 'LE PANACHE', color: GOOD },
+  kamikaze: { title: 'LE KAMIKAZE', color: BAD },
+  accountant: { title: 'LE COMPTABLE', color: LIGHT },
+} as const
 const titles = computed(() => {
   if (!props.withTitles) return []
-  const measured = props.players.filter((j) => j.panache !== null && j.takes > 0)
-  if (!measured.length) return []
-  const success = (j: (typeof measured)[number]) => rate(j.made, j.takes)
-  const bold = [...measured].sort((a, b) => b.panache! - a.panache!)
-  const out: { title: string; who: string; color: string; detail: string }[] = []
-  const dashing = bold.find((j) => j.panache! > 0 && success(j) >= groupRate.value)
-  if (dashing) {
-    out.push({
-      title: 'LE PANACHE',
-      who: nameOf(dashing.player),
-      color: GOOD,
-      detail: `${signed(dashing.panache!)} au-dessus du groupe, et ${success(dashing)} % de réussite quand même`,
-    })
-  }
-  const kamikaze = bold.find((j) => j.panache! > 0 && success(j) < groupRate.value)
-  if (kamikaze) {
-    out.push({
-      title: 'LE KAMIKAZE',
-      who: nameOf(kamikaze.player),
-      color: BAD,
-      detail: `${signed(kamikaze.panache!)} au-dessus du groupe, ${success(kamikaze)} % seulement`,
-    })
-  }
-  const accountant = [...measured].reverse().find((j) => j.panache! < 0)
-  if (accountant) {
-    out.push({
-      title: 'LE COMPTABLE',
-      who: nameOf(accountant.player),
-      color: LIGHT,
-      detail: `${signed(accountant.panache!)} sous le groupe, mais ${success(accountant)} % de réussite`,
-    })
-  }
-  // The take of the century: the highest contract made, measured against the hand.
-  let century: { player: PlayerId; value: number; strength: number; date: number } | null = null
-  for (const a of props.archives) {
-    for (const [p, j] of Object.entries(a.players)) {
-      for (const d of j.detail) {
-        if (!d.isMade || d.strength === null || d.capot) continue
-        const boldness = d.value - 8 * d.strength
-        if (!century || boldness > century.value - 8 * century.strength) {
-          century = { player: p, value: d.value, strength: d.strength, date: a.finishedAt }
-        }
-      }
-    }
-  }
+  const out: { title: string; who: string; color: string; detail: string }[] = panacheTitles(
+    props.players,
+  ).map((t) => ({
+    ...TITLES[t.kind],
+    who: nameOf(t.player),
+    detail:
+      t.kind === 'dashing'
+        ? `${signed(t.panache)} au-dessus du groupe, et ${t.success} % de réussite quand même`
+        : t.kind === 'kamikaze'
+          ? `${signed(t.panache)} au-dessus du groupe, ${t.success} % seulement`
+          : `${signed(t.panache)} sous le groupe, mais ${t.success} % de réussite`,
+  }))
+  const century = takeOfTheCentury(props.archives)
   if (century) {
-    const dayOf = new Date(century.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+    const dayOf = new Date(century.finishedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
     out.push({
       title: 'LA PRISE DU SIÈCLE',
       who: nameOf(century.player),
@@ -113,6 +101,9 @@ const titles = computed(() => {
   }
   return out
 })
+
+const box = ref<HTMLElement | null>(null)
+const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
 </script>
 
 <template>
@@ -125,9 +116,11 @@ const titles = computed(() => {
       help="panache"
     />
     <p v-if="phone" class="mb-3 text-[13px] leading-relaxed text-sage">
-      Écart moyen entre ce qu'un joueur annonce au-delà du minimum (80, ou 10 de plus que la dernière annonce
-      adverse) et ce que <em>les autres</em> annoncent au-delà du minimum avec une main de force comparable.
-      Capots et générales à part.
+      Ce qu'un joueur annonce au-delà du minimum, comparé à ce que <em>les autres</em> annoncent dans la même
+      situation avec une main de force comparable. À l'ouverture, il a lancé la couleur ; en soutien, son
+      partenaire l'avait dite avant lui, et seul ce qu'il ajoute au-dessus de lui compte. Capots et générales
+      à part ; une barre demande {{ PANACHE_MIN_TAKES }} prises.
+      <template v-if="unlogged">{{ unlogged }}</template>
     </p>
     <p v-else class="mb-3.5 text-[13px] text-sage">
       Force de main : +{{ SCALE.trump }} par atout, +{{ SCALE.trumpJack }} pour le valet, +{{
@@ -135,58 +128,101 @@ const titles = computed(() => {
       }}
       pour le 9, +{{ SCALE.sideAce }} par as extérieur, +{{ SCALE.extraTrump }} par atout au-delà du
       quatrième, +{{ SCALE.void }} par chicane. Le panache est l'écart moyen entre ce qu'un joueur annonce
-      au-delà du minimum (80, ou 10 de plus que la dernière annonce adverse) et ce que les autres annoncent
-      au-delà du minimum avec une main de même force. Capots et générales à part.
+      au-delà du minimum et ce que les autres annoncent au-delà du minimum, dans la même situation, avec une
+      main de même force. À l'ouverture (il a lancé la couleur), le minimum est 80 ou la plus haute annonce
+      adverse + 10 ; en soutien (son partenaire l'avait dite avant lui), c'est aussi la dernière annonce du
+      partenaire dans la couleur + 10. Capots et générales à part ; une barre demande
+      {{ PANACHE_MIN_TAKES }} prises comparées.
+      <template v-if="unlogged">{{ unlogged }}</template>
     </p>
     <h3 v-if="!phone" class="mb-3 text-[15px] font-semibold">Audacieux ou prudent</h3>
-    <p v-if="!bars.length" class="text-sage" :class="phone ? 'text-[15px]' : 'text-sm'">
+    <p v-if="!rows.length" class="text-sage" :class="phone ? 'text-[15px]' : 'text-sm'">
       Pas encore assez de prises pour comparer les tempéraments.
     </p>
-    <template v-else>
-      <div class="flex flex-col" :class="phone ? 'gap-2' : 'gap-2.5'">
-        <div v-for="b in bars" :key="b.name" class="flex items-center" :class="phone ? 'gap-2.5' : 'gap-3.5'">
+    <div v-else ref="box" class="relative" @keydown.esc="hide">
+      <p v-if="phone" class="pb-1 text-right text-[10px] font-semibold tracking-[.04em] text-sage">PRISES</p>
+      <div class="flex flex-col" :class="phone ? 'gap-2.5' : 'gap-3'">
+        <div v-for="r in rows" :key="r.id" class="flex items-center" :class="phone ? 'gap-2' : 'gap-3.5'">
           <span
-            class="shrink-0 text-right font-semibold"
+            class="shrink-0 truncate text-right font-semibold"
             :class="phone ? 'w-16 text-[15px]' : 'w-[74px] text-sm'"
-            >{{ b.name }}</span
+            >{{ r.name }}</span
           >
-          <div class="relative grow" :class="phone ? 'h-6' : 'h-[30px]'">
+          <div class="flex grow flex-col" :class="phone ? 'gap-1' : 'gap-1.5'">
             <div
-              class="absolute left-1/2 w-px"
-              :class="phone ? 'top-0 bottom-0 bg-white/20' : '-top-[3px] -bottom-[3px] bg-white/22'"
-            ></div>
-            <div
-              class="absolute top-0 rounded"
-              :class="phone ? 'h-6' : 'h-[30px]'"
-              :style="{ background: b.fill, left: b.left, width: b.width }"
-            ></div>
+              v-for="b in r.bars"
+              :key="b.key"
+              class="flex cursor-default items-center"
+              :class="phone ? 'gap-2' : 'gap-3'"
+              :aria-label="b.tip.join('. ')"
+              @pointerenter="onHover(`${r.id}-${b.key}`, b.tip, $event)"
+              @pointerleave="onLeave"
+              @click="show(`${r.id}-${b.key}`, b.tip, $event)"
+            >
+              <span
+                class="shrink-0 text-sage"
+                :class="phone ? 'w-[54px] text-[11.5px]' : 'w-[84px] text-xs'"
+                >{{ b.label }}</span
+              >
+              <div class="relative grow" :class="phone ? 'h-5' : 'h-6'">
+                <template v-if="b.measured">
+                  <div class="absolute inset-y-0 left-1/2 w-px bg-white/20"></div>
+                  <div
+                    class="absolute inset-y-0 rounded"
+                    :style="{
+                      background: b.fill,
+                      left: `${b.left.toFixed(1)}%`,
+                      width: `${b.width.toFixed(1)}%`,
+                    }"
+                  ></div>
+                </template>
+                <!-- Across the whole track: the centre line is not drawn, nothing is measured -->
+                <span
+                  v-else
+                  class="absolute inset-0 flex items-center justify-center whitespace-nowrap text-dusk"
+                  :class="phone ? 'text-[11.5px]' : 'text-xs'"
+                  >pas assez de prises</span
+                >
+              </div>
+              <span
+                class="shrink-0 text-right font-bold tabular-nums"
+                :class="phone ? 'w-11 text-[14px]' : 'w-11 text-sm'"
+                :style="{ color: b.measured ? b.fill : LIGHT }"
+                >{{ b.text }}</span
+              >
+              <span
+                class="shrink-0 text-right tabular-nums text-sage"
+                :class="phone ? 'w-7 text-[12px]' : 'w-[64px] text-xs'"
+                >{{ phone ? b.takes : takesText(b.takes) }}</span
+              >
+            </div>
           </div>
-          <span
-            class="shrink-0 font-bold tabular-nums"
-            :class="phone ? 'w-12 text-[15px]' : 'w-11 text-sm'"
-            :style="{ color: b.fill }"
-            >{{ b.value }}</span
-          >
         </div>
       </div>
       <div
         class="flex justify-between text-dusk"
-        :class="phone ? 'mt-3 mr-14 ml-[74px] text-[12px]' : 'mt-2 ml-[88px] text-[11px]'"
+        :class="phone ? 'mt-2 mr-[88px] ml-[134px] text-[12px]' : 'mt-2 mr-[132px] ml-[184px] text-[11px]'"
       >
-        <span>{{ phone ? 'plus prudent' : 'plus prudent que le groupe' }}</span>
-        <span>plus audacieux</span>
+        <span>{{ phone ? 'prudent' : 'plus prudent que le groupe' }}</span>
+        <span>{{ phone ? 'audacieux' : 'plus audacieux' }}</span>
+      </div>
+      <FloatingTip :tip="tip" />
+    </div>
+    <template v-if="titles.length">
+      <p class="mt-4 mb-2 text-xs text-sage">
+        Les titres se lisent sur le panache à l'ouverture : la main seule.
+      </p>
+      <div class="flex flex-col gap-2">
+        <div
+          v-for="t in titles"
+          :key="t.title"
+          class="flex items-baseline gap-3 rounded-[10px] border border-white/8 bg-white/4 px-[15px] py-[11px]"
+        >
+          <span class="w-[140px] text-[12.5px] font-semibold" :style="{ color: t.color }">{{ t.title }}</span>
+          <span class="text-sm font-semibold">{{ t.who }}</span>
+          <span class="grow text-right text-xs text-sage">{{ t.detail }}</span>
+        </div>
       </div>
     </template>
-    <div v-if="titles.length" class="mt-4 flex flex-col gap-2">
-      <div
-        v-for="t in titles"
-        :key="t.title"
-        class="flex items-baseline gap-3 rounded-[10px] border border-white/8 bg-white/4 px-[15px] py-[11px]"
-      >
-        <span class="w-[140px] text-[12.5px] font-semibold" :style="{ color: t.color }">{{ t.title }}</span>
-        <span class="text-sm font-semibold">{{ t.who }}</span>
-        <span class="grow text-right text-xs text-sage">{{ t.detail }}</span>
-      </div>
-    </div>
   </section>
 </template>

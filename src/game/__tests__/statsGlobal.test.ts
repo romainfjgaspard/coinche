@@ -15,6 +15,10 @@ import {
   globalSummary,
   groupBots,
   globalBidding,
+  untalliedTens,
+  panacheTitles,
+  takeOfTheCentury,
+  type PlayerStats,
   type TierCounts,
 } from '../statsGlobal'
 
@@ -29,7 +33,6 @@ const empty = (): PlayerArchive => ({
   belotesForgotten: 0,
   shameStars: 0,
   finesses: 0,
-  finessesWon: 0,
   finessesFailed: 0,
   detail: [],
 })
@@ -205,12 +208,9 @@ describe('statistiques par joueur', () => {
     expect(benel.won).toBe(1)
   })
 
-  it('mesure le panache : Roux annonce haut avec des mains faibles', () => {
+  it('leaves the panache aside for games without their deal log', () => {
     const roux = players.find((j) => j.player === 'roux')!
-    const viv = players.find((j) => j.player === 'viv')!
-    expect(roux.panache).not.toBeNull()
-    expect(viv.panache).not.toBeNull()
-    expect(roux.panache!).toBeGreaterThan(viv.panache!)
+    expect(roux.panache.opening).toEqual({ value: null, takes: 0, made: 0 })
   })
 })
 
@@ -674,5 +674,148 @@ describe('opener and follower, coinches and surcoinches, all games together', ()
     expect(lines.get('bot-basic')).toMatchObject({ opener: 1, openerMade: 1, follower: 0, coinches: 1 })
     expect(lines.get('roux')).toMatchObject({ follower: 1 })
     expect(lines.get('viv')).toBeUndefined()
+  })
+})
+
+describe('finesses: passed, tens taken, failed', () => {
+  // OLD was laid before the tens taken were counted: it has tried and failed only.
+  const OLD = game({
+    code: 'OLD',
+    seating: A,
+    scores: [1010, 300],
+    players: { viv: { finesses: 4, finessesFailed: 1, finessesWon: 2 } },
+  })
+  const NEW = game({
+    code: 'NEW',
+    seating: A,
+    scores: [1010, 500],
+    players: {
+      viv: { finesses: 5, finessesFailed: 2, finessesTenTaken: 1 },
+      romain: { finessesTenTaken: 0 },
+      benel: { finessesTenTaken: 0 },
+      roux: { finessesTenTaken: 0 },
+    },
+  })
+
+  it('reads passed as tried minus failed, on every archive', () => {
+    const viv = playerStats([OLD, NEW]).find((j) => j.player === 'viv')!
+    expect(viv).toMatchObject({ finesses: 9, finessesPassed: 6, finessesFailed: 3 })
+  })
+
+  it('counts the tens taken on the archives that carry them only, with their own tries', () => {
+    const viv = playerStats([OLD, NEW]).find((j) => j.player === 'viv')!
+    expect(viv).toMatchObject({ finessesTenTaken: 1, finessesTenOf: 5 })
+    expect(playerStats([OLD]).find((j) => j.player === 'viv')).toMatchObject({
+      finessesTenTaken: 0,
+      finessesTenOf: 0,
+    })
+  })
+
+  it('says how many games do not count the tens taken', () => {
+    expect(untalliedTens([OLD, NEW])).toBe(1)
+    expect(untalliedTens([NEW])).toBe(0)
+  })
+
+  it('adds up the tens taken of two bots of one level', () => {
+    const a = game({
+      code: 'BOTTEN',
+      seating: ['romain', 'bot-basic-1', 'viv', 'bot-basic-2'],
+      scores: [400, 1010],
+      players: {
+        romain: { finessesTenTaken: 0 },
+        viv: { finessesTenTaken: 0 },
+        'bot-basic-1': { finesses: 2, finessesTenTaken: 1 },
+        'bot-basic-2': { finesses: 1, finessesFailed: 1, finessesTenTaken: 0 },
+      },
+    })
+    const [r] = groupBots([{ ...a, bots: ['bot-basic-1', 'bot-basic-2'] }])
+    expect(r.players['bot-basic']).toMatchObject({ finesses: 3, finessesFailed: 1, finessesTenTaken: 1 })
+    expect(untalliedTens([r])).toBe(0)
+  })
+})
+
+describe('the panache, at the opening and in support', () => {
+  /**
+   * A game where each player takes twice with a hand of strength 10: at the opening at
+   * `open[p]` (made), then in support at `raise[p]` over his partner's 80.
+   */
+  function twoTakes(
+    code: string,
+    open: Record<string, number>,
+    raise: Record<string, number>,
+    supportMade = false,
+  ): Archive {
+    const g = game({ code, seating: A, scores: [1010, 500] })
+    const dealLog: ArchiveDeal[] = []
+    A.forEach((p, seat) => {
+      const partner = A[(seat + 2) % 4]
+      const n = 2 * seat + 1
+      dealLog.push(logged(n, p, open[p], 'made', [bid(p, open[p])]))
+      g.players[p].detail.push({ deal: n, value: open[p], strength: 10, isMade: true, capot: false })
+      dealLog.push(
+        logged(n + 1, p, raise[p], supportMade ? 'made' : 'down', [bid(partner, 80), bid(p, raise[p])]),
+      )
+      g.players[p].detail.push({
+        deal: n + 1,
+        value: raise[p],
+        strength: 10,
+        isMade: supportMade,
+        capot: false,
+      })
+    })
+    return { ...g, dealLog }
+  }
+  const open = { romain: 120, benel: 90, viv: 100, roux: 100 }
+  const raise = { romain: 100, benel: 130, viv: 110, roux: 110 }
+  const lines = playerStats(groupBots([twoTakes('P1', open, raise), twoTakes('P2', open, raise)]))
+  const of = (p: string) => lines.find((j) => j.player === p)!
+
+  it('measures each one against the others in the same situation', () => {
+    // At the opening the others say 0 to 20 above 80, median 20: Romain says 40, so +20.
+    expect(of('romain').panache.opening).toEqual({ value: 20, takes: 2, made: 2 })
+    // In support the floor is the partner's 80 + 10: Romain adds 10, the others 20 or 40.
+    expect(of('romain').panache.support).toEqual({ value: -10, takes: 2, made: 0 })
+    expect(of('benel').panache.support).toEqual({ value: 20, takes: 2, made: 0 })
+  })
+
+  const stats = (player: string, value: number | null, takes: number, made: number): PlayerStats =>
+    ({
+      player,
+      panache: { opening: { value, takes, made }, support: { value: null, takes: 0, made: 0 } },
+    }) as PlayerStats
+
+  it('gives the titles on the panache at the opening, to the players measured only', () => {
+    const titles = panacheTitles([
+      // Group success at the opening: 33 made out of 52 takes, 63 %.
+      stats('romain', 8, 12, 9),
+      stats('benel', 5, 10, 4),
+      stats('viv', -6, 15, 12),
+      stats('roux', 30, 6, 6),
+      stats('paul', -12, 9, 2),
+    ])
+    expect(titles).toEqual([
+      { kind: 'dashing', player: 'romain', panache: 8, success: 75 },
+      { kind: 'kamikaze', player: 'benel', panache: 5, success: 40 },
+      { kind: 'accountant', player: 'viv', panache: -6, success: 80 },
+    ])
+    expect(panacheTitles([stats('roux', 30, 6, 6)])).toEqual([])
+  })
+
+  it('finds the take of the century among the takes at the opening', () => {
+    const a = twoTakes(
+      'P3',
+      { romain: 160, benel: 90, viv: 100, roux: 100 },
+      { romain: 100, benel: 170, viv: 110, roux: 110 },
+      true,
+    )
+    a.finishedAt = 42
+    // Benel's 170, made too, is in support: the century goes to Romain's 160 at the opening.
+    expect(takeOfTheCentury(groupBots([a]))).toEqual({
+      player: 'romain',
+      value: 160,
+      strength: 10,
+      finishedAt: 42,
+    })
+    expect(takeOfTheCentury([{ ...a, dealLog: undefined }])).toBeNull()
   })
 })

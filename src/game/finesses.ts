@@ -1,112 +1,99 @@
 /**
- * Les impasses — la règle maison.
+ * Finesses, the house rule.
  *
- * Une impasse est tentée quand un joueur garde l'as de la couleur entamée
- * alors que personne n'a encore coupé le pli : il préfère le sortir plus tard,
- * en espérant ramasser un dix. L'issue se lit au pli où l'as tombe enfin :
- * coupé, c'est raté ; s'il ramasse un dix, c'est réussi.
+ * A finesse is tried when a player keeps the ace of the suit led while nobody has trumped
+ * the trick yet: he would rather bring it out later. Its outcome is read in the trick where
+ * the ace finally falls: failed when the ace does not take that trick (trumped, or
+ * discarded on another suit); passed when it does, and among those, ten taken when an
+ * opponent played the ten of the ace's suit in that trick. The partner's ten, or a ten of
+ * another suit, leaves the finesse passed.
  *
- * Pur : se calcule depuis le seul journal, donc aussi bien en direct qu'après coup.
+ * Pure: computed from the journal alone, live as well as afterwards.
  */
-import { type TrumpMode, type Card, type Suit, isTrump, rankOf, suitOf } from './cards'
+import { type TrumpMode, type Card, type Suit, isTrump, suitOf } from './cards'
 import type { GameEvent } from './events'
 import { type PlayerId, type Seating, nextPlayer } from './players'
 import { type CompletedTrick, applyPlayed, newPlay } from './play'
 import { dealerOf, seatingOf } from './replay'
 
-export type FinesseResult = 'success' | 'failure' | 'none'
+/** Passed: the ace took the trick where it fell. Failed: it did not. */
+export type FinesseResult = 'passed' | 'failed'
 
 export interface Finesse {
   player: PlayerId
-  /** La couleur de l'as gardé */
+  /** The suit of the ace kept */
   suit: Suit
-  /** Numéro du pli (1-8) où l'as a été gardé */
+  /** Number of the trick (1-8) where the ace was kept */
   keptUntil: number
-  /** Numéro du pli où l'as est finalement tombé */
+  /** Number of the trick where the ace fell */
   leftAt: number
   result: FinesseResult
+  /** Passed, and an opponent played the ten of the ace's suit in the trick where it fell */
+  tenTaken: boolean
   dealNumber: number
 }
 
 export interface FinesseTally {
   tried: number
-  made: number
+  passed: number
+  /** Among the passed ones */
+  tenTaken: number
   failed: number
 }
 
-const empty = (): FinesseTally => ({ tried: 0, made: 0, failed: 0 })
+const empty = (): FinesseTally => ({ tried: 0, passed: 0, tenTaken: 0, failed: 0 })
 
 /**
- * Les impasses d'une donne, à partir de ses plis terminés.
+ * The finesses of a deal, from its completed tricks.
  *
- * On ne sait qu'un joueur tenait l'as que parce qu'il le joue plus tard : une
- * impasse n'apparaît donc qu'au pli où l'as tombe. En direct, les chiffres se
- * complètent au fil des plis et sont définitifs à la fin de la donne.
+ * That a player held the ace is only known because he plays it later: a finesse appears
+ * in the trick where the ace falls. Live, the figures fill in trick by trick and are final
+ * at the end of the deal.
  */
 export function finessesOfTricks(tricks: CompletedTrick[], trump: TrumpMode, dealNumber = 0): Finesse[] {
-  // Chacun joue à chaque pli : les joueurs de la donne se lisent dans les plis eux-mêmes.
-  const remainingHands = new Map<PlayerId, Set<Card>>()
-  for (const t of tricks) {
-    for (const j of t.plays) {
-      if (!remainingHands.has(j.player)) remainingHands.set(j.player, new Set<Card>())
-      remainingHands.get(j.player)!.add(j.card)
-    }
-  }
+  // The trick where each player played each card.
+  const playedAt = new Map<string, number>()
+  tricks.forEach((t, i) => t.plays.forEach((p) => playedAt.set(`${p.player}:${p.card}`, i)))
 
   const out: Finesse[] = []
   const alreadySeen = new Set<string>()
 
   tricks.forEach((trick, i) => {
     const lead = suitOf(trick.plays[0].card)
-    const masterSuit = lead === trump
+    if (lead === trump) return
+    const ace = `A${lead}` as Card
 
     trick.plays.forEach((move, rank) => {
-      const as = `A${lead}` as Card
-      const wasCut = trick.plays.slice(0, rank).some((c) => isTrump(c.card, trump))
-      const key = `${move.player}:${as}`
+      if (rank === 0 || move.card === ace) return
+      if (trick.plays.slice(0, rank).some((c) => isTrump(c.card, trump))) return
+      const key = `${move.player}:${ace}`
+      const fall = playedAt.get(key)
+      // He kept it if he plays it in a later trick.
+      if (fall === undefined || fall <= i || alreadySeen.has(key)) return
+      alreadySeen.add(key)
 
-      if (
-        rank > 0 &&
-        !masterSuit &&
-        !wasCut &&
-        !alreadySeen.has(key) &&
-        remainingHands.get(move.player)!.has(as) &&
-        move.card !== as
-      ) {
-        alreadySeen.add(key)
-        out.push({
-          player: move.player,
-          suit: lead,
-          keptUntil: i + 1,
-          leftAt: 0,
-          result: 'none',
-          dealNumber,
-        })
-      }
-      remainingHands.get(move.player)!.delete(move.card)
+      const where = tricks[fall]
+      const passed = where.winner === move.player
+      // The four play in turn round the table: an opponent is an odd number of plays away.
+      const own = where.plays.findIndex((c) => c.player === move.player)
+      const tenTaken =
+        passed && where.plays.some((c, k) => c.card === `10${lead}` && Math.abs(k - own) % 2 === 1)
+      out.push({
+        player: move.player,
+        suit: lead,
+        keptUntil: i + 1,
+        leftAt: fall + 1,
+        result: passed ? 'passed' : 'failed',
+        tenTaken,
+        dealNumber,
+      })
     })
   })
-
-  // L'issue : le pli où l'as tombe enfin
-  for (const finesse of out) {
-    const as = `A${finesse.suit}` as Card
-    const index = tricks.findIndex(
-      (t, i) => i >= finesse.keptUntil && t.plays.some((c) => c.player === finesse.player && c.card === as),
-    )
-    /* c8 ignore next — l'as figure dans `remainingHands`, donc il est forcément joué */
-    if (index === -1) continue
-    const trick = tricks[index]
-    finesse.leftAt = index + 1
-    if (trick.winner !== finesse.player) finesse.result = 'failure'
-    else if (trick.plays.some((c) => c.player !== finesse.player && rankOf(c.card) === '10'))
-      finesse.result = 'success'
-    else finesse.result = 'none'
-  }
 
   return out
 }
 
-/** Reconstruit chaque donne du journal et en extrait les impasses. */
+/** Replays each deal of the journal and reads its finesses. */
 export function finessesOfGame(events: GameEvent[], dealer: PlayerId, seating: Seating): Finesse[] {
   const out: Finesse[] = []
 
@@ -138,15 +125,16 @@ export function finessesOfGame(events: GameEvent[], dealer: PlayerId, seating: S
   return out
 }
 
-/** Le décompte par joueur, pour les tableaux. */
+/** The tally per player, for the tables. */
 export function finesseTallies(list: Finesse[]): Map<PlayerId, FinesseTally> {
   const out = new Map<PlayerId, FinesseTally>()
   for (const finesse of list) {
     if (!out.has(finesse.player)) out.set(finesse.player, empty())
     const t = out.get(finesse.player)!
     t.tried += 1
-    if (finesse.result === 'success') t.made += 1
-    else if (finesse.result === 'failure') t.failed += 1
+    if (finesse.result === 'passed') t.passed += 1
+    else t.failed += 1
+    if (finesse.tenTaken) t.tenTaken += 1
   }
   return out
 }

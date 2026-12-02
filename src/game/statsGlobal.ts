@@ -6,11 +6,11 @@
  */
 import type { Archive, ArchiveDeal, PlayerArchive, TakeDetail } from './archive'
 import { RULES } from './rules'
-import { type TakeStrength, panacheOf } from './strength'
+import { type Panache, type TakeStrength, isMeasured, panacheBySituation } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
 import { type Timing, addTiming, average } from './stats'
 import { withDealLog } from './statsDealLog'
-import { type BiddingLine, addBidding } from './statsBids'
+import { type BiddingLine, type Situation, addBidding } from './statsBids'
 import {
   type Gaps,
   type BidDistribution,
@@ -279,18 +279,26 @@ export interface PlayerStats extends Line {
   downs: number
   belotesDeclared: number
   belotesForgotten: number
+  /** Finesses tried, passed (the ace took its trick) and failed, on every archive */
   finesses: number
-  finessesWon: number
+  finessesPassed: number
   finessesFailed: number
-  panache: number | null
+  /**
+   * Passed finesses where an opponent's ten fell under the ace, read on the archives that
+   * count them only (`finessesTenTaken`), and the finesses tried in those same archives.
+   */
+  finessesTenTaken: number
+  finessesTenOf: number
+  /** At the opening and in support, each against the group in the same situation */
+  panache: Record<Situation, Panache>
   /** Temps de réflexion moyen, en ms : pour annoncer, pour jouer une carte. Null sans mesure. */
   bidTime: number | null
   cardTime: number | null
 }
 
 export function playerStats(archives: Archive[]): PlayerStats[] {
-  // Toutes les prises dont on connaît la main, joueur compris : le panache se
-  // calcule ensuite pour chacun en excluant ses propres prises de la référence.
+  // Every take whose hand is known, the player's included: each panache then leaves his
+  // own takes out of the reference.
   const every = takesWithStrength(archives)
 
   return byWinRate(
@@ -303,8 +311,10 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
         belotesDeclared: 0,
         belotesForgotten: 0,
         finesses: 0,
-        finessesWon: 0,
+        finessesPassed: 0,
         finessesFailed: 0,
+        finessesTenTaken: 0,
+        finessesTenOf: 0,
       }
       let bidTiming: Timing = { total: 0, n: 0, max: 0 }
       let cardTiming: Timing = { total: 0, n: 0, max: 0 }
@@ -322,19 +332,105 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
         base.belotesForgotten += p.belotesForgotten
         base.shameStars += p.shameStars
         base.finesses += p.finesses
-        base.finessesWon += p.finessesWon
+        base.finessesPassed += p.finesses - p.finessesFailed
         base.finessesFailed += p.finessesFailed
+        if (p.finessesTenTaken !== undefined) {
+          base.finessesTenTaken += p.finessesTenTaken
+          base.finessesTenOf += p.finesses
+        }
       }
 
       return {
         ...closeLine(base, acc),
-        panache: panacheOf(player, every),
+        panache: panacheBySituation(player, every),
         bidTime: average(bidTiming),
         cardTime: average(cardTiming),
       }
     }),
   )
 }
+
+/** The titles of the panache: who dares and makes it, who dares and fails, who holds back. */
+export interface PanacheTitle {
+  kind: 'dashing' | 'kamikaze' | 'accountant'
+  player: PlayerId
+  /** His panache at the opening */
+  panache: number
+  /** The success of his takes at the opening, in % */
+  success: number
+}
+
+const percent = (a: number, b: number): number => (b === 0 ? 0 : Math.round((a / b) * 100))
+
+/**
+ * The titles, read on the panache at the opening, the only one that measures a hand
+ * alone, and among the players measured there (`isMeasured`): the most daring one who
+ * makes his contracts at least as often as the group (dashing), the most daring one who
+ * makes them less often (kamikaze), the most cautious one (accountant). The group's
+ * success is that of every take at the opening compared.
+ */
+export function panacheTitles(players: PlayerStats[]): PanacheTitle[] {
+  const opening = (j: PlayerStats) => j.panache.opening
+  const measured = players.filter((j) => isMeasured(opening(j)))
+  if (!measured.length) return []
+  const all = players.reduce(
+    (s, j) => ({ made: s.made + opening(j).made, takes: s.takes + opening(j).takes }),
+    { made: 0, takes: 0 },
+  )
+  const group = percent(all.made, all.takes)
+  const success = (j: PlayerStats) => percent(opening(j).made, opening(j).takes)
+  const title = (kind: PanacheTitle['kind'], j: PlayerStats): PanacheTitle => ({
+    kind,
+    player: j.player,
+    panache: opening(j).value!,
+    success: success(j),
+  })
+  const bold = [...measured].sort((a, b) => opening(b).value! - opening(a).value!)
+  const out: PanacheTitle[] = []
+  const dashing = bold.find((j) => opening(j).value! > 0 && success(j) >= group)
+  if (dashing) out.push(title('dashing', dashing))
+  const kamikaze = bold.find((j) => opening(j).value! > 0 && success(j) < group)
+  if (kamikaze) out.push(title('kamikaze', kamikaze))
+  const accountant = [...bold].reverse().find((j) => opening(j).value! < 0)
+  if (accountant) out.push(title('accountant', accountant))
+  return out
+}
+
+export interface CenturyTake {
+  player: PlayerId
+  value: number
+  strength: number
+  /** End of its game, in ms */
+  finishedAt: number
+}
+
+/**
+ * The take of the century: the contract made at the opening that announced the most for
+ * its hand (value − 8 × strength). Capots and générales aside; a take whose situation is
+ * unknown (a game without its deal log) too.
+ */
+export function takeOfTheCentury(archives: Archive[]): CenturyTake | null {
+  let best: CenturyTake | null = null
+  const boldness = (t: { value: number; strength: number }) => t.value - 8 * t.strength
+  for (const a of archives) {
+    for (const [p, j] of Object.entries(a.players)) {
+      for (const d of j.detail) {
+        if (!d.isMade || d.strength === null || d.situation !== 'opening' || isBigTake(d)) continue
+        const take = { player: p, value: d.value, strength: d.strength, finishedAt: a.finishedAt }
+        if (!best || boldness(take) > boldness(best)) best = take
+      }
+    }
+  }
+  return best
+}
+
+/**
+ * The games that do not count the tens taken under a finesse: laid before they were
+ * counted, and not rebuilt since (or never rebuildable, their journal not giving back the
+ * score). Every player of an archive has the counter, or none has.
+ */
+export const untalliedTens = (archives: Archive[]): number =>
+  archives.filter((a) => Object.values(a.players).some((p) => p.finessesTenTaken === undefined)).length
 
 /** L'en-tête de la page : combien de parties, de donnes, de prises, et depuis quand. */
 export function globalSummary(archives: Archive[]): {
@@ -352,16 +448,26 @@ export function globalSummary(archives: Archive[]): {
 }
 
 /**
- * Toutes les prises chiffrées dont la force est connue, pour le panache : ce qui compte
- * est ce qu'il a annoncé **au-delà du minimum** (80, ou l'annonce adverse + 10, voir
- * `floorOf`). Capots et générales à part : ils se jouent aux plis, pas aux points.
+ * Every take with a figure whose hand strength is known, for the panache: what counts is
+ * what he announced **above the floor** (`floorOf`), in his situation, at the opening or in
+ * support. Both come from the deal summary: a game without one is left aside. Capots and
+ * générales aside too: they are played for the tricks, not the points.
  */
 export function takesWithStrength(archives: Archive[]): TakeStrength[] {
   return archives.flatMap((a) =>
     Object.entries(a.players).flatMap(([p, j]) =>
       j.detail
-        .filter((d): d is TakeDetail & { strength: number } => d.strength !== null && !isBigTake(d))
-        .map((d) => ({ player: p, strength: d.strength, value: d.value - (d.floor ?? 80) })),
+        .filter(
+          (d): d is TakeDetail & { strength: number; floor: number; situation: Situation } =>
+            d.strength !== null && d.floor !== undefined && d.situation !== undefined && !isBigTake(d),
+        )
+        .map((d) => ({
+          player: p,
+          strength: d.strength,
+          value: d.value - d.floor,
+          made: d.isMade,
+          situation: d.situation,
+        })),
     ),
   )
 }
@@ -531,8 +637,10 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
     belotesForgotten: a.belotesForgotten + b.belotesForgotten,
     shameStars: a.shameStars + b.shameStars,
     finesses: a.finesses + b.finesses,
-    finessesWon: a.finessesWon + b.finessesWon,
     finessesFailed: a.finessesFailed + b.finessesFailed,
+    ...(a.finessesTenTaken !== undefined || b.finessesTenTaken !== undefined
+      ? { finessesTenTaken: sum(a.finessesTenTaken, b.finessesTenTaken) }
+      : {}),
     detail: lists(a.detail, b.detail),
     ...(a.tricks !== undefined || b.tricks !== undefined ? { tricks: sum(a.tricks, b.tricks) } : {}),
     ...(a.support || b.support

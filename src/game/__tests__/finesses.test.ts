@@ -25,13 +25,13 @@ describe("détection de l'impasse", () => {
         ],
         'benel',
       ),
-      // l'as sort plus tard et ramasse le 10 de Romain : impasse réussie
+      // The ace comes out later and catches the ten of Roux, an opponent: passed, ten taken
       trick(
         [
           ['benel', 'Qs'],
           ['viv', 'As'],
-          ['roux', 'Js'],
-          ['romain', '10s'],
+          ['roux', '10s'],
+          ['romain', 'Js'],
         ],
         'viv',
       ),
@@ -42,7 +42,8 @@ describe("détection de l'impasse", () => {
       suit: 's',
       keptUntil: 1,
       leftAt: 2,
-      result: 'success',
+      result: 'passed',
+      tenTaken: true,
       dealNumber: 3,
     })
   })
@@ -68,10 +69,10 @@ describe("détection de l'impasse", () => {
         'roux',
       ),
     ]
-    expect(finessesOfTricks(tricks, 'h')[0].result).toBe('failure')
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'failed', tenTaken: false })
   })
 
-  it("l'as ramasse mais sans dix : sans suite", () => {
+  it("l'as ramasse mais sans dix : passée, sans dix piqué", () => {
     const tricks = [
       trick(
         [
@@ -92,7 +93,100 @@ describe("détection de l'impasse", () => {
         'viv',
       ),
     ]
-    expect(finessesOfTricks(tricks, 'h')[0].result).toBe('none')
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'passed', tenTaken: false })
+  })
+
+  /** Viv keeps the ace of spades at the first trick; the second trick is where it falls. */
+  const keptThenFalls = (fall: Array<[PlayerId, Card]>, winner: PlayerId): CompletedTrick[] => [
+    trick(
+      [
+        ['benel', 'Ks'],
+        ['viv', '9s'],
+        ['roux', '8s'],
+        ['romain', '7s'],
+      ],
+      'benel',
+    ),
+    trick(fall, winner),
+  ]
+
+  it('le dix du partenaire laisse l’impasse passée, sans dix piqué', () => {
+    // Romain sits opposite Viv in the default seating
+    const tricks = keptThenFalls(
+      [
+        ['benel', 'Qs'],
+        ['viv', 'As'],
+        ['roux', 'Js'],
+        ['romain', '10s'],
+      ],
+      'viv',
+    )
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'passed', tenTaken: false })
+  })
+
+  it('le dix d’une autre couleur, même adverse, ne pique rien', () => {
+    const tricks = keptThenFalls(
+      [
+        ['benel', 'Qs'],
+        ['viv', 'As'],
+        ['roux', 'Js'],
+        ['romain', '10d'],
+      ],
+      'viv',
+    )
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'passed', tenTaken: false })
+  })
+
+  it('le dix de la couleur joué par l’adversaire qui entame est piqué', () => {
+    const tricks = keptThenFalls(
+      [
+        ['benel', '10s'],
+        ['viv', 'As'],
+        ['roux', 'Js'],
+        ['romain', '9h'],
+      ],
+      'viv',
+    )
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'passed', tenTaken: true })
+  })
+
+  it('l’as entamé plus tard par son joueur pique le dix adverse', () => {
+    const tricks = keptThenFalls(
+      [
+        ['viv', 'As'],
+        ['roux', '10s'],
+        ['romain', 'Js'],
+        ['benel', 'Qs'],
+      ],
+      'viv',
+    )
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'passed', tenTaken: true })
+  })
+
+  it('l’as parti en défausse est raté, même sur le dix adverse de sa couleur', () => {
+    const tricks = keptThenFalls(
+      [
+        ['benel', 'Kd'],
+        ['viv', 'As'],
+        ['roux', 'Ad'],
+        ['romain', '10s'],
+      ],
+      'roux',
+    )
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'failed', tenTaken: false, leftAt: 2 })
+  })
+
+  it('l’as coupé par le partenaire est raté aussi', () => {
+    const tricks = keptThenFalls(
+      [
+        ['benel', 'Qs'],
+        ['viv', 'As'],
+        ['roux', '10s'],
+        ['romain', '7h'],
+      ],
+      'romain',
+    )
+    expect(finessesOfTricks(tricks, 'h')[0]).toMatchObject({ result: 'failed', tenTaken: false })
   })
 
   it("pas d'impasse si quelqu'un a déjà coupé avant lui", () => {
@@ -228,11 +322,11 @@ describe("détection de l'impasse", () => {
 
   it('le décompte par joueur', () => {
     const t = finesseTallies([
-      { player: 'viv', suit: 's', keptUntil: 1, leftAt: 2, result: 'success', dealNumber: 1 },
-      { player: 'viv', suit: 'd', keptUntil: 3, leftAt: 5, result: 'failure', dealNumber: 1 },
-      { player: 'viv', suit: 'c', keptUntil: 2, leftAt: 4, result: 'none', dealNumber: 2 },
+      { player: 'viv', suit: 's', keptUntil: 1, leftAt: 2, result: 'passed', tenTaken: true, dealNumber: 1 },
+      { player: 'viv', suit: 'd', keptUntil: 3, leftAt: 5, result: 'failed', tenTaken: false, dealNumber: 1 },
+      { player: 'viv', suit: 'c', keptUntil: 2, leftAt: 4, result: 'passed', tenTaken: false, dealNumber: 2 },
     ])
-    expect(t.get('viv')).toEqual({ tried: 3, made: 1, failed: 1 })
+    expect(t.get('viv')).toEqual({ tried: 3, passed: 2, tenTaken: 1, failed: 1 })
     // Qui n'a rien tenté n'apparaît pas : la liste des joueurs n'est plus figée.
     expect(t.get('roux')).toBeUndefined()
   })

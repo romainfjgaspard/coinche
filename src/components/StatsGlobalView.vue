@@ -15,6 +15,7 @@ import {
   playerStats,
   globalBidding,
   globalTimes,
+  untalliedTens,
 } from '../game/statsGlobal'
 import { useSession } from '../stores/session'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
@@ -115,7 +116,12 @@ const playerRows = computed(() =>
             <StatsLevel :archives="archives" phone />
           </section>
 
-          <StatsDetails v-if="view === 'players'" :players="players" phone />
+          <StatsDetails
+            v-if="view === 'players'"
+            :players="players"
+            :untallied-tens="untalliedTens(archives)"
+            phone
+          />
 
           <StatsPanache v-if="view === 'players'" :players="players" :archives="archives" phone />
 

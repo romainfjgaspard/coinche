@@ -9,6 +9,7 @@ import type { Archive, Support } from './archive'
 import type { BiddingEntry } from './bidding'
 import { SUITS, type Suit } from './cards'
 import { type PlayerId, partnerOf, teamOfPlayer } from './players'
+import { contractDeclaration, situationOf } from './statsBids'
 
 // ——— Soutien du partenaire ————————————————————————————————————————————————
 
@@ -57,12 +58,14 @@ export function supportOf(a: Archive): Map<PlayerId, Support> {
   return out
 }
 
-// ——— Le minimum à annoncer ——————————————————————————————————————————————————
+// ——— The floor of a take, and its situation ————————————————————————————————————
 
 /**
- * Le minimum que le preneur pouvait annoncer quand il a fait son annonce finale : 80, ou
- * 10 de plus que la plus haute annonce adverse avant elle. Monter de 80 à 150 parce que
- * l'adversaire a dit 140 n'a rien d'audacieux : le panache se mesure au-delà de ce minimum.
+ * The least the taker could announce when he made his final announcement: 80, or 10 more
+ * than the highest opponents' announcement before it. Going from 80 to 150 because the
+ * opponents said 140 is not daring: the panache is measured above this floor. In support
+ * (his partner had said the colour first, `situationOf`), the partner's last announcement
+ * in the colour + 10 raises it too, so that only what he adds above his partner counts.
  */
 export function floorOf(a: Archive, dealNumber: number, taker: PlayerId): number | null {
   const d = a.dealLog?.find((x) => x.dealNumber === dealNumber)
@@ -73,21 +76,31 @@ export function floorOf(a: Archive, dealNumber: number, taker: PlayerId): number
     if (b.player === taker && (b.kind === 'contract' || b.kind === 'capot' || b.kind === 'generale')) last = i
   })
   if (last < 0) return null
-  let opponents = 0
-  for (const b of d.bids.slice(0, last))
+  const before = d.bids.slice(0, last)
+  let floor = 80
+  for (const b of before)
     if (b.kind === 'contract' && teamOfPlayer(b.player, a.seating) !== team)
-      opponents = Math.max(opponents, b.value)
-  return opponents ? opponents + 10 : 80
+      floor = Math.max(floor, b.value + 10)
+  if (situationOf(d, taker, a.seating) === 'support') {
+    const colour = contractDeclaration(d)
+    const partner = partnerOf(taker, a.seating)
+    for (const b of before)
+      if (b.kind === 'contract' && b.player === partner && b.suit === colour)
+        floor = Math.max(floor, b.value + 10)
+  }
+  return floor
 }
 
 /**
- * L'archive avec ce que les statistiques tirent du résumé des donnes et qui dépend du
- * placement exact : le soutien de chacun, et le minimum de chaque prise. À faire avant le
- * regroupement des bots, qui ne sait plus quel bot était le partenaire de qui.
+ * The archive with what the statistics draw from the deal summaries and that depends on
+ * the exact seating: the support of each player, and the floor and situation of each
+ * take. Done before the bots of one level are grouped, which no longer know which bot
+ * partnered which.
  */
 export function withDealLog(a: Archive): Archive {
   if (!a.dealLog) return a
   const support = supportOf(a)
+  const deals = new Map(a.dealLog.map((d) => [d.dealNumber, d]))
   return {
     ...a,
     players: Object.fromEntries(
@@ -97,8 +110,14 @@ export function withDealLog(a: Archive): Archive {
           ...v,
           ...(support.has(p) ? { support: support.get(p) } : {}),
           detail: v.detail.map((d) => {
+            const deal = deals.get(d.deal)
+            const situation = deal ? situationOf(deal, p, a.seating) : null
             const floor = floorOf(a, d.deal, p)
-            return floor === null ? d : { ...d, floor }
+            return {
+              ...d,
+              ...(floor === null ? {} : { floor }),
+              ...(situation === null ? {} : { situation }),
+            }
           }),
         },
       ]),
