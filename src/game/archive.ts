@@ -138,6 +138,11 @@ export interface Archive {
   endedAt?: number
   /** Les donnes jouées, dans l'ordre. Absent avant le 16/11/2026. */
   dealLog?: ArchiveDeal[]
+  /**
+   * Shame stars of each team, **never written**: set at read time by `groupBots` before the
+   * bots of one level are merged, which would otherwise mix the stars of both teams.
+   */
+  teamShameStars?: [number, number]
 }
 
 const empty = (): PlayerArchive => ({

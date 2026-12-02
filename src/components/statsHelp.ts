@@ -1,12 +1,14 @@
 /**
- * Les bulles d'aide des statistiques : pour chaque stat, le principe (ce qu'elle veut
- * dire) et le calcul (comment on l'obtient), parfois une clé de lecture. Le détail
- * technique vit dans docs/STATISTIQUES.md ; ici, de quoi comprendre sans le lire.
+ * The help bubbles of the statistics: for each one, the principle (what it means) and the
+ * calculation (how it is obtained), sometimes an example and a reading key. The technical
+ * detail lives in docs/STATISTIQUES.md; here, enough to understand without reading it.
  */
 export interface Help {
   principle: string
   /** Un paragraphe, ou une liste quand il y a plusieurs choses à définir */
   calcul: string | string[]
+  /** A worked case, shown after the calculation */
+  example?: string
   reading?: string
 }
 
@@ -18,6 +20,7 @@ const TABLE_CALCUL = [
   'Bilan : valeur des contrats réussis moins celle des contrats chutés (offerte à la défense), divisée par les donnes jouées.',
   'Enchère moyenne : sur les contrats chiffrés pris (capots et générales à part).',
   'Coinches gagnées / tentées : sans les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
+  'Étoiles (★) : capots faits sans les avoir annoncés. Une étoile va aux deux joueurs de l’équipe : un joueur compte les siennes, un duo une seule par capot de l’équipe.',
   'Plis par donne : plis ramassés, ramenés à une donne de 8 plis (2 en moyenne pour un joueur, 4 pour un duo).',
   'Soutien : sur les donnes où son partenaire avait annoncé une couleur avant qu’il parle, la part de celles où il a annoncé cette même couleur à son tour (une couleur qu’il avait ouverte lui-même ne compte pas).',
 ]
@@ -42,6 +45,8 @@ export const HELP = {
       'Ce que chacun apporte à son équipe, une fois retirés l’effet de ses partenaires et de ses adversaires : jouer souvent avec le plus fort ne gonfle pas les chiffres, jouer souvent contre lui ne les plombe pas.',
     calcul:
       'Pour chaque donne, on prend l’écart de points entre les deux équipes. On suppose que cet écart vaut, en moyenne, l’apport des deux partenaires moins celui des deux adversaires ; le reste est le hasard des cartes. On cherche les apports qui expliquent le mieux toutes les donnes jouées (une régression), en partant de l’idée que chacun est dans la moyenne tant que les donnes ne disent pas le contraire : avec peu de donnes, on reste près de zéro. Le chiffre est en points par donne, par rapport à la moyenne du groupe.',
+    example:
+      '« +12 ± 8 » : avec lui dans l’équipe, une donne rapporte en moyenne 12 points de plus à son équipe qu’avec un joueur moyen du groupe à sa place ; la vraie valeur est entre +4 et +20 dans huit cas sur dix.',
     reading:
       'Le trait couvre 80 % des valeurs plausibles. Tant que deux traits se chevauchent largement, rien ne permet encore de départager les deux joueurs : il faut plus de parties.',
   },
@@ -49,7 +54,7 @@ export const HELP = {
     principle:
       'Ce qui se compte joueur par joueur, hors du tableau : belotes, impasses, étoiles de la honte et temps de réflexion.',
     calcul:
-      'Belote annoncée : roi et dame d’atout déclarés. Belote oubliée : tenus par le camp du preneur sans être annoncés (une belote en défense ne compte pas). Impasse : garder l’as de la couleur entamée quand personne n’a coupé, en fournissant une autre carte ; réussie si l’as ramasse ensuite un dix, ratée s’il se fait couper. Étoile de la honte : un capot fait sans l’avoir annoncé ; elle va aux deux joueurs de l’équipe. Temps de réflexion : moyenne, de l’instant où c’est à lui jusqu’à sa décision, pauses exclues.',
+      'Belote annoncée : roi et dame d’atout déclarés. Belote oubliée : tenus par le camp du preneur sans être annoncés (une belote en défense ne compte pas). Impasse : garder l’as de la couleur entamée quand personne n’a coupé, en fournissant une autre carte ; réussie si l’as ramasse ensuite un dix, ratée s’il se fait couper. Étoile de la honte : un capot fait sans l’avoir annoncé ; elle va aux deux joueurs de l’équipe. Temps pour annoncer, temps pour jouer : la moyenne de ses temps de réflexion, de l’instant où c’est à lui jusqu’à sa décision, pauses exclues.',
   },
   tiersDuo: {
     principle: 'Jusqu’où chaque duo ose monter, et avec quel succès, palier par palier.',
@@ -101,7 +106,7 @@ export const HELP = {
   soirees: {
     principle: 'Les parties enchaînées le même soir.',
     calcul:
-      'Les parties lancées avec « Rejouer » forment une soirée ; pour chacune, les victoires de chaque duo et la durée de chaque partie.',
+      'Les parties lancées avec « Rejouer » forment une soirée ; pour chacune, les victoires de chaque duo et la durée de chaque partie. Une soirée dépliée montre chaque partie, le duo gagnant en vert, le perdant en rouge.',
   },
   momentum: {
     principle: 'Qui a pris l’ascendant, et quand.',

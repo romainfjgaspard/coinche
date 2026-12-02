@@ -45,6 +45,12 @@ const tiles = computed(() => {
   ]
 })
 const openKey = ref<string | null>(null)
+/**
+ * In an unfolded evening, the duo that won each game in green, the one that lost in red,
+ * both semibold to stay readable on the felt; the score beside them says it without colour.
+ */
+const WON = '#52a884'
+const LOST = '#cc6b4a'
 
 const dayOf = (ms: number): string =>
   new Date(ms).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -133,12 +139,13 @@ const teams = (p: UnfinishedGame): string =>
           class="flex items-center gap-3 py-1 pl-3 text-[14px] lg:text-[12px]"
         >
           <span class="w-12 shrink-0 text-sage">{{ hourOf(a.finishedAt) }}</span>
-          <span class="grow truncate">
-            <span :class="a.winner === 0 ? 'font-semibold text-ivory' : 'text-mist'">{{
+          <!-- Two lines on a phone rather than a cut that would hide the second duo. -->
+          <span class="min-w-0 grow leading-snug lg:truncate">
+            <span class="font-semibold" :style="{ color: a.winner === 0 ? WON : LOST }">{{
               duo(a.seating[0], a.seating[2])
             }}</span>
             <span class="text-dusk"> contre </span>
-            <span :class="a.winner === 1 ? 'font-semibold text-ivory' : 'text-mist'">{{
+            <span class="font-semibold" :style="{ color: a.winner === 1 ? WON : LOST }">{{
               duo(a.seating[1], a.seating[3])
             }}</span>
           </span>

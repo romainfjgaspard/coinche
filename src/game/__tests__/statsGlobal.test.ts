@@ -409,3 +409,63 @@ describe('bots regroupés, soirées, enchères et temps', () => {
     expect(globalRoles(arch).get('viv')).toBeUndefined()
   })
 })
+
+describe('shame stars in the tables', () => {
+  // A star goes to both players of the team that made the unannounced capot.
+  const STARRED: Archive[] = [
+    game({
+      code: 'S1',
+      seating: A,
+      scores: [1010, 300],
+      players: { romain: { shameStars: 1 }, viv: { shameStars: 1 } },
+    }),
+    game({
+      code: 'S2',
+      seating: A,
+      scores: [1010, 500],
+      players: { romain: { shameStars: 2 }, viv: { shameStars: 2 } },
+    }),
+  ]
+
+  it('gives a player the sum of their own stars', () => {
+    const lines = playerStats(STARRED)
+    expect(lines.find((j) => j.player === 'romain')!.shameStars).toBe(3)
+    expect(lines.find((j) => j.player === 'benel')!.shameStars).toBe(0)
+  })
+
+  it('counts a star once for a duo, not once per player', () => {
+    const duo = duoStats(STARRED).find((d) => pairKey(d.pair) === pairKey(['romain', 'viv']))!
+    expect(duo.shameStars).toBe(3)
+    expect(duoStats(STARRED).find((d) => pairKey(d.pair) === pairKey(['benel', 'roux']))!.shameStars).toBe(0)
+  })
+
+  it('counts a star once for two partner bots of one level grouped into one player', async () => {
+    const { groupBots } = await import('../statsGlobal')
+    const a = game({
+      code: 'BOTSTAR',
+      seating: ['romain', 'bot-basic-1', 'viv', 'bot-basic-2'],
+      scores: [400, 1010],
+      players: { 'bot-basic-1': { shameStars: 1 }, 'bot-basic-2': { shameStars: 1 } },
+    })
+    const grouped = groupBots([{ ...a, bots: ['bot-basic-1', 'bot-basic-2'] }])
+    const duo = duoStats(grouped).find((d) => d.pair.every((p) => p === 'bot-basic'))!
+    expect(duo.shameStars).toBe(1)
+    // As a player, « Bot » sums the stars of both bots, like its takes.
+    expect(playerStats(grouped).find((j) => j.player === 'bot-basic')!.shameStars).toBe(2)
+  })
+
+  it('keeps the stars of each team apart when bots of one level sit on both sides', async () => {
+    const { groupBots } = await import('../statsGlobal')
+    const a = game({
+      code: 'BOTSIDES',
+      seating: ['bot-basic-1', 'bot-basic-2', 'romain', 'viv'],
+      scores: [1010, 400],
+      players: { 'bot-basic-1': { shameStars: 1 }, romain: { shameStars: 1 } },
+    })
+    const grouped = groupBots([{ ...a, bots: ['bot-basic-1', 'bot-basic-2'] }])
+    const starsOf = (other: string) =>
+      duoStats(grouped).find((d) => pairKey(d.pair) === pairKey(['bot-basic', other]))!.shameStars
+    expect(starsOf('romain')).toBe(1)
+    expect(starsOf('viv')).toBe(0)
+  })
+})

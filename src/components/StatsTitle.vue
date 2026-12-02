@@ -1,9 +1,13 @@
 <script setup lang="ts">
 /**
- * Le titre d'une statistique, avec son bouton ⓘ : il ouvre une bulle qui dit le principe
- * et le calcul (textes dans `statsHelp.ts`). Un toucher, pas un survol : ça marche aussi
- * sur téléphone. La taille et les marges du titre viennent de la classe posée sur le
- * composant ; la bulle, elle, garde toujours la même écriture.
+ * The title of a statistic, with its ⓘ button: it opens a bubble that gives the principle,
+ * the calculation and sometimes an example (texts in `statsHelp.ts`). A tap, not a hover:
+ * it works on a phone too. The size and margins of the title come from the class set on
+ * the component; the bubble always keeps the same type.
+ *
+ * The bubble takes the width of the title's container, with no cap of its own: a title
+ * shares the container of its visual, at the width of the visual, so that the bubble
+ * covers what it comments.
  */
 import { ref, useId } from 'vue'
 import { HELP, type Help, type HelpKey } from './statsHelp'
@@ -34,7 +38,7 @@ const text: Help = HELP[props.help]
     <div
       v-if="open"
       :id="id"
-      class="mt-2 mb-1 max-w-[680px] rounded-xl border border-gold/30 bg-felt-dark/90 px-3.5 py-3 font-sans text-[13px] leading-relaxed font-normal tracking-normal text-mist"
+      class="mt-2 mb-1 rounded-xl border border-gold/30 bg-felt-dark/90 px-3.5 py-3 font-sans text-[13px] leading-relaxed font-normal tracking-normal text-mist"
     >
       <p><b class="text-ivory">Principe.</b> {{ text.principle }}</p>
       <p v-if="typeof text.calcul === 'string'" class="mt-1.5">
@@ -46,6 +50,7 @@ const text: Help = HELP[props.help]
           <li v-for="c in text.calcul" :key="c">{{ c }}</li>
         </ul>
       </template>
+      <p v-if="text.example" class="mt-1.5"><b class="text-ivory">Exemple.</b> {{ text.example }}</p>
       <p v-if="text.reading" class="mt-1.5"><b class="text-ivory">Lecture.</b> {{ text.reading }}</p>
     </div>
   </div>
