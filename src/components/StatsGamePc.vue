@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { bidGaps, bidDistribution, takeRoles, timesByPlayer } from '../game/statsBidding'
+import { bidGaps, bidDistribution, timesByPlayer } from '../game/statsBidding'
+import { dealLogOf } from '../game/archive'
+import { biddingOf } from '../game/statsBids'
+import { RULES } from '../game/rules'
 import { gameColors } from '../composables/playerColors'
 import StatsBidding from './StatsBidding.vue'
 import StatsTitle from './StatsTitle.vue'
@@ -239,7 +242,11 @@ const gamePlayers = computed<PlayerId[]>(() => {
 })
 const gamePlayerColors = computed(() => gameColors(gamePlayers.value))
 const gameCalls = computed(() => bidDistribution(session.events))
-const gameRoles = computed(() => takeRoles(session.events, session.seating))
+/** The deals played so far, summed up as the archive will keep them: coinches and roles read them. */
+const gameLog = computed(() =>
+  dealLogOf(session.events, session.seating, session.game?.target ?? RULES.target),
+)
+const gameBidding = computed(() => biddingOf(gameLog.value, session.seating))
 const gameGaps = computed(() => bidGaps(session.events, session.seating))
 const gameTimes = computed(() => timesByPlayer(session.events))
 </script>
@@ -464,7 +471,14 @@ const gameTimes = computed(() => timesByPlayer(session.events))
     </template>
 
     <template v-else-if="view === 'bidding'">
-      <StatsBidding :players="gamePlayers" :colors="gamePlayerColors" :calls="gameCalls" :roles="gameRoles" />
+      <div class="col-span-2">
+        <StatsBidding
+          :players="gamePlayers"
+          :colors="gamePlayerColors"
+          :calls="gameCalls"
+          :bidding="gameBidding"
+        />
+      </div>
     </template>
 
     <template v-else-if="view === 'playing'">
@@ -501,7 +515,9 @@ const gameTimes = computed(() => timesByPlayer(session.events))
           pas.
         </p>
       </section>
-      <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" />
+      <div class="col-span-2">
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" />
+      </div>
     </template>
 
     <template v-else>

@@ -10,7 +10,7 @@ import {
   histogram,
   timeLabel,
   bidDistribution,
-  takeRoles,
+  timeSpread,
   timesByPlayer,
 } from '../statsBidding'
 
@@ -59,68 +59,6 @@ const end = (status: string, compared: [number, number], extra: Record<string, u
     shameStar: null,
     ...extra,
   })
-
-describe('lanceur, suiveur ou seul', () => {
-  it("A 80♠, B 90♠, A 100♠ : A lance, B suit — les relances n'y changent rien", () => {
-    const r = takeRoles(
-      [
-        deal(1),
-        bid('romain', 80, 's'),
-        pass('benel'),
-        bid('viv', 90, 's'),
-        pass('roux'),
-        bid('romain', 100, 's'),
-        pass('benel'),
-        pass('viv'),
-        pass('roux'),
-        contract('romain', 100, 's'),
-      ],
-      DEFAULT_SEATING,
-    )
-    expect(r.get('romain')).toEqual({ opener: 1, follower: 0, alone: 0 })
-    expect(r.get('viv')).toEqual({ opener: 0, follower: 1, alone: 0 })
-  })
-
-  it('le partenaire annonce une autre couleur : le preneur est seul dans la sienne', () => {
-    const r = takeRoles(
-      [
-        deal(1),
-        bid('romain', 80, 'h'),
-        pass('benel'),
-        bid('viv', 90, 's'),
-        pass('roux'),
-        pass('romain'),
-        pass('benel'),
-        pass('viv'),
-        contract('viv', 90, 's'),
-      ],
-      DEFAULT_SEATING,
-    )
-    expect(r.get('viv')).toEqual({ opener: 0, follower: 0, alone: 1 })
-    expect(r.get('romain')).toBeUndefined()
-  })
-
-  it('la couleur ouverte par un adversaire ne compte pas : on regarde son équipe', () => {
-    const r = takeRoles(
-      [
-        deal(1),
-        pass('romain'),
-        bid('benel', 80, 's'),
-        bid('viv', 90, 's'),
-        pass('roux'),
-        bid('romain', 100, 's'),
-        pass('benel'),
-        pass('viv'),
-        pass('roux'),
-        contract('romain', 100, 's'),
-      ],
-      DEFAULT_SEATING,
-    )
-    expect(r.get('viv')).toEqual({ opener: 1, follower: 0, alone: 0 })
-    expect(r.get('romain')).toEqual({ opener: 0, follower: 1, alone: 0 })
-    expect(r.get('benel')).toBeUndefined()
-  })
-})
 
 describe('répartition des annonces', () => {
   it('compte chaque prise de parole, passes comprises', () => {
@@ -176,5 +114,23 @@ describe('temps de réflexion', () => {
     expect(h.map((x) => x.count)).toEqual([2, 1, 0, 0, 1, 1])
     expect(h[0]).toMatchObject({ label: '< 2', share: 40 })
     expect(h.at(-1)!.label).toBe('> 40')
+  })
+})
+
+describe('time spent or decisions, band by band', () => {
+  it('counts the decisions of each band, or the seconds spent in it', () => {
+    // Bands: < 2, 2–5, 5–10, 10–20, 20–40, > 40.
+    const values = [1, 1, 1, 1, 30, 30, 30, 30]
+    expect(timeSpread(values, 'decisions')).toEqual([4, 0, 0, 0, 4, 0])
+    expect(timeSpread(values, 'time')).toEqual([4, 0, 0, 0, 120, 0])
+  })
+
+  it('puts a bound in the band it opens, and the longest thoughts in the last band', () => {
+    expect(timeSpread([2, 5, 40, 95], 'decisions')).toEqual([0, 1, 1, 0, 0, 2])
+    expect(timeSpread([2, 5, 40, 95], 'time')).toEqual([0, 2, 5, 0, 0, 135])
+  })
+
+  it('gives empty bands for no measure', () => {
+    expect(timeSpread([], 'time')).toEqual([0, 0, 0, 0, 0, 0])
   })
 })

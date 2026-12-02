@@ -18,11 +18,9 @@ import { type ThinkTime, deals, thinkTimes } from './stats'
 import {
   type Gaps,
   type BidDistribution,
-  type Roles,
   type Times,
   bidGaps,
   bidDistribution,
-  takeRoles,
   timesByPlayer,
 } from './statsBidding'
 
@@ -71,8 +69,12 @@ export interface PlayerArchive {
   // Absents des archives déposées avant le 25/09/2026 :
   /** Ses prises de parole, par annonce (passe, 80… 170, capot, générale) */
   calls?: BidDistribution
-  /** Lanceur, suiveur ou seul, sur les donnes où son équipe avait le contrat */
-  roles?: Roles
+  /**
+   * Opener, follower or alone, on the deals his team had the contract. **No longer written
+   * nor read**: kept for the archives that carry it. The roles are computed at read time
+   * from `dealLog` (`biddingOf` in `statsBids.ts`), with the success of the contracts.
+   */
+  roles?: { opener: number; follower: number; alone: number }
   /** Points faits moins l'annonce, quand il a pris */
   gaps?: Gaps
   /** Chaque temps de réflexion, en secondes */
@@ -186,6 +188,43 @@ function auctions(events: GameEvent[]): Map<number, { at: number; bids: BiddingE
 }
 
 /**
+ * The deals of a game in brief, as the archive keeps them (`dealLog`): every deal played to
+ * its end, with its bids, contract, outcome and whether a coinche was a desperate one. The
+ * statistics of the game in progress read the same summary, so that a figure is computed
+ * once, on `ArchiveDeal`, for a live game and for an archived one. `target` is the score to
+ * pass, which tells a desperate coinche.
+ */
+export function dealLogOf(
+  events: GameEvent[],
+  seating: Seating,
+  target: number = RULES.target,
+): ArchiveDeal[] {
+  const bidsOf = auctions(events)
+  // The score before each deal: enough to know whether the taker won the game by making it.
+  const before: [number, number] = [0, 0]
+  return deals(events)
+    .filter((d) => d.status !== null)
+    .map((d) => {
+      const takerTeam = d.taker ? teamOfPlayer(d.taker, seating) : null
+      const desperate = takerTeam !== null && d.coinchers.length > 0 && before[takerTeam] + d.value > target
+      before[0] += d.scores[0]
+      before[1] += d.scores[1]
+      return {
+        dealNumber: d.dealNumber,
+        at: bidsOf.get(d.dealNumber)?.at ?? 0,
+        dealer: d.dealer,
+        bids: bidsOf.get(d.dealNumber)?.bids ?? [],
+        taker: d.taker,
+        value: d.value,
+        multiplier: d.multiplier,
+        status: d.status!,
+        scores: d.scores,
+        desperate,
+      }
+    })
+}
+
+/**
  * Construit le condensé. `hands` associe chaque numéro de donne aux quatre mains
  * distribuées, lues dans `deals/{n}` une fois la partie terminée ; `target`, l'objectif,
  * sert à reconnaître les coinches de désespoir.
@@ -200,29 +239,11 @@ export function buildArchive(
 ): Archive {
   const list = deals(events).filter((d) => d.status !== null)
   const players = Object.fromEntries(seating.map((p) => [p, empty()])) as Record<PlayerId, PlayerArchive>
-  const bidsOf = auctions(events)
-  const dealLog: ArchiveDeal[] = []
-  // Le score avant chaque donne : de quoi savoir si le preneur gagnait la partie en passant.
-  const before: [number, number] = [0, 0]
+  // The same deals, in the same order: the summary tells which coinches were desperate.
+  const dealLog = dealLogOf(events, seating, target)
 
-  for (const d of list) {
-    const takerTeam = d.taker ? teamOfPlayer(d.taker, seating) : null
-    const desperate = takerTeam !== null && d.coinchers.length > 0 && before[takerTeam] + d.value > target
-    dealLog.push({
-      dealNumber: d.dealNumber,
-      at: bidsOf.get(d.dealNumber)?.at ?? 0,
-      dealer: d.dealer,
-      bids: bidsOf.get(d.dealNumber)?.bids ?? [],
-      taker: d.taker,
-      value: d.value,
-      multiplier: d.multiplier,
-      status: d.status!,
-      scores: d.scores,
-      desperate,
-    })
-    before[0] += d.scores[0]
-    before[1] += d.scores[1]
-
+  list.forEach((d, i) => {
+    const { desperate } = dealLog[i]
     if (d.taker) {
       const a = players[d.taker]
       const team = teamOfPlayer(d.taker, seating)
@@ -263,11 +284,10 @@ export function buildArchive(
       const partner = partnerOf(d.shameStar, seating)
       if (players[partner]) players[partner].shameStars += 1
     }
-  }
+  })
 
   for (const [p, r] of thinkTimes(events)) if (players[p]) players[p].thinkTime = r
   for (const [p, r] of bidDistribution(events)) if (players[p]) players[p].calls = r
-  for (const [p, r] of takeRoles(events, seating)) if (players[p]) players[p].roles = r
   for (const [p, r] of bidGaps(events, seating)) if (players[p]) players[p].gaps = r
   for (const [p, r] of timesByPlayer(events)) if (players[p]) players[p].times = r
 

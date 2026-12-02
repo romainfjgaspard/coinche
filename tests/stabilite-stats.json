@@ -61,8 +61,10 @@
       "steps": [
         { "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]", "grows": true },
         { "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Lanceur, suiveur ou seul : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Lanceur, suiveur ou seul : principe et calcul\"]", "grows": true },
+        { "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]", "grows": true },
+        { "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]", "grows": true },
+        { "click": "button[aria-label=\"Écart à l'annonce : principe et calcul\"]", "grows": true },
+        { "click": "button[aria-label=\"Écart à l'annonce : principe et calcul\"]", "grows": true },
         { "click": "button:text-is(\"Temps\")", "target": "stay" },
         { "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]", "grows": true },
         { "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]", "grows": true }
@@ -200,7 +202,7 @@
       ]
     },
     {
-      "name": "bidding-grid-switch",
+      "name": "bidding-grid-and-box-switches",
       "start": "?stats=toutes/encheres",
       "anchors": [
         "button:text-is(\"Accueil\")",
@@ -208,7 +210,10 @@
         "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) h2",
         "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) [role=group] >> nth=0",
         "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) table",
-        "h2:has-text(\"Lanceur, suiveur ou seul\")"
+        "h2:has-text(\"Lanceur ou suiveur\")",
+        "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) h2",
+        "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) [data-grid]"
       ],
       "steps": [
         {
@@ -217,6 +222,18 @@
         },
         {
           "click": "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) button:text-is(\"réussis\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) button:text-is(\"chutés\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) button:text-is(\"tous\")",
           "target": "stay"
         }
       ]
@@ -249,6 +266,22 @@
         },
         {
           "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"les décisions\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"le temps passé\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"les décisions\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"le temps passé\")",
           "target": "stay"
         }
       ]

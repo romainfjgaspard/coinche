@@ -4,7 +4,8 @@
  * (bid tier, time band...), each cell writing its share of the row and tinted by it. Nothing
  * is invented between two categories, unlike a smoothed curve.
  *
- * - A fixed bar of switches sits above the grid: the colour scale (the whole table, or each
+ * - A fixed bar of switches sits above the grid: what is counted, when the parent offers
+ *   two measures (decisions or time spent), the colour scale (the whole table, or each
  *   column making 100 %), and, when the data have an outcome, all / made / failed (gold,
  *   green, red). A cell is always a share of all the row's entries, so that made + failed
  *   make all, cell by cell. Switching changes neither the bar nor the height of the grid.
@@ -16,8 +17,11 @@
  *
  * The tint itself is computed in `src/game/gridShade.ts`.
  */
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { computed, ref } from 'vue'
 import { type ShadeHue, type ShadeScale, intensities, percentLabel, shadeOf } from '../game/gridShade'
+import { useFloatingTip } from '../composables/useFloatingTip'
+import FloatingTip from './FloatingTip.vue'
+import GridSwitch from './GridSwitch.vue'
 
 /** A summary or count cell: its text, and what its tooltip says. */
 export interface GridText {
@@ -36,8 +40,6 @@ export interface GridSeries {
   counts: number[]
   /** With an outcome: the won entries per category (made contract, won coinche). */
   wins?: number[]
-  /** Under the name on a phone, at the end of the row on a computer: « moy. 96 » */
-  note?: string
   summary?: GridText[]
   trailing?: GridText[]
 }
@@ -55,6 +57,15 @@ export interface GridOutcome {
   rate: string
 }
 
+/**
+ * The words of the measure switch, « Compter : les décisions | le temps passé »: the parent
+ * holds the chosen measure (`v-model:measure`) and gives the counts it calls for.
+ */
+export interface GridMeasure {
+  label: string
+  options: { id: string; label: string }[]
+}
+
 const props = withDefaults(
   defineProps<{
     series: GridSeries[]
@@ -62,12 +73,21 @@ const props = withDefaults(
     /** What a cell is a share of, for the tooltip: « de ses contrats » */
     share: string
     outcome?: GridOutcome
+    /** The measure switch, when the parent counts in two ways */
+    measures?: GridMeasure
+    /** How a count reads in the tooltip: « 3 », or « 1 min 30 s » for time spent */
+    countLabel?: (n: number) => string
     summaryHeads?: GridHead[]
     trailingHeads?: GridHead[]
+    /** The least width of a category column, when its labels are longer than a bid tier's */
+    categoryWidth?: string
     empty?: string
   }>(),
   {
     outcome: undefined,
+    measures: undefined,
+    categoryWidth: undefined,
+    countLabel: (n: number) => String(n),
     summaryHeads: () => [],
     trailingHeads: () => [],
     empty: 'Pas encore assez de données.',
@@ -77,19 +97,17 @@ const props = withDefaults(
 type Mode = 'all' | 'wins' | 'losses'
 const MODES: Mode[] = ['all', 'wins', 'losses']
 const HUE: Record<Mode, ShadeHue> = { all: 'gold', wins: 'green', losses: 'red' }
-/** The switch buttons, in the colour their cells take. */
-const ACTIVE: Record<ShadeHue, string> = {
-  gold: 'border-gold bg-gold/20 text-gold',
-  green: 'border-[#52a884] bg-[#52a884]/20 text-[#7cc4a5]',
-  red: 'border-[#cc6b4a] bg-[#cc6b4a]/20 text-[#e3957a]',
-}
 const SCALES: { id: ShadeScale; label: string }[] = [
   { id: 'table', label: 'à l’échelle du tableau' },
   { id: 'column', label: 'par colonne' },
 ]
+const outcomeOptions = computed(() =>
+  (props.outcome?.options ?? []).map((label, i) => ({ id: MODES[i], label, hue: HUE[MODES[i]] })),
+)
 
 const scale = ref<ShadeScale>('table')
 const mode = ref<Mode>('all')
+const measure = defineModel<string>('measure', { default: '' })
 
 const sum = (l: number[]): number => l.reduce((s, v) => s + v, 0)
 const countsOf = (s: GridSeries, m: Mode): number[] =>
@@ -111,7 +129,7 @@ const rows = computed(() => {
       cells: percents[r].map((p, i) => {
         const tip = [
           `${s.name} · ${props.categories[i]}`,
-          `${percentLabel(p) || '0\u00a0%'} ${props.share}${m === 'all' ? '' : `, ${props.outcome!.options[MODES.indexOf(m)]}`} : ${shown[i]} sur ${total}`,
+          `${percentLabel(p) || '0\u00a0%'} ${props.share}${m === 'all' ? '' : `, ${props.outcome!.options[MODES.indexOf(m)]}`} : ${props.countLabel(shown[i])} sur ${props.countLabel(total)}`,
         ]
         if (props.outcome && s.wins && s.counts[i])
           tip.push(
@@ -122,100 +140,37 @@ const rows = computed(() => {
     }
   })
 })
-const hasNote = computed(() => props.series.some((s) => s.note))
-
 /** The least width of the table: below it, the grid slides sideways. */
 const minWidth = computed(
   () =>
-    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + ${props.categories.length} * var(--cat) + ${props.trailingHeads.length} * var(--trail)${hasNote.value ? ' + var(--note)' : ''})`,
+    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + ${props.categories.length} * var(--cat) + ${props.trailingHeads.length} * var(--trail))`,
 )
 const stickyLeft = (i: number): string => `calc(var(--name) + ${i} * var(--sum))`
 
 // --- The tooltip: over the grid, never in the flow, so that opening it moves nothing.
 const box = ref<HTMLElement | null>(null)
-const tipId = useId()
-const tip = ref<{ id: string; lines: string[]; x: number; y: number; align: 'left' | 'right' } | null>(null)
-
-function show(id: string, lines: string[] | undefined, event: Event): void {
-  if (!lines?.length || !box.value) return
-  const cell = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const frame = box.value.getBoundingClientRect()
-  // The computer layout is drawn at 1920 px and scaled: back to the unscaled pixels.
-  const zoom = frame.width / box.value.offsetWidth || 1
-  const left = (cell.left - frame.left) / zoom
-  const right = (frame.right - cell.right) / zoom
-  const align = left < right ? 'left' : 'right'
-  tip.value = {
-    id,
-    lines,
-    x: Math.max(0, align === 'left' ? left : right),
-    y: (cell.top - frame.top) / zoom,
-    align,
-  }
-}
-const hide = (): void => {
-  tip.value = null
-}
-function onHover(id: string, lines: string[] | undefined, event: PointerEvent): void {
-  if (event.pointerType === 'mouse') show(id, lines, event)
-}
-function onLeave(event: PointerEvent): void {
-  if (event.pointerType === 'mouse') hide()
-}
-function onOutside(event: PointerEvent): void {
-  if (tip.value && box.value && !box.value.contains(event.target as Node)) hide()
-}
-onMounted(() => document.addEventListener('pointerdown', onOutside))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
+const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
 </script>
 
 <template>
   <p v-if="!series.length" class="py-3 text-center text-[15px] text-sage lg:text-sm">{{ empty }}</p>
   <div v-else ref="box" data-grid class="relative" @keydown.esc="hide">
     <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 pb-2 text-[12.5px] lg:text-xs">
-      <div role="group" aria-label="Couleur" class="flex items-center gap-1.5">
-        <span class="text-sage">Couleur :</span>
-        <button
-          v-for="s in SCALES"
-          :key="s.id"
-          type="button"
-          class="cursor-pointer rounded-full border px-2.5 py-[3px] whitespace-nowrap"
-          :class="scale === s.id ? ACTIVE.gold : 'border-white/15 text-mist hover:border-white/35'"
-          :aria-pressed="scale === s.id"
-          @click="scale = s.id"
-        >
-          {{ s.label }}
-        </button>
-      </div>
-      <div v-if="outcome" role="group" :aria-label="outcome.label" class="flex items-center gap-1.5">
-        <span class="text-sage">{{ outcome.label }} :</span>
-        <button
-          v-for="(o, i) in outcome.options"
-          :key="o"
-          type="button"
-          class="cursor-pointer rounded-full border px-2.5 py-[3px] whitespace-nowrap"
-          :class="
-            mode === MODES[i] ? ACTIVE[HUE[MODES[i]]] : 'border-white/15 text-mist hover:border-white/35'
-          "
-          :aria-pressed="mode === MODES[i]"
-          @click="mode = MODES[i]"
-        >
-          {{ o }}
-        </button>
-      </div>
+      <GridSwitch v-if="measures" v-model="measure" :label="measures.label" :options="measures.options" />
+      <GridSwitch v-model="scale" label="Couleur" :options="SCALES" />
+      <GridSwitch v-if="outcome" v-model="mode" :label="outcome.label" :options="outcomeOptions" />
     </div>
 
     <div class="-mx-5 overflow-x-auto max-[380px]:-mx-4 lg:mx-0" @scroll.passive="hide">
       <table
-        class="w-full table-fixed border-collapse text-[13px] tabular-nums [--cat:2.75rem] [--name:7.25rem] [--note:0rem] [--sum:3.25rem] [--trail:3.6rem] max-[380px]:[--name:7rem] lg:text-xs lg:[--cat:3rem] lg:[--name:11rem] lg:[--note:9rem] lg:[--sum:5rem] lg:[--trail:5.5rem]"
-        :style="{ minWidth }"
+        class="w-full table-fixed border-collapse text-[13px] tabular-nums [--cat:2.75rem] [--name:7.25rem] [--sum:3.25rem] [--trail:3.6rem] max-[380px]:[--name:7rem] lg:text-xs lg:[--cat:3rem] lg:[--name:11rem] lg:[--sum:5rem] lg:[--trail:5.5rem]"
+        :style="{ minWidth, ...(categoryWidth ? { '--cat': categoryWidth } : {}) }"
       >
         <colgroup>
           <col :style="{ width: 'var(--name)' }" />
           <col v-for="h in summaryHeads" :key="h.label" :style="{ width: 'var(--sum)' }" />
           <col v-for="c in categories" :key="c" />
           <col v-for="h in trailingHeads" :key="h.label" :style="{ width: 'var(--trail)' }" />
-          <col v-if="hasNote" :style="{ width: 'var(--note)' }" />
         </colgroup>
         <thead>
           <tr class="text-[11px] tracking-[.04em] text-sage lg:text-[10px]">
@@ -230,7 +185,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
             >
               {{ h.label }}
             </th>
-            <th v-for="c in categories" :key="c" class="px-0 pb-1 text-center font-semibold">{{ c }}</th>
+            <th
+              v-for="c in categories"
+              :key="c"
+              class="px-0 pb-1 text-center font-semibold whitespace-nowrap"
+            >
+              {{ c }}
+            </th>
             <th
               v-for="h in trailingHeads"
               :key="h.label"
@@ -239,7 +200,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
             >
               {{ h.label }}
             </th>
-            <th v-if="hasNote"></th>
           </tr>
         </thead>
         <tbody>
@@ -256,10 +216,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
                 ></span>
                 <span class="min-w-0 break-words">{{ r.name }}</span>
               </span>
-              <!-- On a phone the note goes under the name: at the end of the row, it left the screen. -->
-              <span v-if="r.note" class="block text-[11px] leading-tight font-normal text-sage lg:hidden">{{
-                r.note
-              }}</span>
             </td>
             <td
               v-for="(t, i) in r.summary ?? []"
@@ -303,23 +259,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
                 {{ t.text }}
               </div>
             </td>
-            <td v-if="hasNote" class="overflow-hidden p-0 text-[11px] lg:pl-2 whitespace-nowrap text-sage">
-              <span class="hidden lg:inline">{{ r.note }}</span>
-            </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div
-      v-if="tip"
-      :id="tipId"
-      role="tooltip"
-      class="pointer-events-none absolute z-10 max-w-[18rem] -translate-y-full rounded-lg border border-white/15 bg-felt-dark/95 px-2.5 py-1.5 text-[12px] leading-snug text-mist shadow-lg"
-      :style="{ top: `${tip.y - 4}px`, [tip.align]: `${tip.x}px` }"
-    >
-      <p class="font-semibold text-ivory">{{ tip.lines[0] }}</p>
-      <p v-for="l in tip.lines.slice(1)" :key="l">{{ l }}</p>
-    </div>
+    <FloatingTip :tip="tip" />
   </div>
 </template>

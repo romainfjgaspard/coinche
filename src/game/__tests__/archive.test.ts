@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Card } from '../cards'
 import type { GameEvent } from '../events'
 import { DEFAULT_SEATING } from '../players'
-import { buildArchive } from '../archive'
+import { buildArchive, dealLogOf } from '../archive'
 
 const ev = (type: string, extra: Record<string, unknown> = {}): GameEvent =>
   ({ type, seq: 0, at: 0, ...extra }) as GameEvent
@@ -137,5 +137,13 @@ describe('le résumé des donnes et les coinches de désespoir', () => {
     // Donne 1 : 0 + 90 ne dépasse pas 100, la coinche compte. Donne 2 : 180 + 80, si.
     expect(a.dealLog!.map((d) => d.desperate)).toEqual([false, true])
     expect(a.players.roux).toMatchObject({ coinches: 1, coinchesWon: 0, desperateCoinches: 1 })
+  })
+
+  it('draws the same summary from the journal alone, for the game in progress', () => {
+    expect(dealLogOf(events, DEFAULT_SEATING, 100)).toEqual(a.dealLog)
+  })
+
+  it('no longer writes the roles: they are read from the summary', () => {
+    for (const p of Object.values(a.players)) expect(p.roles).toBeUndefined()
   })
 })

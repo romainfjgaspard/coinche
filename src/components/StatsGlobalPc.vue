@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { globalCalls, globalGaps, globalRoles, globalTimes } from '../game/statsGlobal'
+import { globalBidding, globalCalls, globalGaps, globalTimes } from '../game/statsGlobal'
 import { colorsOf } from '../composables/playerColors'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import StatsBidding from './StatsBidding.vue'
@@ -27,11 +27,11 @@ import type { Archive } from '../game/archive'
 
 const props = defineProps<{ archives: Archive[]; view: string }>()
 
-// --- Enchères, temps et parties : les mêmes sections que sur téléphone, sur deux colonnes.
+// --- Bidding and times: the same sections as on a phone, full width; the games on two columns.
 const thePlayers = computed(() => playersOf(props.archives))
 const playerColors = computed(() => colorsOf(thePlayers.value))
 const calls = computed(() => globalCalls(props.archives))
-const roles = computed(() => globalRoles(props.archives))
+const bidding = computed(() => globalBidding(props.archives))
 const gaps = computed(() => globalGaps(props.archives))
 const times = computed(() => globalTimes(props.archives))
 const { unfinished, loadUnfinished } = useArchiveFilter()
@@ -99,11 +99,17 @@ const playerRows = computed(() =>
 
       <StatsPanache :players="players" :archives="archives" with-titles />
     </template>
-    <div v-else-if="view === 'bidding'" class="mt-4 grid grid-cols-2 items-start gap-x-10">
-      <StatsBidding :players="thePlayers" :colors="playerColors" :calls="calls" :roles="roles" />
+    <div v-else-if="view === 'bidding'" class="mt-4">
+      <StatsBidding
+        :players="thePlayers"
+        :colors="playerColors"
+        :calls="calls"
+        :bidding="bidding.lines"
+        :unlogged="bidding.unlogged"
+      />
       <StatsGaps :players="thePlayers" :colors="playerColors" :gaps="gaps" />
     </div>
-    <div v-else-if="view === 'times'" class="mt-4 grid grid-cols-2 items-start gap-x-10">
+    <div v-else-if="view === 'times'" class="mt-4">
       <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" />
     </div>
     <div v-else class="mt-4 grid grid-cols-2 items-start gap-x-10">
