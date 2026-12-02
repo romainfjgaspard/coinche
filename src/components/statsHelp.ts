@@ -12,6 +12,15 @@ export interface Help {
   reading?: string
 }
 
+/**
+ * The line under a visual that reads the deal summaries, when some games have none: those
+ * played before 16/11/2026 and not yet recomputed. Empty when there is none.
+ */
+export function unloggedNote(n: number): string {
+  if (!n) return ''
+  return `${n} ${n > 1 ? 'parties' : 'partie'} sans le résumé des donnes (jouées avant le 16/11/2026 et pas encore recalculées) ${n > 1 ? 'n’y sont' : 'n’y est'} pas.`
+}
+
 /** How to read a distribution grid and its colour switch. */
 const GRID_READING =
   'Toucher ou survoler une case dit sa part, son nombre et, par palier, la réussite. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : chaque colonne fait 100 %, ce qui montre qui « tient » un palier.'
@@ -99,30 +108,49 @@ export const HELP = {
   repartition: {
     principle:
       'À quelle hauteur chacun parle quand il annonce : pas seulement l’annonce finale, toutes les prises de parole.',
-    calcul:
-      'Pour chaque joueur, chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier, puis divisée par le total de ses annonces chiffrées : une ligne fait 100 %. La passe est à part, en part de toutes ses prises de parole, avec son annonce moyenne.',
-    reading:
-      'Toucher ou survoler une case dit sa part et son nombre. Couleur à l’échelle du tableau : plus la case est dorée, plus la part est grande, pour comparer les joueurs. Par colonne : chaque colonne fait 100 %, ce qui montre qui annonce le plus à ce palier.',
+    calcul: [
+      'Chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier ; une case est la part de ses annonces chiffrées faites à ce palier : la ligne fait 100 %.',
+      'En tête de ligne : PASSE, la part de ses prises de parole où il a passé ; MOY., son annonce moyenne entre 80 et 170.',
+      'En bout de ligne : COINCHES et SURCOINCHES, gagnées / posées. Une coinche est gagnée quand le contrat chute, une surcoinche quand il tient ; les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas. Elles se lisent dans le résumé des donnes : une partie qui n’en a pas est laissée de côté.',
+    ],
+    example:
+      'Une case à 25 % sous 100 : une annonce chiffrée sur quatre de ce joueur était à 100. COINCHES 3/5 : sur cinq coinches posées, trois contrats ont chuté.',
+    reading: GRID_READING,
   },
   roles: {
-    principle: 'Quand son équipe a le contrat, quel rôle il a joué dans les enchères.',
-    calcul:
-      'On regarde la couleur du contrat final. Le premier de l’équipe à l’avoir annoncée est le lanceur, quelles que soient les relances ; celui qui a monté dans la couleur de son partenaire est le suiveur ; celui dont le partenaire n’a jamais suivi a pris seul. Pourcentages sur les contrats de son équipe.',
+    principle:
+      'Quand son équipe a le contrat, a-t-il lancé la couleur, ou monté sur celle de son partenaire ? Et ces contrats, ont-ils été réussis ?',
+    calcul: [
+      'On regarde la couleur du contrat final. Lanceur : il l’a annoncée sans que son partenaire l’ait dite avant lui, que le partenaire suive ensuite ou non. Suiveur : son partenaire l’avait dite avant sa première annonce dans cette couleur. Les relances n’y changent rien : « A 80♠, B 90♠, A 100♠ », A lance et B suit.',
+      'Pour chaque rôle : le nombre de contrats, la part de ses contrats (lanceur et suiveur font 100 %), et la part de ces contrats réussis (avec le compte, réussis / contrats).',
+      'Calculé sur le résumé des donnes : une partie qui n’en a pas est laissée de côté, et le bloc dit combien.',
+    ],
+    reading:
+      'Comparer la réussite quand il lance à celle quand il suit : un joueur qui chute souvent en lanceur ouvre peut-être trop haut seul.',
   },
   ecart: {
     principle:
-      'Quand il prend, de combien il dépasse son annonce s’il réussit, et de combien il la manque s’il chute.',
-    calcul:
-      'Points faits par le preneur (cartes, dix de der, belote) moins la valeur annoncée, en moyenne : séparément pour les contrats réussis (barre verte, à droite) et chutés (barre orange, à gauche). Entre parenthèses, le nombre de contrats. Capots et générales à part : ils se jouent aux plis.',
+      'Quand il prend, de combien il dépasse son annonce, ou la manque, et à quel point c’est régulier.',
+    calcul: [
+      'Pour chaque contrat chiffré qu’il a pris : points faits par son équipe (cartes, dix de der, belote) moins la valeur annoncée. Positif : il a fait plus que son annonce ; négatif : il manquait des points. Capots et générales à part : ils se jouent aux plis.',
+      'Une boîte par joueur : elle va du premier au troisième quartile (la moitié centrale de ses contrats), le trait est la médiane, le point la moyenne, sa valeur écrite au-dessus ; les moustaches vont du plus petit au plus grand écart. Le nombre de contrats est en bout de ligne.',
+      'Tous, réussis, chutés : les contrats qui entrent dans la boîte. L’axe ne change pas d’une vue à l’autre, pour les comparer.',
+    ],
+    example:
+      'Une boîte de +4 à +22, médiane +12 : la moitié de ses contrats a été faite avec 4 à 22 points de marge, et la moitié avec plus de 12.',
     reading:
-      'Une grande marge sur les contrats réussis veut dire qu’il aurait pu annoncer plus haut ; un petit manque sur les chutes, qu’il était proche du compte.',
+      'Une boîte loin à droite du zéro en réussis : il aurait pu annoncer plus haut. Une boîte étroite : il annonce juste et régulier ; large : ses marges varient beaucoup.',
   },
   reflexion: {
     principle: 'Le rythme de chacun : vite ou longtemps, pour annoncer et pour jouer une carte.',
-    calcul:
-      'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus. Chaque décision est rangée dans sa tranche de temps ; une ligne fait 100 %. La moyenne est en fin de ligne.',
-    reading:
-      'Couleur à l’échelle du tableau : plus la case est dorée, plus la part est grande. Par colonne : chaque colonne fait 100 %, ce qui montre qui prend le plus souvent ce temps-là.',
+    calcul: [
+      'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus. Chaque décision est rangée dans sa tranche de temps.',
+      'Compter le temps passé (à l’ouverture) : une case est la part de tout son temps de réflexion passée dans cette tranche, si bien que quatre réflexions de 30 s pèsent ce qu’elles coûtent. Compter les décisions : une case est la part de ses décisions prises dans ce temps-là. Dans les deux cas, la ligne fait 100 %.',
+      'MOY. : le temps moyen d’une décision.',
+    ],
+    example:
+      'Huit décisions : quatre d’une seconde, quatre de 30 s. En décisions, moitié moins de 2 s, moitié entre 20 et 40 s ; en temps passé, 3 % moins de 2 s et 97 % entre 20 et 40 s : c’est là que passe son temps.',
+    reading: GRID_READING,
   },
   tempsDeJeu: {
     principle: 'Combien de temps dure une partie, et une donne.',

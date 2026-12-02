@@ -13,7 +13,7 @@ import {
   globalGaps,
   playersOf,
   playerStats,
-  globalRoles,
+  globalBidding,
   globalTimes,
 } from '../game/statsGlobal'
 import { useSession } from '../stores/session'
@@ -60,7 +60,7 @@ const view = defineModel<string>('view', { default: 'duos' })
 const thePlayers = computed(() => playersOf(archives.value))
 const colors = computed(() => colorsOf(thePlayers.value))
 const calls = computed(() => globalCalls(archives.value))
-const roles = computed(() => globalRoles(archives.value))
+const bidding = computed(() => globalBidding(archives.value))
 const gaps = computed(() => globalGaps(archives.value))
 const times = computed(() => globalTimes(archives.value))
 
@@ -120,7 +120,13 @@ const playerRows = computed(() =>
           <StatsPanache v-if="view === 'players'" :players="players" :archives="archives" phone />
 
           <template v-if="view === 'bidding'">
-            <StatsBidding :players="thePlayers" :colors="colors" :calls="calls" :roles="roles" />
+            <StatsBidding
+              :players="thePlayers"
+              :colors="colors"
+              :calls="calls"
+              :bidding="bidding.lines"
+              :unlogged="bidding.unlogged"
+            />
             <StatsGaps :players="thePlayers" :colors="colors" :gaps="gaps" />
           </template>
           <StatsTimes v-if="view === 'times'" :players="thePlayers" :colors="colors" :times="times" />

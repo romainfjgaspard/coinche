@@ -15,7 +15,10 @@ import StatsGamePc from './StatsGamePc.vue'
 import StatsGlobalPc from './StatsGlobalPc.vue'
 import { globalSummary } from '../game/statsGlobal'
 import { partnerOf, playerAtSeat, seatOf } from '../game/players'
-import { bidGaps, bidDistribution, takeRoles, timesByPlayer } from '../game/statsBidding'
+import { bidGaps, bidDistribution, timesByPlayer } from '../game/statsBidding'
+import { dealLogOf } from '../game/archive'
+import { biddingOf } from '../game/statsBids'
+import { RULES } from '../game/rules'
 import { gameColors } from '../composables/playerColors'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import BotFilter from './BotFilter.vue'
@@ -80,7 +83,11 @@ const gamePlayers = computed<PlayerId[]>(() => {
 })
 const gamePlayerColors = computed(() => gameColors(gamePlayers.value))
 const gameCalls = computed(() => bidDistribution(session.events))
-const gameRoles = computed(() => takeRoles(session.events, session.seating))
+/** The deals played so far, summed up as the archive will keep them: coinches and roles read them. */
+const gameLog = computed(() =>
+  dealLogOf(session.events, session.seating, session.game?.target ?? RULES.target),
+)
+const gameBidding = computed(() => biddingOf(gameLog.value, session.seating))
 const gameGaps = computed(() => bidGaps(session.events, session.seating))
 const gameTimes = computed(() => timesByPlayer(session.events))
 const teamName = (team: 0 | 1): string =>
@@ -667,7 +674,7 @@ const playedTricks = computed(() => {
               :players="gamePlayers"
               :colors="gamePlayerColors"
               :calls="gameCalls"
-              :roles="gameRoles"
+              :bidding="gameBidding"
             />
           </template>
           <section v-if="gameView === 'playing'">

@@ -17,6 +17,7 @@ import { type Line, type TierCounts, playersOf, tierGrids } from '../game/statsG
 import { colorsOf } from '../composables/playerColors'
 import DistributionGrid, { type GridHead, type GridSeries, type GridText } from './DistributionGrid.vue'
 import StatsTitle from './StatsTitle.vue'
+import { unloggedNote } from './statsHelp'
 
 const props = defineProps<{
   archives: Archive[]
@@ -126,12 +127,7 @@ const coinches = computed<GridSeries[]>(() =>
   }),
 )
 
-const unlogged = computed(() => {
-  const n = grids.value.unlogged
-  return n
-    ? `${plural(n, 'partie', 'parties')} sans le résumé des donnes (jouées avant le 16/11/2026 et pas encore recalculées) ${n > 1 ? 'n’y sont' : 'n’y est'} pas.`
-    : ''
-})
+const unlogged = computed(() => unloggedNote(grids.value.unlogged))
 </script>
 
 <template>

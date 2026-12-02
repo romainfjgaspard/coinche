@@ -1,15 +1,15 @@
 /**
- * Statistiques des enchères et du temps, par joueur, depuis le journal d'une partie.
+ * Bidding and time statistics, player by player, from the journal of a game:
  *
- * - la répartition de ses annonces, à chaque prise de parole (pas seulement la finale) ;
- * - lanceur, suiveur ou seul, sur les donnes où son équipe a le contrat ;
- * - l'écart entre les points faits et l'annonce, quand il a pris ;
- * - ses temps de réflexion, un par décision, pour en tracer la distribution.
+ * - the spread of his announcements, at every turn to speak (not only the final one);
+ * - the points made minus the announcement, when he took;
+ * - his thinking times, one per decision, to draw their distribution.
  *
- * Pur : ni Firestore ni Vue. Les mêmes fonctions servent à la partie en cours et à
- * l'archive déposée en fin de partie, que les statistiques globales additionnent.
+ * Opener and follower, and the coinches, are read from the deal summaries (`statsBids.ts`).
+ * Pure: neither Firestore nor Vue. The same functions serve the game in progress and the
+ * archive written at the end of a game, which the global statistics add up.
  */
-import type { BiddingEntry, Declaration } from './bidding'
+import type { BiddingEntry } from './bidding'
 import type { GameEvent } from './events'
 import { type PlayerId, type Seating, teamOfPlayer } from './players'
 
@@ -70,61 +70,6 @@ export function bidDistribution(events: GameEvent[]): Map<PlayerId, BidDistribut
     const r = out.get(e.player) ?? {}
     r[c] = (r[c] ?? 0) + 1
     out.set(e.player, r)
-  }
-  return out
-}
-
-export interface Roles {
-  /** Premier de son équipe à annoncer la couleur finale, suivi ensuite par son partenaire */
-  opener: number
-  /** A monté dans la couleur que son partenaire avait lancée */
-  follower: number
-  /** A annoncé la couleur finale sans que son partenaire ne la suive jamais */
-  alone: number
-}
-export const emptyRoles = (): Roles => ({ opener: 0, follower: 0, alone: 0 })
-
-/** La couleur (ou SA, TA) d'une annonce chiffrée, d'un capot ou d'une générale. */
-function declarationOf(entry: BiddingEntry): Declaration | null {
-  if (entry.kind === 'contract') return entry.suit
-  if (entry.kind === 'capot' || entry.kind === 'generale') return entry.declaration
-  return null
-}
-
-/**
- * Sur chaque donne où son équipe a le contrat : qui a ouvert la couleur finale. Le
- * premier de l'équipe à l'avoir annoncée est le lanceur, quelles que soient les
- * relances ensuite (« A 80♠, B 90♠, A 100♠ » : A lance, B suit).
- */
-export function takeRoles(events: GameEvent[], seating: Seating): Map<PlayerId, Roles> {
-  const out = new Map<PlayerId, Roles>()
-  const tallyFor = (p: PlayerId): Roles => {
-    let r = out.get(p)
-    if (!r) {
-      r = emptyRoles()
-      out.set(p, r)
-    }
-    return r
-  }
-  let callList: BiddingEntry[] = []
-  for (const e of events) {
-    if (e.type === 'deal_started') callList = []
-    else if (e.type === 'bid') callList.push(e.entry)
-    else if (e.type === 'contract_set') {
-      const finalDeclaration = e.declaration ?? e.trump
-      if (!finalDeclaration) continue
-      const team = teamOfPlayer(e.taker, seating)
-      const inSuit = callList.filter(
-        (b) => declarationOf(b) === finalDeclaration && teamOfPlayer(b.player, seating) === team,
-      )
-      const order = [...new Set(inSuit.map((b) => b.player))]
-      if (order.length === 0) continue
-      if (order.length === 1) tallyFor(order[0]).alone += 1
-      else {
-        tallyFor(order[0]).opener += 1
-        tallyFor(order[1]).follower += 1
-      }
-    }
   }
   return out
 }
@@ -207,6 +152,25 @@ export function histogram(
 export const TIME_BOUNDS = [0, 2, 5, 10, 20, 40]
 export const timeLabel = (a: number, b: number | null): string =>
   b === null ? `> ${a}` : a === 0 ? `< ${b}` : `${a}–${b}`
+
+/**
+ * What a band of thinking time is counted in: the decisions that fell into it, or the time
+ * spent in it, so that four thoughts of 30 s weigh what they cost.
+ */
+export type TimeMeasure = 'decisions' | 'time'
+
+/**
+ * Thinking times (in seconds) spread over the bands of `TIME_BOUNDS`: per band, the number
+ * of decisions, or the seconds spent in them. Each band is then read as a share of the row:
+ * of all the decisions, or of the player's whole thinking time.
+ */
+export function timeSpread(values: number[], measure: TimeMeasure): number[] {
+  return TIME_BOUNDS.map((a, i) => {
+    const b = i + 1 < TIME_BOUNDS.length ? TIME_BOUNDS[i + 1] : null
+    const inBand = values.filter((v) => v >= a && (b === null || v < b))
+    return measure === 'decisions' ? inBand.length : inBand.reduce((s, v) => s + v, 0)
+  })
+}
 
 /** Les tranches des écarts à l'annonce, de 10 en 10. */
 export const GAP_BOUNDS = [-Infinity, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50]

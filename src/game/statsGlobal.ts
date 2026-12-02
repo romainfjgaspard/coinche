@@ -10,17 +10,16 @@ import { type TakeStrength, panacheOf } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
 import { type Timing, addTiming, average } from './stats'
 import { withDealLog } from './statsDealLog'
+import { type BiddingLine, addBidding } from './statsBids'
 import {
   type Gaps,
   type BidDistribution,
-  type Roles,
   type Times,
   type BidCategory,
   BID_LEVELS,
   addDistribution,
   bidCategory,
   emptyGaps,
-  emptyRoles,
   emptyTimes,
 } from './statsBidding'
 
@@ -559,15 +558,6 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
         }
       : {}),
     ...(a.calls || b.calls ? { calls: addDistribution(a.calls ?? {}, b.calls ?? {}) } : {}),
-    ...(a.roles || b.roles
-      ? {
-          roles: {
-            opener: sum(a.roles?.opener, b.roles?.opener),
-            follower: sum(a.roles?.follower, b.roles?.follower),
-            alone: sum(a.roles?.alone, b.roles?.alone),
-          },
-        }
-      : {}),
     ...(a.gaps || b.gaps
       ? {
           gaps: {
@@ -622,20 +612,23 @@ export function globalCalls(archives: Archive[]): Map<PlayerId, BidDistribution>
   return out
 }
 
-export function globalRoles(archives: Archive[]): Map<PlayerId, Roles> {
-  const out = new Map<PlayerId, Roles>()
+/**
+ * Opener and follower, coinches and surcoinches of each player, all games together, read
+ * from the deal summaries: a game without one is left aside, and counted in `unlogged`.
+ * The bots are read under the seating they had (`rawSeating`), so that each one counts
+ * with his own partner, then grouped by level like everywhere else.
+ */
+export function globalBidding(archives: Archive[]): { lines: Map<PlayerId, BiddingLine>; unlogged: number } {
+  const lines = new Map<PlayerId, BiddingLine>()
+  let unlogged = 0
   for (const a of archives) {
-    for (const [p, v] of Object.entries(a.players)) {
-      if (!v.roles) continue
-      const r = out.get(p) ?? emptyRoles()
-      out.set(p, {
-        opener: r.opener + v.roles.opener,
-        follower: r.follower + v.roles.follower,
-        alone: r.alone + v.roles.alone,
-      })
+    if (!a.dealLog) {
+      unlogged += 1
+      continue
     }
+    addBidding(lines, a.dealLog, a.rawSeating ?? a.seating, (p) => (a.seating.includes(p) ? p : playerKey(p)))
   }
-  return out
+  return { lines, unlogged }
 }
 
 export function globalGaps(archives: Archive[]): Map<PlayerId, Gaps> {

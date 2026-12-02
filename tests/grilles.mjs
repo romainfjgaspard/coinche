@@ -1,7 +1,7 @@
 /**
- * The switches of the distribution grids, flipped one by one with real clicks, on a phone and
- * on a PC: the game in progress (Enchères, and the times under Jeu) and all games (Duos, Joueurs, Enchères,
- * Temps).
+ * The switches of the distribution grids and of the box plots (every `[data-grid]`), flipped
+ * one by one with real clicks, on a phone and on a PC: the game in progress (Enchères, and
+ * the times under Jeu) and all games (Duos, Joueurs, Enchères, Temps).
  *
  * The table opens on a phone, and one round of bidding is played (an 80, then three passes)
  * so that the game in progress has bids and thinking times to show. The same page is then
@@ -125,7 +125,7 @@ async function checkView(page, prefix, label, sizeName) {
       const line = `${moved || !pressed ? 'FAIL' : 'ok  '} ${prefix} ${sizeName} grid ${g} « ${name} »: moved ${moved}${pressed ? '' : ', not pressed'}`
       console.log(line)
       if (moved || !pressed) failures.push(line)
-      if (name.startsWith('Contrats') || name.startsWith('Coinches') || name.startsWith('Couleur : par')) {
+      if (['Contrats', 'Coinches', 'Compter', 'Couleur : par'].some((k) => name.startsWith(k))) {
         await grid.evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await page.waitForTimeout(150)
         const file = `${prefix}-${sizeName}-${g}-${(await button.innerText()).trim().replace(/\W+/g, '_')}.png`
