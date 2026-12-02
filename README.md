@@ -72,7 +72,7 @@ Les tests ne parlent **jamais** à la vraie base : `vite.config.ts` et `src/fire
 l'émulateur dès que le mode est `test`.
 
 Parcours dans de vrais navigateurs (Playwright), avec l'émulateur et `npm run dev:emu` déjà lancés :
-`npm run test:e2e` (partie complète à quatre), `npm run test:bot` (un humain, trois bots),
+`npm run test:e2e` (partie complète à quatre), `npm run test:bot` (un humain, trois bots), `npm run test:enculette` (le salon passe de la coinche à l'enculette et retour, à trois puis à quatre),
 `npm run test:apercu` (captures des stats), `npm run test:lectures` (lectures Firestore d'une partie, voir `docs/MODELE-DONNEES.md`), `node tests/audit.mjs` (revue d'affichage). Captures dans
 `captures/` (ignoré par git), ou dans `$env:OUT_DIR`. Chromium s'installe avec
 `npx playwright install chromium`.

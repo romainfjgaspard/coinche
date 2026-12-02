@@ -186,6 +186,17 @@ describe('switching the lobby between coinche and enculette', () => {
     expect(e.target).toBe(1000)
   })
 
+  it('two players joining at once both sit: a switch makes them arrive together', async () => {
+    const twice = await createEnculette('benel', 1000, clients.benel)
+    await Promise.all([
+      joinEnculette(twice, 'romain', clients.romain),
+      joinEnculette(twice, 'viv', clients.viv),
+    ])
+    const e = await readEnc(twice)
+    expect(Object.keys(e.seats).sort()).toEqual(['benel', 'romain', 'viv'])
+    expect(e.seating).not.toBeNull()
+  })
+
   it('a second switch, from another player, follows the first', async () => {
     expect(await switchLobbyToEnculette(coinche, 'viv', clients.viv)).toBe(enculette)
   })

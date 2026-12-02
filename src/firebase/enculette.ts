@@ -112,6 +112,35 @@ const dealRef = (code: string, n: number, c: Client) => doc(c.db, 'enculettes', 
 const eventsRef = (code: string, c: Client) => collection(c.db, 'enculettes', code, 'events')
 const gameRefCoinche = (code: string, c: Client) => doc(c.db, 'games', code)
 
+/** Firestore errors that mean "someone wrote first": a fresh attempt reads the new state. */
+const CONCURRENT_CODES = new Set(['permission-denied', 'aborted', 'failed-precondition'])
+const ATTEMPTS = 6
+
+/**
+ * Runs a transaction, again when a concurrent write beat it.
+ *
+ * The rules check each write against the document as it is at commit time. A write
+ * computed from a state that has just moved (two players joining at once, two clicks on
+ * « Distribuer ») is refused as `permission-denied`, before Firestore can replay the
+ * transaction by itself. A new attempt reads the new state. An error of the game itself
+ * (a full table, a card out of turn) is a plain `Error`, thrown at once.
+ */
+async function transact<T>(c: Client, update: (tx: Transaction) => Promise<T>): Promise<T> {
+  let last: unknown
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    try {
+      return await runTransaction(c.db, update)
+    } catch (e) {
+      const code = (e as { code?: unknown }).code
+      if (typeof code !== 'string' || !CONCURRENT_CODES.has(code)) throw e
+      last = e
+      // Growing wait with some randomness: two clients refused together must not retry in step.
+      await new Promise((r) => setTimeout(r, Math.min(800, 50 * 2 ** attempt) + Math.random() * 60))
+    }
+  }
+  throw last
+}
+
 /** Un événement de plus au journal, dans la transaction en cours ; renvoie le nouveau numéro. */
 function logEvent(tx: Transaction, code: string, g: EncDoc, events: NewEncEvent[], c: Client): number {
   let seq = g.eventSeq
@@ -179,7 +208,7 @@ export async function createEnculette(
   const uid = await signIn(c)
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = newCode()
-    const free = await runTransaction(c.db, async (tx) => {
+    const free = await transact(c, async (tx) => {
       if ((await tx.get(encRef(code, c))).exists()) return false
       if ((await tx.get(gameRefCoinche(code, c))).exists()) return false
       writeNewEnculette(tx, code, creator, uid, target, c)
@@ -213,7 +242,7 @@ export async function switchLobbyToEnculette(
   const uid = await signIn(c)
   for (let attempt = 0; attempt < 6; attempt++) {
     const next = newCode()
-    const result = await runTransaction(c.db, async (tx) => {
+    const result = await transact(c, async (tx) => {
       const snap = await tx.get(gameRefCoinche(code, c))
       if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
       const g = snap.data() as GameDoc
@@ -259,7 +288,7 @@ export async function switchLobbyToCoinche(
   const next = await createGame(player, null, player, c, { target: g.target })
   let kept: string
   try {
-    kept = await runTransaction(c.db, async (tx) => {
+    kept = await transact(c, async (tx) => {
       const now = (await tx.get(encRef(code, c))).data() as EncDoc
       if (now.switchedTo) return now.switchedTo
       if (now.phase !== 'lobby' || now.dealNumber !== 0) throw new Error('La partie a déjà commencé')
@@ -315,7 +344,7 @@ export async function joinEnculette(
   random: () => number = Math.random,
 ): Promise<void> {
   const uid = await signIn(c)
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
     const g = snap.data() as EncDoc
@@ -363,7 +392,7 @@ export async function startDeal(
   c: Client = mainClient,
   random: () => number = Math.random,
 ): Promise<void> {
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
     const g = snap.data() as EncDoc
@@ -390,7 +419,7 @@ export async function playEncCard(
   card: Card,
   c: Client = mainClient,
 ): Promise<void> {
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) throw new Error(`Partie ${code} introuvable`)
     const g = snap.data() as EncDoc
@@ -444,7 +473,7 @@ export async function playEncCard(
 
 /** Annule la partie : plus personne n'y joue. */
 export async function cancelEnculette(code: string, player: PlayerId, c: Client = mainClient): Promise<void> {
-  await runTransaction(c.db, async (tx) => {
+  await transact(c, async (tx) => {
     const snap = await tx.get(encRef(code, c))
     if (!snap.exists()) return
     const g = snap.data() as EncDoc

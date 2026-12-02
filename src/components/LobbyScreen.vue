@@ -209,7 +209,7 @@ const myPartner = computed(() =>
         <button
           type="button"
           aria-pressed="true"
-          class="h-12 grow cursor-default rounded-lg border border-gold bg-gold/15 text-[17px] font-semibold text-gold lg:h-9 lg:text-sm"
+          class="h-12 grow basis-0 cursor-default rounded-lg border border-gold bg-gold/15 text-[17px] font-semibold text-gold lg:h-9 lg:text-sm"
         >
           Coinche
         </button>
@@ -217,16 +217,19 @@ const myPartner = computed(() =>
           type="button"
           aria-pressed="false"
           :disabled="session.busy || gameSwitch.busy || humans > 3"
-          class="h-12 grow cursor-pointer rounded-lg border border-white/15 text-[17px] font-semibold text-mist transition enabled:hover:border-white/35 disabled:cursor-default disabled:opacity-50 lg:h-9 lg:text-sm"
+          class="h-12 grow basis-0 cursor-pointer rounded-lg border border-white/15 text-[17px] font-semibold text-mist transition enabled:hover:border-white/35 disabled:cursor-default disabled:opacity-50 lg:h-9 lg:text-sm"
           @click="gameSwitch.toEnculette()"
         >
-          {{ gameSwitch.busy ? 'Enculette…' : 'Enculette (à trois)' }}
+          {{ gameSwitch.busy ? 'Enculette…' : 'Enculette' }}
         </button>
       </div>
-      <p v-if="humans > 3" class="mt-1.5 text-sm text-sage lg:text-xs">
-        L'enculette se joue à trois : vous êtes quatre à table.
+      <!-- Always one line, only its words change: the fourth arrival must not push the lobby down -->
+      <p class="mt-1.5 truncate text-sm text-sage lg:text-xs">
+        {{
+          humans > 3 ? 'Pas à quatre : l’enculette se joue à trois' : 'Enculette : à trois, chacun pour soi'
+        }}
       </p>
-      <p v-if="gameSwitch.error" class="mt-1.5 text-sm text-[#f0a293] lg:text-xs">{{ gameSwitch.error }}</p>
+      <p v-if="gameSwitch.error" class="mt-1 text-sm text-[#f0a293] lg:text-xs">{{ gameSwitch.error }}</p>
 
       <!-- Les règles de cette partie : figées à la première donne -->
       <div class="mt-3 lg:flex lg:items-stretch lg:gap-3">
