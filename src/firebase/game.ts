@@ -1249,6 +1249,24 @@ export async function archiveGame(code: string, seating: Seating, c: Client = ma
   })
 }
 
+/**
+ * Writes the archive of a finished game that has none.
+ *
+ * The client that plays the last card writes the archive right after the game ends. If
+ * that client disappears in between (tab closed, network lost), the game never reaches
+ * the statistics. Any seated player can write it instead: `archiveGame` keeps the first
+ * archive, so several players doing it at once is harmless.
+ *
+ * Costs one read when the archive already exists. Returns whether it was missing.
+ */
+export async function recoverArchive(code: string, c: Client = mainClient): Promise<boolean> {
+  if ((await getDoc(archiveRef(code, c))).exists()) return false
+  const game = (await getDoc(gameRef(code, c))).data() as GameDoc | undefined
+  if (game?.phase !== 'finished') return false
+  await archiveGame(code, tableOf(game), c)
+  return true
+}
+
 /** Toutes les parties terminées, pour la page de statistiques globales. */
 export async function readArchives(c: Client = mainClient): Promise<Archive[]> {
   const snap = await getDocs(query(collection(c.db, 'archives'), orderBy('finishedAt', 'desc')))

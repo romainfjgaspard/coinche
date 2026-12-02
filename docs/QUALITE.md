@@ -68,7 +68,7 @@ Traité : le ménage de la racine, le code mort, la CI, les docs ; les règles F
 
 | Gravité | Problème | Piste |
 |---------|----------|-------|
-| Important | Fin de donne en plusieurs écritures : un onglet fermé pile entre deux fige la table ; archive jamais écrite si le dernier client disparaît | Écrire les conséquences dans la même transaction, ou laisser n'importe quel client clore et archiver |
+| Mineur | La carte, la belote annoncée avec elle et la fin de pli s'écrivent en plusieurs fois : un téléphone qui se ferme pile entre deux perd la belote, ou un pli dans la revue de la donne. Une donne jamais décomptée (`recoverDeal`) et une archive jamais écrite (`recoverArchive`) sont rattrapées par les autres joueurs | Une seule transaction, comme l'enculette. À ne faire que si un vrai cas se présente : c'est le chemin de chaque carte, et les règles Firestore n'acceptent qu'un événement par écriture |
 | Important | Aucun test pour le store (`session.ts`), `botRunner.ts`, ni les composables | Tests avec minuteries simulées |
 | Mineur | Un joueur assis peut encore fausser la partie en cours depuis la console (limite sans serveur, voir `docs/SECURITE.md`) | Une Cloud Function qui valide chaque coup |
 | Mineur | La belote non annoncée du preneur compte dans l'analyse et pour le bot ★ | Ne compter que la belote annoncée |
