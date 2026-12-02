@@ -5,7 +5,7 @@ Deux onglets, sur téléphone comme sur PC (le PC montre plus de colonnes) :
 - **Partie en cours** : calculée en direct depuis le journal de la partie ;
 - **Toutes les parties** : calculée depuis les archives, déposées à la fin de chaque partie (voir `docs/MODELE-DONNEES.md`). Accessible aussi depuis l'accueil.
 
-Tout est calculé dans le navigateur, dans `src/game/` : `stats.ts` (partie en cours), `statsGlobal.ts` (toutes les parties), `statsBidding.ts` (enchères, écarts, temps), `finesses.ts`, `strength.ts`.
+Tout est calculé dans le navigateur, dans `src/game/` : `stats.ts` (partie en cours), `statsGlobal.ts` (toutes les parties), `statsBidding.ts` (enchères, écarts, temps), `finesses.ts`, `strength.ts`, et `gridShade.ts` pour la teinte des grilles colorées.
 
 ## Les interrupteurs : bot, objectif, blitz
 
@@ -17,10 +17,10 @@ Par défaut, seules les parties comparables comptent : **sans bot, en 1000, norm
 
 | Sous-onglet | Contenu |
 |---|---|
-| Duos | les trois premiers duos (parties gagnées) ; le tableau duo par duo (voir plus bas) ; « jusqu'où chaque duo peut monter » (contrats pris et réussis à chaque palier, duo par duo) |
-| Joueurs | les quatre premiers joueurs (parties gagnées) ; le tableau joueur par joueur, le même que celui des duos ; **ce que chacun apporte** ; belotes, impasses, étoiles, temps pour annoncer et temps pour jouer de chacun ; « jusqu'où chacun peut monter » (contrats pris et réussis à chaque palier, joueur par joueur) ; le **panache** |
-| Enchères | la répartition des annonces (tableau coloré), lanceur / suiveur / seul, l'écart à l'annonce (barres), comme pour la partie en cours, sur toutes les parties |
-| Temps | la distribution des temps de réflexion, pour annoncer et pour jouer (tableaux colorés) |
+| Duos | les trois premiers duos (parties gagnées) ; le tableau duo par duo (voir plus bas) ; juste dessous, deux grilles colorées : « jusqu'où chaque duo peut monter » et « jusqu'où on coinche » (voir plus bas) |
+| Joueurs | les quatre premiers joueurs (parties gagnées) ; le tableau joueur par joueur, le même que celui des duos ; juste dessous, « jusqu'où chacun peut monter » et « jusqu'où on coinche » ; **ce que chacun apporte** ; belotes, impasses, étoiles, temps pour annoncer et temps pour jouer de chacun ; le **panache** |
+| Enchères | la répartition des annonces (grille colorée), lanceur / suiveur / seul, l'écart à l'annonce (barres), comme pour la partie en cours, sur toutes les parties |
+| Temps | la distribution des temps de réflexion, pour annoncer et pour jouer (grilles colorées) |
 | Parties | le **temps de jeu**, les **soirées** (parties enchaînées avec « Rejouer », chacune avec sa durée ; dépliée, chaque partie montre le duo gagnant en vert et le perdant en rouge) et les **parties non finies** |
 
 Les tableaux des duos et des joueurs ont les mêmes colonnes, triables d'un clic ; sur téléphone, ils glissent de côté, le nom restant fixé :
@@ -33,6 +33,22 @@ Les tableaux des duos et des joueurs ont les mêmes colonnes, triables d'un clic
 
 Pour un duo, prises, coinches, capots, plis et soutien sont ceux de ses deux joueurs réunis ; les étoiles, elles, se comptent une fois par capot de l'équipe (chaque étoile est donnée aux deux joueurs).
 
+## Les grilles colorées
+
+Toutes les distributions se lisent dans le même composant (`DistributionGrid.vue`) : une ligne par joueur ou par duo, une colonne par catégorie (palier d'annonce, tranche de temps), et dans chaque case sa part de la ligne, écrite (`12 %`, `<1 %` sous 1 %) et teintée. La grille prend la largeur de son bloc ; sur téléphone elle glisse de côté, le nom et les colonnes de synthèse restant fixés à gauche, lisibles sans glisser.
+
+- **Couleur : à l'échelle du tableau | par colonne.** À l'échelle du tableau, la teinte d'une case est sa part divisée par la plus grande case du tableau : on compare les lignes. Par colonne, c'est sa part divisée par la somme de sa colonne : chaque colonne fait 100 %, ce qui montre qui « tient » un palier. L'encre, sombre ou claire, est celle qui contraste le mieux avec le fond de la case (calcul WCAG dans `gridShade.ts`).
+- **Contrats : tous | réussis | chutés** (« Coinches : toutes | gagnées | perdues »), là où la donnée a une issue : or pour tous, vert pour réussis, rouge pour chutés. **Une case vaut toujours une part de tous les contrats de la ligne** : réussis + chutés = tous, case par case, et la ligne des réussis fait au total le taux de réussite. L'interrupteur de couleur garde son sens dans les trois vues.
+- **Colonnes de synthèse** juste après le nom, en gras (le nombre, le taux) ; **colonnes de compte** en fin de ligne quand le sujet s'y prête.
+- **L'infobulle** d'une case (au survol sur PC, au toucher sur téléphone) dit sa part, son nombre (`3 sur 25`) et, s'il y a une issue, la réussite du palier ; celle d'une colonne de synthèse ou de compte dit ce qu'elle compte. Elle s'ouvre par-dessus la grille, sans rien pousser.
+- Les interrupteurs sont dans une barre au-dessus de la grille, qui garde sa place et sa hauteur ; basculer ne change ni la hauteur de la grille ni rien autour (parcours `npm run test:grilles`, et ceux de `tests/stabilite-stats.json`).
+
+**Jusqu'où chaque duo (chacun) peut monter** : chaque contrat pris est rangé à son palier, 80 à 170, capot, générale (une générale vaut plus de 170 : `isBigTake`) ; un duo réunit les contrats de ses deux joueurs. Synthèse : PRIS (contrats pris, la même chose que PRISES dans le tableau) et RÉUSSIS (taux de réussite). En fin de ligne : **★**, les étoiles de la ligne (comme dans le tableau) ; **coinchés**, ses contrats coinchés par l'adversaire sur tous ses contrats, sans les coinches de désespoir, et dans l'infobulle combien ont été réussis quand même ; **surcoinches**, gagnées / tentées (gagnée quand le contrat est fait). Les paliers viennent du condensé de chaque joueur (toutes les archives l'ont) ; coinchés et surcoinches, du résumé des donnes.
+
+**Jusqu'où on coinche** : chaque coinche est rangée au palier du contrat adverse coinché, en part de toutes les coinches de la ligne (un duo réunit celles de ses deux joueurs) ; elle est gagnée quand le contrat chute. Synthèse : POSÉES et GAGNÉES. Les coinches de désespoir n'y sont pas, comme dans le tableau ; les surcoinches non plus (elles sont en fin de ligne de la grille du dessus). Le calcul lit le résumé des donnes (`dealLog`) : une archive sans résumé est laissée de côté, et le bloc dit combien quand il y en a. Les bots y sont relus sous le placement de leur partie (`rawSeating`, posé par `groupBots`), pour qu'un bot de chaque côté ne mélange pas les deux équipes une fois regroupés.
+
+Calcul : `tierGrids` dans `statsGlobal.ts`, testé dans `statsGlobal.test.ts`.
+
 ## Les définitions
 
 Chaque titre de stat porte un bouton ⓘ : il ouvre une bulle qui en dit le principe et le calcul, parfois un exemple chiffré et une clé de lecture (textes dans `src/components/statsHelp.ts`, à tenir à jour avec cette page). Un toucher, pas un survol : elle marche aussi sur téléphone.
@@ -41,7 +57,7 @@ Chaque titre de stat porte un bouton ⓘ : il ouvre une bulle qui en dit le prin
 
 
 - **Bilan** : ce qu'un joueur a rapporté en prenant — la valeur de ses contrats réussis, moins celle de ses contrats chutés (offerte à la défense). Par donne jouée, pour comparer des joueurs qui n'ont pas joué autant.
-- **Répartition des annonces** : chaque prise de parole, pas seulement l'annonce finale, en part des annonces chiffrées (80 à 170, capot, générale) ; la passe à part. Un tableau joueur × palier, chaque case teintée d'or d'autant plus que la part est grande (à l'échelle de tout le tableau) ; la passe et la moyenne de chacun en fin de ligne. Les courbes lissées d'avant inventaient des bosses entre deux paliers.
+- **Répartition des annonces** : chaque prise de parole, pas seulement l'annonce finale, en part des annonces chiffrées (80 à 170, capot, générale) ; la passe à part. Une grille colorée joueur × palier (voir « Les grilles colorées ») ; la passe et la moyenne de chacun en fin de ligne. Les courbes lissées d'avant inventaient des bosses entre deux paliers.
 - **Lanceur, suiveur, seul** : quand son équipe a le contrat, qui a ouvert la couleur finale. Le premier de l'équipe à l'avoir annoncée est le lanceur, quelles que soient les relances ; celui qui a monté dans la couleur de son partenaire est le suiveur ; celui dont le partenaire n'a jamais suivi a pris seul.
 - **Écart à l'annonce** : pour le preneur, les points faits (cartes, dix de der, belote) moins la valeur annoncée, séparément pour les contrats réussis et chutés : une barre verte à droite (en plus), une orange à gauche (ce qui manquait), avec le nombre de contrats. Capots et générales à part : ils se jouent aux plis.
 - **Temps de réflexion** : mesuré sur l'écran de chacun, de l'instant où c'est à lui jusqu'à sa décision ; une pause n'y compte pas, la dernière carte (jouée d'office) non plus. Les cartes de l'onglet Joueurs en donnent la moyenne : « Temps pour annoncer » et « Temps pour jouer ».

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Archive, PlayerArchive } from '../archive'
+import type { Archive, ArchiveDeal, PlayerArchive } from '../archive'
+import type { BiddingEntry } from '../bidding'
 import type { Seating } from '../players'
+import { BID_LEVELS } from '../statsBidding'
 import {
   PAIRS,
   pairKey,
@@ -8,9 +10,11 @@ import {
   playersOf,
   playerStats,
   pairsPlayed,
-  byTier,
   takesOf,
+  tierGrids,
   globalSummary,
+  groupBots,
+  type TierCounts,
 } from '../statsGlobal'
 
 const empty = (): PlayerArchive => ({
@@ -53,6 +57,37 @@ function game(opts: {
     ...(opts.target ? { target: opts.target } : {}),
   }
 }
+
+/** The non-empty tiers of a grid line, as `{ tier: [wins, losses] }`. */
+const tiersOf = (c: TierCounts): Record<string, [number, number]> =>
+  Object.fromEntries(
+    BID_LEVELS.map((t, i): [string, [number, number]] => [t, [c.wins[i], c.losses[i]]]).filter(
+      ([, [w, l]]) => w + l > 0,
+    ),
+  )
+const emptyCounts = (): TierCounts => ({ wins: [], losses: [] })
+
+const bid = (player: string, value: number): BiddingEntry => ({ kind: 'contract', player, value, suit: 'h' })
+const coinche = (player: string): BiddingEntry => ({ kind: 'coinche', player })
+const surcoinche = (player: string): BiddingEntry => ({ kind: 'surcoinche', player })
+const logged = (
+  n: number,
+  taker: string | null,
+  value: number,
+  status: ArchiveDeal['status'],
+  bids: BiddingEntry[],
+): ArchiveDeal => ({
+  dealNumber: n,
+  at: n,
+  dealer: null,
+  bids,
+  taker,
+  value,
+  multiplier: bids.some((b) => b.kind === 'surcoinche') ? 4 : bids.some((b) => b.kind === 'coinche') ? 2 : 1,
+  status,
+  scores: [0, 0],
+  desperate: false,
+})
 
 // Deux placements différents : les duos changent d'une partie à l'autre
 const A: Seating = ['romain', 'benel', 'viv', 'roux'] // Romain+Viv contre Benel+Roux
@@ -245,19 +280,143 @@ describe('les mêmes colonnes pour un duo et pour un joueur', () => {
   })
 })
 
-describe('répartition par palier', () => {
-  it('range chaque prise à son palier, capot compris', () => {
-    const rows = byTier(ARCHIVES)
-    const p90 = rows.find((l) => l.tier === 90)!
-    expect(p90).toMatchObject({ madeGaps: 2, downs: 0 })
-    const p100 = rows.find((l) => l.tier === 100)!
-    expect(p100).toMatchObject({ madeGaps: 0, downs: 2 })
-    expect(rows.find((l) => l.tier === 'capot')).toMatchObject({ madeGaps: 1, downs: 0 })
+describe('jusqu’où on monte : les paliers', () => {
+  it('ranks each contract of a player at its tier, capot included, made and failed apart', () => {
+    const { climb } = tierGrids(ARCHIVES, 'player')
+    expect(tiersOf(climb.get('viv')!)).toEqual({ '90': [1, 0], '110': [1, 0], capot: [1, 0] })
+    expect(tiersOf(climb.get('roux')!)).toEqual({ '100': [0, 1], '120': [0, 1] })
+    expect(tiersOf(climb.get('benel')!)).toEqual({ '90': [1, 0], '100': [0, 1] })
+    expect(tiersOf(climb.get('romain')!)).toEqual({})
   })
 
-  it('se restreint à un joueur', () => {
-    const rows = byTier(ARCHIVES, ['roux'])
-    expect(rows.reduce((s, l) => s + l.madeGaps + l.downs, 0)).toBe(2)
+  it('gives a duo the contracts of its two players, game by game', () => {
+    const { climb } = tierGrids(ARCHIVES, 'duo')
+    expect(tiersOf(climb.get(pairKey(['romain', 'viv']))!)).toEqual({
+      '90': [1, 0],
+      '110': [1, 0],
+      capot: [1, 0],
+    })
+    expect(tiersOf(climb.get(pairKey(['viv', 'benel']))!)).toEqual({ '90': [1, 0], '100': [0, 1] })
+    expect(tiersOf(climb.get(pairKey(['romain', 'roux']))!)).toEqual({})
+  })
+
+  it('ranks a générale at its own tier, above the capot', () => {
+    const g = game({
+      code: 'GENE',
+      seating: A,
+      scores: [1010, 0],
+      players: { viv: { detail: [{ deal: 1, value: 250, strength: 20, isMade: false, capot: false }] } },
+    })
+    expect(tiersOf(tierGrids([g], 'player').climb.get('viv')!)).toEqual({ generale: [0, 1] })
+  })
+
+  it('counts the newcomers too', () => {
+    const jean = game({
+      code: 'JEAN',
+      seating: ['romain', 'benel', 'viv', 'jean'],
+      scores: [1020, 300],
+      players: { jean: { detail: [{ deal: 1, value: 80, strength: 6, isMade: false, capot: false }] } },
+    })
+    expect(tiersOf(tierGrids([jean], 'player').climb.get('jean')!)).toEqual({ '80': [0, 1] })
+  })
+})
+
+describe('jusqu’où on coinche, coinchés et surcoinches', () => {
+  // Romain and Viv against Benel and Roux.
+  const LOGGED = game({ code: 'LOG', seating: A, scores: [1010, 600] })
+  LOGGED.dealLog = [
+    // Benel coinches Romain's 100, which fails.
+    logged(1, 'romain', 100, 'down', [bid('romain', 100), coinche('benel')]),
+    // Roux coinches Viv's 120, Viv surcoinches, and makes it.
+    logged(2, 'viv', 120, 'made', [bid('viv', 120), coinche('roux'), surcoinche('viv')]),
+    // Romain coinches Benel's capot, which fails.
+    logged(3, 'benel', 250, 'down', [
+      { kind: 'capot', player: 'benel', declaration: 'h' },
+      coinche('romain'),
+    ]),
+    // Viv's coinche on Roux's 90 cost nothing: Roux won the game by making it.
+    { ...logged(4, 'roux', 90, 'made', [bid('roux', 90), coinche('viv')]), desperate: true },
+    // Everybody passed.
+    logged(5, null, 0, 'made', []),
+    // Romain makes a générale, nobody coinches.
+    logged(6, 'romain', 250, 'generale', [{ kind: 'generale', player: 'romain', declaration: 's' }]),
+  ]
+  const OLD = game({ code: 'OLD', seating: A, scores: [1010, 600] })
+
+  it('ranks each coinche at the tier of the coinched contract, won when it fails', () => {
+    const { coinches } = tierGrids([LOGGED], 'player')
+    expect(tiersOf(coinches.get('benel')!)).toEqual({ '100': [1, 0] })
+    expect(tiersOf(coinches.get('roux')!)).toEqual({ '120': [0, 1] })
+    expect(tiersOf(coinches.get('romain')!)).toEqual({ capot: [1, 0] })
+  })
+
+  it('leaves the desperate coinches out, and the surcoinches of the grid', () => {
+    const { coinches } = tierGrids([LOGGED], 'player')
+    expect(tiersOf(coinches.get('viv') ?? emptyCounts())).toEqual({})
+  })
+
+  it('gives a duo the coinches of its two players', () => {
+    const { coinches } = tierGrids([LOGGED], 'duo')
+    expect(tiersOf(coinches.get(pairKey(['benel', 'roux']))!)).toEqual({ '100': [1, 0], '120': [0, 1] })
+    expect(tiersOf(coinches.get(pairKey(['romain', 'viv']))!)).toEqual({ capot: [1, 0] })
+  })
+
+  it('counts the contracts coinched by the opponents, those made anyway, and the surcoinches', () => {
+    const { climb } = tierGrids([LOGGED], 'player')
+    expect(climb.get('romain')).toMatchObject({
+      loggedTakes: 2,
+      coinched: 1,
+      coinchedMade: 0,
+      surcoinches: 0,
+    })
+    expect(climb.get('viv')).toMatchObject({
+      loggedTakes: 1,
+      coinched: 1,
+      coinchedMade: 1,
+      surcoinches: 1,
+      surcoinchesWon: 1,
+    })
+    expect(climb.get('benel')).toMatchObject({ loggedTakes: 1, coinched: 1, coinchedMade: 0 })
+    // The desperate coinche says nothing of the contract.
+    expect(climb.get('roux')).toMatchObject({ loggedTakes: 1, coinched: 0 })
+  })
+
+  it('adds up the two players of a duo', () => {
+    const { climb } = tierGrids([LOGGED], 'duo')
+    expect(climb.get(pairKey(['romain', 'viv']))).toMatchObject({
+      loggedTakes: 3,
+      coinched: 2,
+      coinchedMade: 1,
+      surcoinches: 1,
+      surcoinchesWon: 1,
+    })
+    expect(climb.get(pairKey(['benel', 'roux']))).toMatchObject({ loggedTakes: 2, coinched: 1 })
+  })
+
+  it('leaves aside a game without its deal log, and says how many', () => {
+    const { coinches, climb, unlogged } = tierGrids([LOGGED, OLD], 'player')
+    expect(unlogged).toBe(1)
+    expect(tiersOf(coinches.get('benel')!)).toEqual({ '100': [1, 0] })
+    expect(climb.get('romain')).toMatchObject({ loggedTakes: 2 })
+    expect(tierGrids([LOGGED], 'player').unlogged).toBe(0)
+  })
+
+  it('reads the grouped bots by the seating they had, so that the two teams do not mix', () => {
+    // A basic bot on each side: grouped, both are « Bot ».
+    const bots = game({
+      code: 'BOTS',
+      seating: ['bot-basic-1', 'bot-basic-2', 'viv', 'roux'],
+      scores: [1010, 600],
+    })
+    bots.bots = ['bot-basic-1', 'bot-basic-2']
+    bots.dealLog = [logged(1, 'bot-basic-2', 110, 'down', [bid('bot-basic-2', 110), coinche('bot-basic-1')])]
+    const [grouped] = groupBots([bots])
+    const duos = tierGrids([grouped], 'duo')
+    expect(tiersOf(duos.coinches.get(pairKey(['bot-basic', 'viv']))!)).toEqual({ '110': [1, 0] })
+    expect(duos.climb.get(pairKey(['bot-basic', 'roux']))).toMatchObject({ loggedTakes: 1, coinched: 1 })
+    const players = tierGrids([grouped], 'player')
+    expect(tiersOf(players.coinches.get('bot-basic')!)).toEqual({ '110': [1, 0] })
+    expect(players.climb.get('bot-basic')).toMatchObject({ loggedTakes: 1, coinched: 1 })
   })
 })
 
@@ -313,11 +472,7 @@ describe('au-delà des quatre du départ', () => {
     expect(keys).not.toContain(pairKey(['jean', 'roux']))
   })
 
-  it('les paliers et le résumé tiennent compte du nouveau', () => {
-    expect(byTier(WITH_JEAN, ['jean']).find((l) => l.tier === 80)).toMatchObject({
-      madeGaps: 0,
-      downs: 1,
-    })
+  it('le résumé tient compte du nouveau', () => {
     expect(globalSummary(WITH_JEAN).takes).toBe(8)
   })
 })

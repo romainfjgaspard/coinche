@@ -29,7 +29,7 @@ import StatsGames from './StatsGames.vue'
 import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
-import StatsTiers from './StatsTiers.vue'
+import StatsClimb from './StatsClimb.vue'
 import StatsDetails from './StatsDetails.vue'
 import StatsPanache from './StatsPanache.vue'
 
@@ -104,19 +104,18 @@ const playerRows = computed(() =>
             <StatsPodium :rows="duoRows" kind="duo" phone />
             <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Duo par duo" help="duos" />
             <StatsLines :rows="duoRows" kind="duo" phone />
-            <StatsTiers :archives="archives" kind="duo" phone />
+            <StatsClimb :archives="archives" :rows="duoRows" kind="duo" phone />
           </section>
 
           <section v-if="view === 'players'">
             <StatsPodium :rows="playerRows" kind="player" phone />
             <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Joueur par joueur" help="players" />
             <StatsLines :rows="playerRows" kind="player" phone />
+            <StatsClimb :archives="archives" :rows="playerRows" kind="player" phone />
             <StatsLevel :archives="archives" phone />
           </section>
 
           <StatsDetails v-if="view === 'players'" :players="players" phone />
-
-          <StatsTiers v-if="view === 'players'" :archives="archives" kind="player" phone />
 
           <StatsPanache v-if="view === 'players'" :players="players" :archives="archives" phone />
 

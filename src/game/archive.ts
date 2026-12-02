@@ -143,6 +143,12 @@ export interface Archive {
    * bots of one level are merged, which would otherwise mix the stars of both teams.
    */
   teamShameStars?: [number, number]
+  /**
+   * The seating before the bots of one level were grouped, **never written**: set at read
+   * time by `groupBots`. The deal log names each bot by its own seat, and only this seating
+   * tells which team it played for once two bots of each side have become one.
+   */
+  rawSeating?: Seating
 }
 
 const empty = (): PlayerArchive => ({

@@ -32,7 +32,9 @@
         {
           "click": "button[aria-label=\"Jusqu'où chaque duo peut monter : principe et calcul\"]",
           "grows": true
-        }
+        },
+        { "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]", "grows": true },
+        { "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]", "grows": true }
       ]
     },
     {
@@ -81,6 +83,173 @@
           "click": "button.w-full[aria-expanded=\"true\"]",
           "sameAs": "button.w-full >> nth=0",
           "grows": true
+        }
+      ]
+    },
+    {
+      "name": "duos-grid-switches",
+      "start": "?stats=toutes/duos",
+      "anchors": [
+        "button:text-is(\"Accueil\")",
+        "button:text-is(\"Duos\")",
+        "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) h2",
+        "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) table",
+        "section:has(> div > div > h2:has-text(\"on coinche\")) h2",
+        "section:has(> div > div > h2:has-text(\"on coinche\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"on coinche\")) table"
+      ],
+      "steps": [
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) button:text-is(\"réussis\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) button:text-is(\"chutés\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) button:text-is(\"tous\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"gagnées\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"perdues\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"toutes\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "players-grid-switches",
+      "start": "?stats=toutes/joueurs",
+      "anchors": [
+        "button:text-is(\"Accueil\")",
+        "button:text-is(\"Duos\")",
+        "section:has(> div > div > h2:has-text(\"chacun peut monter\")) h2",
+        "section:has(> div > div > h2:has-text(\"chacun peut monter\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"chacun peut monter\")) table",
+        "section:has(> div > div > h2:has-text(\"on coinche\")) h2",
+        "section:has(> div > div > h2:has-text(\"on coinche\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"on coinche\")) table",
+        "h2:has-text(\"Ce que chacun apporte\")"
+      ],
+      "steps": [
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"réussis\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"chutés\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"tous\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"gagnées\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"perdues\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"toutes\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "bidding-grid-switch",
+      "start": "?stats=toutes/encheres",
+      "anchors": [
+        "button:text-is(\"Accueil\")",
+        "button:text-is(\"Duos\")",
+        "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) h2",
+        "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) table",
+        "h2:has-text(\"Lanceur, suiveur ou seul\")"
+      ],
+      "steps": [
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Répartition des annonces\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "times-grid-switches",
+      "start": "?stats=toutes/temps",
+      "anchors": [
+        "button:text-is(\"Accueil\")",
+        "button:text-is(\"Duos\")",
+        "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) h2",
+        "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) table",
+        "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) h2",
+        "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) table"
+      ],
+      "steps": [
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
         }
       ]
     }
