@@ -33,8 +33,17 @@ const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'port
 /** The print of a bar mat, its suits sized for the shape. */
 const bar = computed(() => (look.value.markings?.kind === 'bar' ? look.value.markings.ink : null))
 const suitSize = computed(() =>
-  props.shape === 'phone' ? 20 : props.shape === 'pc' ? Math.round(38 * L.value.u) : 11,
+  props.shape === 'phone' ? 20 : props.shape === 'pc' ? Math.round(20 * L.value.u) : 11,
 )
+/**
+ * On the PC, the border of a bar mat runs between the edge and the blocks laid near the
+ * corners of the felt (22 to 28 × u in from its edge), rounded like the felt.
+ */
+const pcEdge = computed(() => ({
+  outer: 7 * L.value.u,
+  inner: 14 * L.value.u,
+  radius: 44 * L.value.u - L.value.rim,
+}))
 
 const cloth = computed(() => ({
   '--felt-cloth': look.value.cloth,
@@ -77,12 +86,14 @@ const pcFelt = computed(() =>
     class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
     :style="pcFelt"
   >
+    <!-- A printed mat has its own border, in place of the stitching -->
     <div
+      v-if="!bar"
       class="absolute border border-dashed border-(--ambiance-stitch)"
       :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
     ></div>
     <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
-    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
+    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" :edge="pcEdge" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- The lobby's small table, with its rim -->
