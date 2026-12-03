@@ -15,6 +15,7 @@
     "test:apercu": "node tests/apercu.mjs",
     "test:bulles": "node tests/bulles.mjs",
     "test:grilles": "node tests/grilles.mjs",
+    "test:partie": "node tests/partie-terminee.mjs",
     "test:lectures": "node tests/lectures.mjs",
     "test:bot": "node tests/bot.mjs",
     "test:enculette": "node tests/enculette-lobby.mjs",

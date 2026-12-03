@@ -57,6 +57,9 @@ const SUB_TABS = [
 ] as const
 /** La page ouverte, tenue par l'écran des stats : elle suit dans l'adresse. */
 const view = defineModel<string>('view', { default: 'duos' })
+/** The game whose view was just left, and the opening of a game from the Parties sub-tab. */
+defineProps<{ cameFrom?: string | null }>()
+const emit = defineEmits<{ open: [code: string] }>()
 
 const thePlayers = computed(() => playersOf(archives.value))
 const colors = computed(() => colorsOf(thePlayers.value))
@@ -136,7 +139,13 @@ const playerRows = computed(() =>
             <StatsGaps :players="thePlayers" :colors="colors" :gaps="gaps" />
           </template>
           <StatsTimes v-if="view === 'times'" :players="thePlayers" :colors="colors" :times="times" />
-          <StatsGames v-if="view === 'games'" :archives="archives" :unfinished="unfinished" />
+          <StatsGames
+            v-if="view === 'games'"
+            :archives="archives"
+            :unfinished="unfinished"
+            :came-from="cameFrom"
+            @open="(code) => emit('open', code)"
+          />
         </div>
       </template>
     </template>

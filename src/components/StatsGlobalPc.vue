@@ -25,7 +25,9 @@ import { nameOf } from '../stores/roster'
 import { pairKey, duoStats, playersOf, playerStats, untalliedTens } from '../game/statsGlobal'
 import type { Archive } from '../game/archive'
 
-const props = defineProps<{ archives: Archive[]; view: string }>()
+const props = defineProps<{ archives: Archive[]; view: string; cameFrom?: string | null }>()
+/** A game opened from the Parties sub-tab. */
+const emit = defineEmits<{ open: [code: string] }>()
 
 // --- Bidding and times: the same sections as on a phone, full width; the games on two columns.
 const thePlayers = computed(() => playersOf(props.archives))
@@ -113,7 +115,12 @@ const playerRows = computed(() =>
       <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" />
     </div>
     <div v-else class="mt-4 grid grid-cols-2 items-start gap-x-10">
-      <StatsGames :archives="archives" :unfinished="unfinished" />
+      <StatsGames
+        :archives="archives"
+        :unfinished="unfinished"
+        :came-from="cameFrom"
+        @open="(code) => emit('open', code)"
+      />
     </div>
 
     <p v-if="view === 'duos' || view === 'players'" class="mt-6 text-xs leading-relaxed text-dusk">

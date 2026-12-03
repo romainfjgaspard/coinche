@@ -16,9 +16,13 @@ import {
 } from '@firebase/rules-unit-testing'
 import {
   type Firestore,
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -204,6 +208,58 @@ describe('journal — append-only', () => {
 
   it('un étranger à la partie ne peut rien écrire', async () => {
     await assertFails(write('uid-intrus', { type: 'trick_done' }))
+  })
+})
+
+describe('journal and analyses: read back once the game is over', () => {
+  const analysis = (db: Firestore, n = '1') => doc(db, 'games', CODE, 'analyses', n)
+  const journal = (db: Firestore) => query(collection(db, 'games', CODE, 'events'), orderBy('seq'))
+  const judged = (by: string) => ({ judged: [], version: 1, by, at: serverTimestamp() })
+
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(eventDoc(db, 'e1'), { type: 'deal_started', seq: 1 })
+      await setDoc(analysis(db), { judged: [], version: 1, by: 'roux' })
+    }),
+  )
+
+  it('a game in progress stays closed to a device that is not seated', async () => {
+    await assertFails(getDoc(eventDoc(as('uid-curious'), 'e1')))
+    await assertFails(getDocs(journal(as('uid-curious'))))
+    await assertFails(getDoc(analysis(as('uid-curious'))))
+    await assertSucceeds(getDocs(journal(as(UID.viv))))
+    await assertSucceeds(getDoc(analysis(as(UID.viv))))
+  })
+
+  it('a finished game opens its journal and its analyses to any signed-in device', async () => {
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    await assertSucceeds(getDoc(eventDoc(as('uid-curious'), 'e1')))
+    await assertSucceeds(getDocs(journal(as('uid-curious'))))
+    await assertSucceeds(getDoc(analysis(as('uid-curious'))))
+    await assertSucceeds(getDocs(collection(as('uid-curious'), 'games', CODE, 'analyses')))
+  })
+
+  it('but never to a visitor who is not signed in', async () => {
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    const visitor = env.unauthenticatedContext().firestore()
+    await assertFails(getDocs(journal(visitor)))
+    await assertFails(getDoc(analysis(visitor)))
+  })
+
+  it('a cancelled game stays closed', async () => {
+    await placeCard({ ...GAME, phase: 'cancelled' })
+    await assertFails(getDocs(journal(as('uid-curious'))))
+    await assertFails(getDoc(analysis(as('uid-curious'))))
+  })
+
+  it('writing stays for the seated devices: a reader of a finished game writes nothing', async () => {
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    await assertFails(setDoc(eventDoc(as('uid-curious'), 'e9'), { type: 'trick_done', seq: GAME.eventSeq }))
+    await assertFails(setDoc(analysis(as('uid-curious'), '2'), judged('roux')))
+    await assertFails(setDoc(analysis(as('uid-curious'), '2'), judged('jean')))
+    // A seated device still keeps the analysis of a deal of its finished game.
+    await assertSucceeds(setDoc(analysis(as(UID.roux), '2'), judged('roux')))
   })
 })
 

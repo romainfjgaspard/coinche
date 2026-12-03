@@ -25,6 +25,11 @@ service cloud.firestore {
     function isPlayer(code) {
       return request.auth != null && request.auth.uid in game(code).seatedUids;
     }
+    // Reading a game back: a seated device at any time, any signed-in device once the game
+    // is finished (its hands are unsealed then too). A game in progress stays closed.
+    function mayReadBack(code) {
+      return isPlayer(code) || (request.auth != null && game(code).phase == 'finished');
+    }
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
@@ -227,10 +232,11 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Analyses carte par carte, une par donne : calculées une fois par un joueur, lues
-      // par les quatre. La première fait foi ; personne ne la réécrit ni ne l'efface.
+      // Card-by-card analyses, one per deal: computed once by a seated player, read by the
+      // four, and by anyone once the game is finished. The first one stands; nobody rewrites
+      // or deletes it.
       match /analyses/{number} {
-        allow read:   if isPlayer(code);
+        allow read:   if mayReadBack(code);
         allow create: if isPlayer(code)
                       && number.matches('^[0-9]{1,3}$')
                       && request.resource.data.keys().hasOnly(['judged', 'version', 'by', 'at'])
@@ -242,11 +248,12 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Journal : append-only, jamais réécrit. Chaque événement prend le numéro que la
-      // partie vient d'allouer, et un joueur n'écrit qu'en son propre nom (la honte
-      // complète, conséquence d'une donne, est écrite par qui clôt la donne).
+      // The journal: append-only, never rewritten, read by the seated devices and by anyone
+      // once the game is finished. Each event takes the number the game has just allocated,
+      // and a player only writes in their own name (the full shame, which follows from a
+      // deal, is written by whoever closes the deal).
       match /events/{id} {
-        allow read:   if isPlayer(code);
+        allow read:   if mayReadBack(code);
         allow create: if isPlayer(code)
                       && request.resource.data.seq == gameAfter(code).eventSeq
                       && (!('player' in request.resource.data)

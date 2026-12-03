@@ -5,23 +5,26 @@
  * et les plus gros tournants — les cartes qui ont coûté le plus de chances à leur camp.
  */
 import { computed, ref } from 'vue'
-import type { GameEvent } from '../game/events'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
-import { type PlayerId, type Seating, partnerOf, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
+import { type PlayerId, teamOfPlayer } from '../game/players'
 import CardText from './CardText.vue'
 import { reviewDeal } from '../game/review'
 import { nameOf } from '../stores/roster'
 import { useCardAnalysis } from '../composables/useCardAnalysis'
-import { useSession } from '../stores/session'
+import { injectGameView } from '../composables/useGameView'
 
-const props = defineProps<{ events: GameEvent[]; seating: Seating; me: PlayerId | null; us: 0 | 1 }>()
+const game = injectGameView()
+/** Only a device that sat at the game may run an analysis and keep it. */
+const canAnalyze = game.analyses.canAnalyze
 const { done, total, launch } = useCardAnalysis()
 
 /** Les donnes qui se prêtent à l'analyse : jouées jusqu'au bout, contrat à la couleur ou capot. */
 const deals = computed(() =>
-  props.events
+  game.events.value
     .filter((e) => e.type === 'deal_started')
-    .map((e) => (e.type === 'deal_started' ? reviewDeal(props.events, e.dealNumber, props.seating) : null))
+    .map((e) =>
+      e.type === 'deal_started' ? reviewDeal(game.events.value, e.dealNumber, game.seating.value) : null,
+    )
     .filter((d): d is NonNullable<typeof d> =>
       Boolean(
         d &&
@@ -34,7 +37,6 @@ const deals = computed(() =>
     ),
 )
 
-const session = useSession()
 const pendingAction = ref(false)
 const dealInProgress = ref(0)
 /** Combien de donnes le calcul doit couvrir, pour la barre de progression. */
@@ -44,7 +46,7 @@ const todoCount = ref(0)
  * Les donnes déjà analysées, par n'importe lequel des quatre, sont gardées en base : on
  * ne calcule que les autres, et le bilan s'affiche d'emblée quand rien ne manque.
  */
-const known = (n: number): JudgedCard[] | undefined => session.analyses.get(n)
+const known = (n: number): JudgedCard[] | undefined => game.analyses.byDeal.value.get(n)
 const missing = computed(() => deals.value.filter((d) => !known(d.number)))
 const outcomes = computed<{ number: number; judged: JudgedCard[] }[] | null>(() =>
   deals.value.length && !missing.value.length
@@ -60,8 +62,8 @@ async function analyze(): Promise<void> {
     dealInProgress.value = i + 1
     // Un autre joueur a pu la finir entre-temps : on ne la refait pas.
     if (known(d.number)) continue
-    const judged = await launch(d, props.seating)
-    if (judged) await session.storeAnalysis(d.number, judged)
+    const judged = await launch(d, game.seating.value)
+    if (judged) await game.analyses.store(d.number, judged)
   }
   pendingAction.value = false
 }
@@ -84,12 +86,7 @@ const COLOR: Record<Quality, string> = {
   forced: '#6b7f75',
 }
 
-const players = computed<PlayerId[]>(() => {
-  const s = props.seating
-  const me = props.me && s.includes(props.me) ? props.me : s[0]
-  const i = seatOf(me, s)
-  return [me, partnerOf(me, s), playerAtSeat(i + 1, s), playerAtSeat(i + 3, s)]
-})
+const players = computed<PlayerId[]>(() => game.players.value)
 const balance = computed(() => {
   if (!outcomes.value) return []
   const every = outcomes.value.flatMap((r) => r.judged)
@@ -115,7 +112,7 @@ const turningPoints = computed(() =>
     .slice(0, 5),
 )
 const nameColor = (p: PlayerId): string =>
-  teamOfPlayer(p, props.seating) === props.us ? 'text-gold' : 'text-them'
+  teamOfPlayer(p, game.seating.value) === game.us.value ? 'text-gold' : 'text-them'
 </script>
 
 <template>
@@ -126,8 +123,16 @@ const nameColor = (p: PlayerId): string =>
         Chaque carte de chaque donne jugée avec ce que le joueur savait, comme aux échecs : qui joue le plus
         juste, et quelles cartes ont coûté le plus cher.
       </p>
+      <!-- Only a device that sat at the game runs an analysis; the others see those kept -->
+      <p v-if="!canAnalyze" class="mt-2 text-[13px] lg:text-xs text-dusk">
+        {{
+          !deals.length
+            ? 'Aucune donne à analyser.'
+            : `${deals.length - missing.length} donne${deals.length - missing.length > 1 ? 's' : ''} analysée${deals.length - missing.length > 1 ? 's' : ''} sur ${deals.length}. L'analyse se lance depuis un appareil qui était à la partie.`
+        }}
+      </p>
       <button
-        v-if="!pendingAction"
+        v-else-if="!pendingAction"
         type="button"
         :disabled="!deals.length"
         class="mt-3 h-10 w-full cursor-pointer rounded-xl bg-gold text-[15px] lg:text-sm font-bold text-felt transition enabled:hover:brightness-110 disabled:opacity-40"

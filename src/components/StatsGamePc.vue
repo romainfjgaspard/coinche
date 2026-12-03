@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import { bidGaps, bidDistribution, timesByPlayer } from '../game/statsBidding'
-import { dealLogOf } from '../game/archive'
-import { biddingOf } from '../game/statsBids'
-import { RULES } from '../game/rules'
-import { gameColors } from '../composables/playerColors'
 import StatsBidding from './StatsBidding.vue'
 import StatsTitle from './StatsTitle.vue'
 import StatsGaps from './StatsGaps.vue'
@@ -11,42 +6,41 @@ import StatsTimes from './StatsTimes.vue'
 import StatsDeals from './StatsDeals.vue'
 import StatsGameFinesses from './StatsGameFinesses.vue'
 /**
- * Statistiques de la partie en cours, sur grand écran — la maquette validée
- * « Stats — partie en cours — ordinateur ». Dessinée pour 1920 px de large ; le parent
- * la met à l'échelle de l'écran.
+ * The "Partie" view on a large screen, for the game in progress or a finished game read
+ * back: the validated mockup "Stats, partie en cours, ordinateur". Drawn for 1920 px wide;
+ * the parent scales it to the screen.
  */
 import { computed } from 'vue'
-import { type PlayerId, partnerOf, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
+import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { type Timing, balance, cascade, averageBid, average, teamTallies } from '../game/stats'
 import { duration } from '../game/display'
-import { useSession } from '../stores/session'
+import { injectGameView } from '../composables/useGameView'
 
-const session = useSession()
+const game = injectGameView()
 
 const GOLD = '#d9a441'
 const BLUE = '#7fa8c9'
 const RED_INK = '#e2564a'
 const LIGHT = '#cfe0d8'
 
-const usTeam = computed(() => session.myTeam)
-const themTeam = computed(() => (session.myTeam === 0 ? 1 : 0))
-const colorOf = (p: PlayerId): string => (teamOfPlayer(p, session.seating) === usTeam.value ? GOLD : BLUE)
+const usTeam = game.us
+const themTeam = game.them
+const seating = game.seating
+const colorOf = (p: PlayerId): string => (teamOfPlayer(p, seating.value) === usTeam.value ? GOLD : BLUE)
 const name = (p: PlayerId): string => nameOf(p)
 
-const scores = computed<[number, number]>(() => session.game?.scores ?? [0, 0])
-const us = computed(() => scores.value[usTeam.value])
-const them = computed(() => scores.value[themTeam.value])
+const us = computed(() => game.scores.value[usTeam.value])
+const them = computed(() => game.scores.value[themTeam.value])
 
 /** Les joueurs de chaque camp, pour l'en-tête et le tableau par équipe. */
-const teamIdxOf = (team: 0 | 1): PlayerId[] =>
-  session.seating.filter((p) => teamOfPlayer(p, session.seating) === team)
-const teamName = (team: 0 | 1): string => teamIdxOf(team).map(name).join(' & ')
-const dealsPlayedCount = computed(() => session.dealSummaries.filter((d) => d.status !== null).length)
+const teamName = (team: 0 | 1): string => game.teamPlayers(team).map(name).join(' & ')
+const dealsPlayedCount = game.dealsPlayed
+const scoreCurve = game.scoreCurve
 
 // --- Évolution du score : repère de 900 × 250, comme la maquette
 const curve = computed(() => {
-  const points = session.scoreCurve
+  const points = scoreCurve.value
   const n = Math.max(1, points.length - 1)
   const ceiling = Math.max(160, ...points.map((p) => Math.max(...p.scores)))
   const max = Math.ceil(ceiling / 160) * 160
@@ -104,7 +98,7 @@ const MOMENTUM_HEIGHT = 240
 /** La place des points au bout des barres, en haut et en bas : ils débordaient sur l'axe. */
 const LABEL_ROOM = 20
 const momentum = computed(() => {
-  const c = cascade(session.momentumBars, usTeam.value)
+  const c = cascade(game.momentumBars.value, usTeam.value)
   const hi = Math.max(0, ...c.map((b) => Math.max(b.before, b.after)))
   const lo = Math.min(0, ...c.map((b) => Math.min(b.before, b.after)))
   const span = MOMENTUM_HEIGHT - 2 * LABEL_ROOM
@@ -127,7 +121,7 @@ const momentum = computed(() => {
 
 // --- Par équipe
 const teams = computed(() => {
-  const t = teamTallies(session.dealSummaries, session.seating)
+  const t = teamTallies(game.dealSummaries.value, seating.value)
   return ([usTeam.value, themTeam.value] as const).map((team) => {
     const e = t[team]
     return {
@@ -140,7 +134,7 @@ const teams = computed(() => {
         e.averageBid === null ? '—' : String(e.averageBid),
         `${e.coinches} / ${e.coinchesWon}`,
         String(e.shameStars),
-        String(scores.value[team]),
+        String(game.scores.value[team]),
       ],
     }
   })
@@ -148,10 +142,10 @@ const teams = computed(() => {
 
 // --- Par joueur
 const takes = computed(() =>
-  session.seating
+  seating.value
     .map((p) => {
-      const t = session.playerTallies.get(p)
-      const outcomes = session.dealSummaries
+      const t = game.playerTallies.value.get(p)
+      const outcomes = game.dealSummaries.value
         .filter((d) => d.taker === p && d.status !== null)
         .map((d) => d.status !== 'down')
       const b = t ? balance(t) : 0
@@ -171,8 +165,8 @@ const takes = computed(() =>
 
 /** Le temps de réflexion : moyenne pour annoncer, pour jouer, et la plus longue hésitation. */
 const thinkRows = computed(() =>
-  [...session.seating].map((p) => {
-    const r = session.gameThinkTimes.get(p)
+  [...seating.value].map((p) => {
+    const r = game.thinkTimes.value.get(p)
     const m = (c?: Timing) => (c ? average(c) : null)
     const max = Math.max(r?.bids.max ?? 0, r?.cards.max ?? 0)
     return {
@@ -188,12 +182,12 @@ const noTimes = computed(() => thinkRows.value.every((t) => t.bid === null && t.
 
 // --- Ce qui s'est passé
 const playedTricks = computed(() => {
-  const list = session.dealSummaries.filter((d) => d.status !== null)
+  const list = game.dealSummaries.value.filter((d) => d.status !== null)
   const shameStars = list.filter((d) => d.shameStar)
   const forgets = list.filter((d) => d.beloteForgottenBy)
   const biggest = [...list].sort((a, b) => Math.max(...b.scores) - Math.max(...a.scores))[0]
   const coinched = list.filter((d) => d.coinchers.length > 0)
-  const t = teamTallies(session.dealSummaries, session.seating)
+  const t = teamTallies(game.dealSummaries.value, seating.value)
   const coinchesWon = t[0].coinchesWon + t[1].coinchesWon
   const coinchesMade = t[0].coinches + t[1].coinches
   return [
@@ -202,7 +196,7 @@ const playedTricks = computed(() => {
       // DEC-8 — l'étoile revient à l'équipe du preneur.
       value: shameStars.length
         ? shameStars
-            .map((d) => `${name(d.shameStar!)} & ${name(partnerOf(d.shameStar!, session.seating))}`)
+            .map((d) => `${name(d.shameStar!)} & ${name(partnerOf(d.shameStar!, seating.value))}`)
             .join(', ')
         : 'aucune',
       color: shameStars.length ? RED_INK : LIGHT,
@@ -235,21 +229,12 @@ const playedTricks = computed(() => {
 
 // --- Les sous-onglets : enchères, écarts, temps et donnes, comme sur téléphone.
 defineProps<{ view: string }>()
-const gamePlayers = computed<PlayerId[]>(() => {
-  const t = session.seating
-  const me = session.playerId && t.includes(session.playerId) ? session.playerId : t[0]
-  const i = seatOf(me, t)
-  return [me, partnerOf(me, t), playerAtSeat(i + 1, t), playerAtSeat(i + 3, t)]
-})
-const gamePlayerColors = computed(() => gameColors(gamePlayers.value))
-const gameCalls = computed(() => bidDistribution(session.events))
-/** The deals played so far, summed up as the archive will keep them: coinches and roles read them. */
-const gameLog = computed(() =>
-  dealLogOf(session.events, session.seating, session.game?.target ?? RULES.target),
-)
-const gameBidding = computed(() => biddingOf(gameLog.value, session.seating))
-const gameGaps = computed(() => bidGaps(session.events, session.seating))
-const gameTimes = computed(() => timesByPlayer(session.events))
+const gamePlayers = game.players
+const gamePlayerColors = game.playerColors
+const gameCalls = game.calls
+const gameBidding = game.bidding
+const gameGaps = game.gaps
+const gameTimes = game.times
 </script>
 
 <template>
@@ -270,7 +255,7 @@ const gameTimes = computed(() => timesByPlayer(session.events))
 
         <h2 class="mt-[22px] mb-0.5 text-[13px] font-semibold">Évolution du score</h2>
         <p class="mb-2 text-[11px] text-sage">Cumul après chaque donne</p>
-        <p v-if="session.scoreCurve.length < 2" class="text-sm text-sage">Aucune donne terminée.</p>
+        <p v-if="scoreCurve.length < 2" class="text-sm text-sage">Aucune donne terminée.</p>
         <svg
           v-else
           viewBox="0 0 900 270"
@@ -526,7 +511,7 @@ const gameTimes = computed(() => timesByPlayer(session.events))
     </template>
 
     <template v-else>
-      <StatsDeals :events="session.events" :seating="session.seating" :us="session.myTeam" />
+      <StatsDeals />
       <section>
         <h2 class="mt-5 mb-2.5 text-[15px] font-semibold">Ce qui s'est passé</h2>
         <div class="grid grid-cols-2 gap-2.5">

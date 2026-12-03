@@ -1,0 +1,153 @@
+/**
+ * The "Partie" view of the statistics, built from a source: the game in progress (the
+ * session) or a finished game read back. Every figure of the four sub-tabs (Score, Enchères,
+ * Jeu, Donnes) derives from the source here, so both games show the same thing, and the game
+ * in progress stays live: an event arrives, the figures move.
+ *
+ * The view is provided by the screen that shows a game and injected by its components; a
+ * component shown outside the statistics (the review of a deal at the table) falls back on
+ * the game in progress.
+ */
+import { type InjectionKey, type Ref, computed, effectScope, inject, provide, ref } from 'vue'
+import { dealLogOf } from '../game/archive'
+import type { JudgedCard } from '../game/cardAnalysis'
+import { finesseTallies, finessesOfGame } from '../game/finesses'
+import { type GameSource, tableOrder } from '../game/gameView'
+import { deals, momentum, runningScores, tallies, thinkTimes } from '../game/stats'
+import { bidDistribution, bidGaps, timesByPlayer } from '../game/statsBidding'
+import { biddingOf } from '../game/statsBids'
+import { DEFAULT_SEATING, type PlayerId, teamOfPlayer } from '../game/players'
+import { RULES } from '../game/rules'
+import { useSession } from '../stores/session'
+import { gameColors } from './playerColors'
+
+/** The card-by-card analyses of the game: those already kept, and who may add one. */
+export interface GameAnalyses {
+  /** The analyses already kept, by deal number */
+  byDeal: Readonly<Ref<ReadonlyMap<number, JudgedCard[]>>>
+  /** This device sat at the game: it may run an analysis and keep it for everyone */
+  canAnalyze: Readonly<Ref<boolean>>
+  /** Keeps the analysis of a deal for everyone */
+  store: (dealNumber: number, judged: JudgedCard[]) => Promise<void>
+}
+
+export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
+  // One computed per field: a figure is recomputed only when what it reads has changed.
+  const events = computed(() => source().events)
+  const seating = computed(() => source().seating)
+  const dealer = computed(() => source().dealer)
+  const target = computed(() => source().target)
+  const blitz = computed(() => source().blitz)
+  const scores = computed(() => source().scores)
+  const us = computed(() => source().us)
+  const me = computed(() => source().me)
+  const them = computed<0 | 1>(() => (us.value === 0 ? 1 : 0))
+
+  const dealSummaries = computed(() => deals(events.value))
+  /** The deals played to the end: neither the deal in progress nor the passed-out ones */
+  const dealsPlayed = computed(() => dealSummaries.value.filter((d) => d.status !== null).length)
+  const scoreCurve = computed(() => runningScores(dealSummaries.value))
+  const momentumBars = computed(() => momentum(dealSummaries.value))
+  const playerTallies = computed(() => tallies(dealSummaries.value, seating.value))
+  const thinkTimesByPlayer = computed(() => thinkTimes(events.value))
+  /** Finesses show trick after trick: final at the end of each deal. */
+  const finesseCounts = computed(() =>
+    finesseTallies(finessesOfGame(events.value, dealer.value, seating.value)),
+  )
+  /** Me, my partner, then the two others: the order and the colours of the per-player blocks. */
+  const players = computed<PlayerId[]>(() => tableOrder(me.value, seating.value))
+  const playerColors = computed(() => gameColors(players.value))
+  const calls = computed(() => bidDistribution(events.value))
+  /** The deals played so far, summed up as the archive keeps them: coinches and roles read them. */
+  const dealLog = computed(() => dealLogOf(events.value, seating.value, target.value))
+  const bidding = computed(() => biddingOf(dealLog.value, seating.value))
+  const gaps = computed(() => bidGaps(events.value, seating.value))
+  const times = computed(() => timesByPlayer(events.value))
+
+  /** The players of a team, in the order of the seating, and their names. */
+  const teamPlayers = (team: 0 | 1): PlayerId[] =>
+    seating.value.filter((p) => teamOfPlayer(p, seating.value) === team)
+
+  return {
+    events,
+    seating,
+    target,
+    blitz,
+    scores,
+    us,
+    them,
+    me,
+    dealSummaries,
+    dealsPlayed,
+    scoreCurve,
+    momentumBars,
+    playerTallies,
+    thinkTimes: thinkTimesByPlayer,
+    finesseCounts,
+    players,
+    playerColors,
+    calls,
+    dealLog,
+    bidding,
+    gaps,
+    times,
+    teamPlayers,
+    analyses,
+  }
+}
+
+export type GameView = ReturnType<typeof useGameView>
+
+const KEY: InjectionKey<GameView> = Symbol('gameView')
+
+/** Shows this game to the components below. */
+export function provideGameView(view: GameView): void {
+  provide(KEY, view)
+}
+
+/** The game shown here: the one provided above, or else the game in progress. */
+export function injectGameView(): GameView {
+  return inject(KEY, null) ?? sessionGameView()
+}
+
+/** The source of the game in progress, read from the session. */
+export function sessionSource(session: ReturnType<typeof useSession>): GameSource {
+  const seating = session.seating
+  return {
+    events: session.events,
+    seating,
+    dealer: session.game?.dealer ?? DEFAULT_SEATING[1],
+    target: session.game?.target ?? RULES.target,
+    blitz: Boolean(session.game?.blitz),
+    scores: session.game?.scores ?? [0, 0],
+    us: session.myTeam,
+    me: session.playerId && seating.includes(session.playerId) ? session.playerId : seating[0],
+  }
+}
+
+/** One view of the game in progress per session, kept for the whole life of the app. */
+const sessionViews = new WeakMap<object, GameView>()
+
+export function sessionGameView(): GameView {
+  const session = useSession()
+  let view = sessionViews.get(session)
+  if (!view) {
+    // Detached: the view outlives the component that first asked for it.
+    view = effectScope(true).run(() =>
+      useGameView(() => sessionSource(session), {
+        byDeal: computed(() => session.analyses),
+        canAnalyze: computed(() => Boolean(session.code && session.playerId)),
+        store: (n, judged) => session.storeAnalysis(n, judged),
+      }),
+    )!
+    sessionViews.set(session, view)
+  }
+  return view
+}
+
+/** Analyses that nobody may add to: a game read before its journal arrives. */
+export const noAnalyses = (): GameAnalyses => ({
+  byDeal: ref(new Map()),
+  canAnalyze: computed(() => false),
+  store: async () => {},
+})

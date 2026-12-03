@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Les parties : les soirées (parties enchaînées avec « Rejouer »), et celles qui ne
- * sont pas allées au bout — annulées, abandonnées, ou encore en cours.
+ * The games: the evenings (games chained with "Rejouer"), and those that did not reach
+ * their end (cancelled, abandoned, or still in progress). Each game of an unfolded evening
+ * opens its "Partie" view.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import StatsTitle from './StatsTitle.vue'
 import type { Archive } from '../game/archive'
 import { evenings } from '../game/statsGlobal'
@@ -12,7 +13,13 @@ import { duration } from '../game/display'
 import type { UnfinishedGame } from '../firebase/game'
 import { nameOf } from '../stores/roster'
 
-const props = defineProps<{ archives: Archive[]; unfinished: UnfinishedGame[] | null }>()
+const props = defineProps<{
+  archives: Archive[]
+  unfinished: UnfinishedGame[] | null
+  /** The game whose view was just left: its evening stays unfolded */
+  cameFrom?: string | null
+}>()
+const emit = defineEmits<{ open: [code: string] }>()
 
 const list = computed(() => evenings(props.archives))
 const times = computed(() => durations(props.archives))
@@ -45,6 +52,15 @@ const tiles = computed(() => {
   ]
 })
 const openKey = ref<string | null>(null)
+// Back from a game (a link opened cold included): its evening is unfolded, as it was left.
+watch(
+  [() => props.cameFrom, list],
+  ([code]) => {
+    const evening = code ? list.value.find((s) => s.games.some((a) => a.code === code)) : undefined
+    if (evening) openKey.value = evening.key
+  },
+  { immediate: true },
+)
 /**
  * In an unfolded evening, the duo that won each game in green, the one that lost in red,
  * both semibold to stay readable on the felt; the score beside them says it without colour.
@@ -102,7 +118,7 @@ const teams = (p: UnfinishedGame): string =>
   <section>
     <StatsTitle class="mt-6 text-[15px] font-semibold lg:text-[15px]" title="Les soirées" help="soirees" />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
-      Les parties enchaînées avec « Rejouer » forment une soirée.
+      Les parties enchaînées avec « Rejouer » forment une soirée ; une partie s'ouvre d'un clic.
     </p>
     <p v-if="!list.length" class="py-3 text-center text-[15px] lg:text-sm text-sage">
       Aucune partie terminée pour l'instant.
@@ -112,6 +128,7 @@ const teams = (p: UnfinishedGame): string =>
         type="button"
         class="flex w-full cursor-pointer items-center gap-3 py-2 text-left"
         :aria-expanded="openKey === s.key"
+        :data-evening="s.key"
         @click="openKey = openKey === s.key ? null : s.key"
       >
         <span class="w-24 shrink-0 text-[15px] lg:text-[13px] font-semibold">{{ dayOf(s.start) }}</span>
@@ -133,10 +150,14 @@ const teams = (p: UnfinishedGame): string =>
         >
       </button>
       <div v-if="openKey === s.key" class="pb-3">
-        <div
+        <button
           v-for="a in s.games"
           :key="a.code"
-          class="flex items-center gap-3 py-1 pl-3 text-[14px] lg:text-[12px]"
+          type="button"
+          :data-game="a.code"
+          title="Voir la partie"
+          class="flex w-full cursor-pointer items-center gap-3 rounded-md py-1 pl-3 text-left text-[14px] transition hover:bg-white/5 lg:text-[12px]"
+          @click="emit('open', a.code)"
         >
           <span class="w-12 shrink-0 text-sage">{{ hourOf(a.finishedAt) }}</span>
           <!-- Two lines on a phone rather than a cut that would hide the second duo. -->
@@ -151,7 +172,8 @@ const teams = (p: UnfinishedGame): string =>
           </span>
           <span v-if="timeOf(a)" class="shrink-0 text-dusk tabular-nums">{{ timeOf(a) }}</span>
           <span class="shrink-0 tabular-nums text-mist">{{ a.scores[0] }} – {{ a.scores[1] }}</span>
-        </div>
+          <span class="shrink-0 pr-1 text-dusk" aria-hidden="true">›</span>
+        </button>
       </div>
     </div>
   </section>

@@ -1,22 +1,22 @@
 <script setup lang="ts">
 /**
- * The finesses of the game in progress, player by player: tried, passed (and among those,
+ * The finesses of the game shown (in progress or read back), player by player: tried, passed (and among those,
  * the tens taken from an opponent), failed. Shared by the phone and the PC layouts; the
  * title shares the block of the table, so that its bubble covers it and no more.
  */
 import { computed } from 'vue'
 import { nameOf } from '../stores/roster'
-import { useSession } from '../stores/session'
+import { injectGameView } from '../composables/useGameView'
 import StatsTitle from './StatsTitle.vue'
 
 defineProps<{ phone?: boolean }>()
 
-const session = useSession()
+const game = injectGameView()
 
 const rows = computed(() =>
-  session.seating
+  game.seating.value
     .map((p) => {
-      const t = session.finesseCounts.get(p)
+      const t = game.finesseCounts.value.get(p)
       return {
         id: p,
         name: nameOf(p),

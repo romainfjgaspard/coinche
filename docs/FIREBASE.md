@@ -49,7 +49,7 @@ npx firebase deploy --only firestore:rules --project prod
 
 `npx firebase projects:list` peut ne pas montrer le projet même quand on est connecté avec le bon compte : ce n'est pas bloquant, le déploiement par alias fonctionne. `npx firebase login:list` dit avec quel compte on est connecté.
 
-Vérifier ensuite dans la console (**Firestore → Règles**) qu'on voit bien `holdsSeat`, `claimsSeat` et le bloc `match /hands/{playerId}`.
+Vérifier ensuite dans la console (**Firestore → Règles**) qu'on voit bien `holdsSeat`, `mayReadBack` (le journal et les analyses d'une partie finie, lisibles par tout connecté) et le bloc `match /hands/{playerId}`. Une règle pas encore déployée se voit dans l'app : une partie finie ouverte depuis l'onglet Parties par un appareil qui n'y a pas joué dit « lecture refusée ».
 
 ## Sauvegardes
 

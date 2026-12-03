@@ -35,7 +35,7 @@ ruff fait les deux métiers ; ici ce sont deux outils :
 |---|---|---|
 | `src/**/__tests__/` | le moteur de règles, les bots, le solveur, les statistiques, quelques composants (happy-dom) et la géométrie de la table ; sans réseau | `npm test` |
 | `tests/*.test.ts` | contre l'émulateur Firestore : règles de sécurité, parcours complet d'une partie, courses entre joueurs, pause et reprise | `npm run test:rules` (lance l'émulateur, les tests, puis l'arrête) |
-| `tests/*.mjs` | parcours dans de vrais navigateurs (Playwright), avec l'émulateur et `npm run dev:emu` lancés | `npm run test:e2e`, `test:bot`, `test:apercu` ; `node tests/audit.mjs` |
+| `tests/*.mjs` | parcours dans de vrais navigateurs (Playwright), avec l'émulateur et `npm run dev:emu` lancés | `npm run test:e2e`, `test:bot`, `test:apercu`, `test:partie` (une partie finie relue par un appareil qui n'y a pas joué) ; `node tests/audit.mjs` |
 | `scripts/tournament.bench.ts` | bots contre bots, chaque donne jouée deux fois, équipes inversées | `npm run tournoi` |
 | `scripts/history.seed.ts` | remplit l'émulateur de parties jouées par des bots | `npm run seed:stats` |
 
