@@ -74,6 +74,7 @@ const s = computed(() => {
     class="relative block shrink-0 overflow-hidden bg-white p-0 transition duration-150"
     :class="clickable ? 'cursor-pointer' : ''"
     :style="{ width: s.width, height: s.height, borderRadius: s.radius, boxShadow: s.shadow }"
+    data-card
     @click="clickable && emit('select', card)"
   >
     <!--

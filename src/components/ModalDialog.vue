@@ -32,6 +32,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div
+      data-overlay
       class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-3 py-4"
       @click.self="close"
     >

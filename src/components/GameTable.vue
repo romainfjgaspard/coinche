@@ -19,6 +19,8 @@ import { nameOf } from '../stores/roster'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
+import { useDecor } from '../stores/decor'
+import type { AmbianceScene, Box } from '../decor/tableScene'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
 const scoreSize = computed(() =>
@@ -43,7 +45,9 @@ const {
   starsOf,
   lastBid,
   beloteOf,
+  ambianceFacts,
 } = useTableState()
+const decor = useDecor()
 
 /** Dos des cartes des autres joueurs : à moitié sortis de l'écran, comme tenus hors champ. */
 const BACK = 30
@@ -173,6 +177,47 @@ const origins = computed<Record<Spot, Vector>>(() => {
 })
 const motion = useTrickMotion(origins, trickCenters)
 const spots: Spot[] = ['top', 'left', 'right', 'me']
+const DEV = import.meta.env.DEV
+
+/**
+ * The free places of the felt for the ambiance's objects (docs/DECOR.md), in the felt's
+ * frame (it starts under the header): the four corners the trick's cross leaves empty, and
+ * a place in front of each player, clear of their name, their cards and their bid.
+ */
+const HEADER = 56
+const ambianceScene = computed<AmbianceScene>(() => {
+  const W = width.value
+  const box = (x: number, y: number, w: number, h: number): Box => ({ x, y: y - HEADER, w, h })
+  /** The columns either side of the trick's top and bottom cards. */
+  const leftCol = { x: 6, w: W / 2 - cardWidth.value / 2 - 12 }
+  const rightCol = { x: W / 2 + cardWidth.value / 2 + 6, w: W / 2 - cardWidth.value / 2 - 12 }
+  /** Above the side players' names, under the header (and under the contract on the right). */
+  const upper = { top: 64, right: 104, bottom: sideChipTop.value - 8 }
+  /** A glass above each side player's name, the slate and the ashtray above them. */
+  const glass = 46
+  const above = upper.bottom - glass
+  const tl = box(leftCol.x, upper.top, leftCol.w, upper.bottom - upper.top)
+  return {
+    facts: ambianceFacts.value,
+    spots: {
+      unit: 1,
+      sides: [
+        box(leftCol.x, upper.top, leftCol.w, tl.h / 2),
+        box(leftCol.x, upper.top + tl.h / 2, leftCol.w, tl.h / 2),
+      ],
+      pot: box(rightCol.x, upper.right, rightCol.w, upper.bottom - upper.right),
+      /** Under my partner's glass, which stands at the left of their backs. */
+      board: box(leftCol.x, 118, leftCol.w, above - 118 - 4),
+      free: [box(rightCol.x, upper.right, rightCol.w, above - upper.right - 4)],
+      seats: {
+        top: box(W / 2 - cardWidth.value / 2 - 36, 62, 32, 50),
+        left: box(6, above, 40, glass),
+        right: box(W - 46, above, 40, glass),
+        me: box(4, L.value.height - visibleMain.value - 48, 34, 46),
+      },
+    },
+  }
+})
 
 /** Le dernier pli, en vignette ; une touche l'agrandit. */
 const lastTrickOpen = ref(false)
@@ -181,7 +226,7 @@ const playing = computed(() => session.game?.phase !== 'bidding')
 
 <template>
   <div class="relative h-full overflow-hidden bg-table text-ivory">
-    <TableSurface shape="phone" />
+    <TableSurface shape="phone" :scene="decor.kit ? ambianceScene : undefined" />
 
     <!-- Bandeau : donne, scores -->
     <header class="absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-felt-dark px-3">
@@ -321,6 +366,16 @@ const playing = computed(() => session.game?.phase !== 'bidding')
 
     <!-- Le pli en cours : chaque carte arrive de son joueur, le pli part vers qui le remporte -->
     <div class="absolute left-1/2 -translate-x-1/2" :style="currentTrick">
+      <!-- Where each card of the trick lands, marked in development for the decor's checks -->
+      <template v-if="DEV">
+        <span
+          v-for="spot in spots"
+          :key="`spot-${spot}`"
+          data-trick-spot
+          class="invisible absolute"
+          :style="{ ...trickStyle(spot), width: `${cardWidth}px`, height: `${cardHeight}px` }"
+        ></span>
+      </template>
       <!-- La place où l'on attend une carte : la mienne, ou celle du joueur dont c'est le tour -->
       <span
         v-if="turnSpot"

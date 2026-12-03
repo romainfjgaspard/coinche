@@ -10,24 +10,41 @@
  * `swatch`, a piece of felt filling its box (a thumbnail of the catalogue).
  *
  * Its colours are the ambiance's (`--ambiance-*` in `style.css`); the felt is the decor's,
- * or the one given, drawn as `feltLooks.ts` says (its cloth through `--felt-cloth`).
+ * or the one given, drawn as `feltLooks.ts` says (its cloth through `--felt-cloth`). An
+ * ambiance without a felt lays its own surface, and may reshape the PC table (the casino's
+ * rounded table, its printed line); its objects stand in the free places of the table's
+ * layout, given by the table with the facts of the game (`scene`).
  */
 import { computed } from 'vue'
 import type { FeltId } from '../decor/catalog'
-import { FELT_LOOKS, type Orientation } from '../decor/feltLooks'
+import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
+import type { AmbianceScene } from '../decor/tableScene'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useDecor } from '../stores/decor'
 import BarMatPrint from './BarMatPrint.vue'
 import FootballPitch from './FootballPitch.vue'
 
-const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' | 'swatch'; felt?: FeltId }>()
+const props = defineProps<{
+  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  felt?: FeltId
+  /** What the ambiance's objects stand on and show; absent, no object (the lobby, a thumbnail). */
+  scene?: AmbianceScene
+}>()
 
 const L = useTableLayout()
 const decor = useDecor()
 const px = (n: number) => `${Math.round(n)}px`
 
-/** An ambiance that is its own surface still shows the green until its surface is drawn. */
-const look = computed(() => FELT_LOOKS[props.felt ?? decor.shown.felt ?? 'green'])
+const kit = computed(() => decor.kit)
+/** An ambiance that is its own surface lays it; the green until its kit is loaded or drawn. */
+const look = computed<FeltLook>(() => {
+  const felt = props.felt ?? decor.shown.felt
+  if (felt) return FELT_LOOKS[felt]
+  return kit.value?.surface ?? FELT_LOOKS.green
+})
+/** The PC table's shape: the ambiance's, or today's rounded rectangle. */
+const table = computed(() => (props.felt ? undefined : kit.value?.table))
+const corner = computed(() => (table.value?.corner ?? 44) * L.value.u)
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
 
 /** The print of a bar mat, its suits sized for the shape. */
@@ -42,7 +59,7 @@ const suitSize = computed(() =>
 const pcEdge = computed(() => ({
   outer: 7 * L.value.u,
   inner: 14 * L.value.u,
-  radius: 44 * L.value.u - L.value.rim,
+  radius: corner.value - L.value.rim,
 }))
 
 const cloth = computed(() => ({
@@ -62,7 +79,7 @@ const pcFelt = computed(() =>
         top: px(L.value.felt.y),
         width: px(L.value.felt.w),
         height: px(L.value.felt.h),
-        borderRadius: px(44 * L.value.u),
+        borderRadius: px(corner.value),
         border: `${L.value.rim}px solid var(--color-rim)`,
       }
     : {},
@@ -78,7 +95,14 @@ const pcFelt = computed(() =>
   >
     <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
     <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
-    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+    <div
+      v-if="table && !bar"
+      class="pointer-events-none absolute border-2 border-(--ambiance-stitch)"
+      :style="{ inset: '12px 9px', borderRadius: '46% / 20%' }"
+    ></div>
+    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
+      <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" />
+    </div>
   </div>
   <!-- A flat felt, its wooden rim, its gold edging and stitching -->
   <div
@@ -86,15 +110,22 @@ const pcFelt = computed(() =>
     class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
     :style="pcFelt"
   >
-    <!-- A printed mat has its own border, in place of the stitching -->
+    <!-- A printed mat has its own border, in place of the stitching; a reshaped table, its line -->
     <div
-      v-if="!bar"
+      v-if="table && !bar"
+      class="absolute border-2 border-(--ambiance-stitch)"
+      :style="{ inset: px(table.line * L.u), borderRadius: px(corner - L.rim - table.line * L.u) }"
+    ></div>
+    <div
+      v-else-if="!bar"
       class="absolute border border-dashed border-(--ambiance-stitch)"
       :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
     ></div>
     <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
     <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" :edge="pcEdge" />
-    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
+      <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" />
+    </div>
   </div>
   <!-- The lobby's small table, with its rim -->
   <div

@@ -1,0 +1,172 @@
+/**
+ * The objects of the ambiances keep clear of the game (docs/DECOR.md): in the decor
+ * showcase, for every ambiance, moment and size, no object (`[data-ambiance-object]`)
+ * stands under a card, a place of the trick, a button or a line of text, nor outside the
+ * screen; and nothing on the table moves while a card is played. A panel laid over the
+ * table (`[data-overlay]`: the bidding panel, the count of a deal, a dialog) may hide an
+ * object whole, never half of it.
+ *
+ * No emulator needed: the showcase fills its stores itself. Starts the dev server in
+ * emulator mode when none answers on port 5173.
+ *
+ * AMBIANCES (poker,foyer by default), TABLES (coinche,enculette), SIZES (tel,pc) and
+ * MOMENTS narrow the run; DUMP=1 prints what each screen keeps clear, to place objects.
+ * Exits 1 on the first overlap list that is not empty.
+ */
+import { chromium } from 'playwright'
+
+const URL = 'http://localhost:5173/coinche/'
+const list = (value, fallback) => (value ?? fallback).split(',').filter(Boolean)
+const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer')
+const TABLES = list(process.env.TABLES, 'coinche,enculette')
+const keep = (all, value) => (value ? all.filter((x) => value.split(',').includes(x.name ?? x)) : all)
+const SIZES = keep(
+  [
+    { name: 'tel', width: 390, height: 844 },
+    { name: 'tel-small', width: 360, height: 640 },
+    { name: 'pc', width: 1920, height: 1080 },
+    { name: 'pc-small', width: 1366, height: 768 },
+  ],
+  process.env.SIZES,
+)
+const MOMENTS = {
+  coinche: keep(['lobby', 'bidding', 'play', 'coinche', 'deal-end', 'game-end'], process.env.MOMENTS),
+  enculette: keep(['lobby', 'play', 'deal-end', 'game-end'], process.env.MOMENTS),
+}
+const DUMP = process.env.DUMP === '1'
+const SETTLE_MS = 2500
+/** Two boxes closer than this touch. */
+const MARGIN = 2
+
+let server = null
+if (
+  !(await fetch(URL)
+    .then((r) => r.ok)
+    .catch(() => false))
+) {
+  const { createServer } = await import('vite')
+  server = await createServer({ mode: 'emu', server: { port: 5173, strictPort: true } })
+  await server.listen()
+}
+
+const browser = await chromium.launch()
+const failures = []
+
+/** What a screen keeps clear, and where the objects stand, in page pixels. */
+function measure() {
+  const objectsLayer = '[data-testid="ambiance-objects"]'
+  const box = (r, what) => ({
+    what,
+    x: Math.round(r.left),
+    y: Math.round(r.top),
+    w: Math.round(r.width),
+    h: Math.round(r.height),
+  })
+  const visible = (el) => {
+    const s = getComputedStyle(el)
+    return s.display !== 'none' && s.opacity !== '0'
+  }
+  const overlays = [...document.querySelectorAll('[data-overlay]')]
+  const overlayOf = (el) => overlays.indexOf(el.closest('[data-overlay]'))
+  const kept = []
+  for (const el of document.querySelectorAll('[data-card], [data-trick-spot], button')) {
+    if (el.closest(objectsLayer) || !visible(el)) continue
+    const r = el.getBoundingClientRect()
+    if (r.width && r.height)
+      kept.push({
+        ...box(
+          r,
+          el.dataset.trickSpot !== undefined ? 'trick' : el.dataset.card !== undefined ? 'card' : 'button',
+        ),
+        overlay: overlayOf(el),
+      })
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim() || node.parentElement.closest(objectsLayer)) continue
+    if (node.parentElement.closest('[data-card], button')) continue
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    for (const r of range.getClientRects())
+      if (r.width && r.height)
+        kept.push({
+          ...box(r, `text "${node.textContent.trim().slice(0, 24)}"`),
+          overlay: overlayOf(node.parentElement),
+        })
+  }
+  const objects = [...document.querySelectorAll('[data-ambiance-object]')].map((el) =>
+    box(el.getBoundingClientRect(), el.dataset.ambianceObject),
+  )
+  const panels = overlays.map((el) => box(el.getBoundingClientRect(), 'panel'))
+  return { kept, objects, panels, width: innerWidth, height: innerHeight }
+}
+
+const overlaps = (a, b) =>
+  a.x < b.x + b.w - MARGIN && b.x < a.x + a.w - MARGIN && a.y < b.y + b.h - MARGIN && b.y < a.y + a.h - MARGIN
+
+async function check(ambiance, table, moment, size) {
+  const params = new URLSearchParams({ vitrine: ambiance, moment })
+  if (table === 'enculette') params.set('players', '3')
+  const where = `${ambiance} ${table} ${moment} ${size.name}`
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
+  const page = await ctx.newPage()
+  await page.goto(`${URL}?${params}`, { waitUntil: 'load' })
+  await page.waitForTimeout(SETTLE_MS)
+  const m = await page.evaluate(measure)
+  if (DUMP) {
+    console.log(`\n== ${where}`)
+    for (const k of m.kept)
+      console.log(`  keep ${k.what.padEnd(30)} x ${k.x}..${k.x + k.w}  y ${k.y}..${k.y + k.h}`)
+    for (const o of m.objects)
+      console.log(`  OBJECT ${o.what.padEnd(28)} x ${o.x}..${o.x + o.w}  y ${o.y}..${o.y + o.h}`)
+  }
+  const inside = (o, p) => o.x >= p.x && o.y >= p.y && o.x + o.w <= p.x + p.w && o.y + o.h <= p.y + p.h
+  for (const o of m.objects) {
+    if (o.x < 0 || o.y < 0 || o.x + o.w > m.width || o.y + o.h > m.height)
+      failures.push(`${where}: ${o.what} leaves the screen (${o.x},${o.y} ${o.w}×${o.h})`)
+    const hiddenBy = new Set()
+    m.panels.forEach((p, i) => {
+      if (inside(o, p)) hiddenBy.add(i)
+      else if (overlaps(o, p))
+        failures.push(`${where}: ${o.what} half under a panel (${p.x},${p.y} ${p.w}×${p.h})`)
+    })
+    for (const k of m.kept)
+      if (!hiddenBy.has(k.overlay) && overlaps(o, k))
+        failures.push(`${where}: ${o.what} under ${k.what} (${k.x},${k.y} ${k.w}×${k.h})`)
+  }
+  await ctx.close()
+  return m.objects.length
+}
+
+/** A card played: every object stays where it was, to the pixel. */
+async function stillDuringPlay(ambiance, size) {
+  const where = `${ambiance} card played ${size.name}`
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
+  const page = await ctx.newPage()
+  await page.goto(`${URL}?vitrine=${ambiance}&then=next-card`, { waitUntil: 'load' })
+  await page.waitForTimeout(800)
+  const before = await page.evaluate(measure)
+  await page.waitForTimeout(SETTLE_MS)
+  const after = await page.evaluate(measure)
+  const key = (o) => `${o.what} ${o.x},${o.y} ${o.w}×${o.h}`
+  const a = before.objects.map(key).join('\n')
+  const b = after.objects.map(key).join('\n')
+  if (a !== b) failures.push(`${where}: objects moved\n${a}\n→\n${b}`)
+  if (!before.objects.length) failures.push(`${where}: no object to watch`)
+  await ctx.close()
+}
+
+let n = 0
+for (const ambiance of AMBIANCES) {
+  for (const size of SIZES) {
+    for (const table of TABLES)
+      for (const moment of MOMENTS[table]) n += await check(ambiance, table, moment, size)
+    if (TABLES.includes('coinche')) await stillDuringPlay(ambiance, size)
+  }
+}
+
+console.log(`${n} objects checked`)
+console.log(failures.length ? `failures:\n${failures.join('\n')}` : 'failures: none')
+await browser.close()
+await server?.close()
+process.exit(failures.length ? 1 : 0)

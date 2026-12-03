@@ -25,6 +25,8 @@ import { useTableLayout } from '../composables/useTableLayout'
 import { type Vector, useTrickMotion } from '../composables/useTrickMotion'
 import SuitBadge from './SuitBadge.vue'
 import TableSurface from './TableSurface.vue'
+import { useDecor } from '../stores/decor'
+import type { AmbianceScene, Box } from '../decor/tableScene'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
 
@@ -45,8 +47,12 @@ const {
   isActive,
   lastBid,
   beloteOf,
+  ambianceFacts,
 } = useTableState()
 const L = useTableLayout()
+const decor = useDecor()
+/** How far the blocks near the corners stand in, on a table whose corners are rounder. */
+const inset = computed(() => Math.round((decor.kit?.table?.blockInset ?? 0) * L.value.u))
 
 const px = (n: number) => `${n}px`
 
@@ -75,6 +81,7 @@ const trickPos = computed(() => {
   >
 })
 const spots: Spot[] = ['top', 'left', 'right', 'me']
+const DEV = import.meta.env.DEV
 
 /** D'où vient chaque carte : de la main de son joueur, autour du tapis. */
 const origins = computed<Record<Spot, Vector>>(() => {
@@ -101,6 +108,54 @@ const hovered = ref<Card | null>(null)
 const bidsVisible = ref(false)
 /** La carte survolée se soulève en entier, et passe devant ses voisines. */
 const lift = computed(() => L.value.cardH - L.value.handVisible + Math.round(10 * L.value.u))
+
+/**
+ * The free places of the felt for the ambiance's objects (docs/DECOR.md), inside its rim:
+ * around the trick's cross, clear of the contract (top left), the last trick and the
+ * tricks won (bottom right), the bidding panel in the middle, and a place in front of each
+ * player.
+ */
+const ambianceScene = computed<AmbianceScene>(() => {
+  const l = L.value
+  const u = l.u
+  const fw = l.felt.w - 2 * l.rim
+  const fh = l.felt.h - 2 * l.rim
+  const tw = l.trickW
+  const th = Math.round(tw * 1.44)
+  const cx = fw / 2
+  const cy = fh / 2
+  const crossLeft = cx - Math.round(tw * 1.06) - tw / 2
+  const crossRight = cx + Math.round(tw * 1.06) + tw / 2
+  const edge = 28 * u + inset.value
+  const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
+  const column = crossLeft - 20 * u - edge
+  /** Under the contract (and the bidding history, as tall as four rounds of bids). */
+  const underContract = 24 * u + 300 * l.t
+  const lower = fh * 0.66
+  /** The bidding panel lies over the middle of the felt, from its top. */
+  const panelLeft = cx - 290 * l.t
+  const glass = { w: 70 * u, h: 92 * u }
+  const topRight = box(crossRight + 20 * u, 24 * u, fw - edge - crossRight - 20 * u, 200 * u)
+  /** My glass, at the foot of the felt, clear of the bidding panel too. */
+  const mine = box(panelLeft - 10 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h)
+  const bottomLeft = box(edge, lower, Math.min(column, mine.x - 10 * u - edge), fh - 24 * u - lower)
+  return {
+    facts: ambianceFacts.value,
+    spots: {
+      unit: u,
+      sides: [bottomLeft, topRight],
+      pot: box(edge, underContract, column, lower - underContract),
+      board: topRight,
+      free: [bottomLeft],
+      seats: {
+        me: mine,
+        top: box(panelLeft - 10 * u - glass.w, 8 * u, glass.w, glass.h),
+        left: box(16 * u, cy + 30 * u, glass.w, glass.h),
+        right: box(fw - 16 * u - glass.w, cy - glass.h / 2 - th / 2, glass.w, glass.h),
+      },
+    },
+  }
+})
 
 const teams = computed(() => [
   { label: 'Nous', count: session.trickCounts[session.myTeam], color: 'text-gold' },
@@ -164,14 +219,14 @@ const teams = computed(() => [
       </div>
     </header>
 
-    <TableSurface shape="pc" />
+    <TableSurface shape="pc" :scene="decor.kit ? ambianceScene : undefined" />
 
     <!-- Contrat, en haut à gauche du tapis -->
     <div
       v-if="contract"
       class="absolute"
       :style="{
-        left: px(L.felt.x + L.rim + Math.round(28 * L.u)),
+        left: px(L.felt.x + L.rim + Math.round(28 * L.u) + inset),
         top: px(L.felt.y + L.rim + Math.round(24 * L.u)),
       }"
     >
@@ -213,7 +268,7 @@ const teams = computed(() => [
       v-if="session.play"
       class="absolute"
       :style="{
-        right: px(L.width - (L.felt.x + L.felt.w) + L.rim + Math.round(28 * L.u)),
+        right: px(L.width - (L.felt.x + L.felt.w) + L.rim + Math.round(28 * L.u) + inset),
         bottom: px(L.height - (L.felt.y + L.felt.h) + L.rim + Math.round(22 * L.u)),
       }"
     >
@@ -314,6 +369,16 @@ const teams = computed(() => [
       :style="{ ...trickPos[turnSpot], width: px(L.trickW), height: px(Math.round(L.trickW * 1.44)) }"
     ></span>
 
+    <!-- Where each card of the trick lands, marked in development for the decor's checks -->
+    <template v-if="DEV">
+      <span
+        v-for="spot in spots"
+        :key="`spot-${spot}`"
+        data-trick-spot
+        class="invisible absolute"
+        :style="{ ...trickPos[spot], width: px(L.trickW), height: px(Math.round(L.trickW * 1.44)) }"
+      ></span>
+    </template>
     <!-- Le pli : chaque carte arrive de son joueur, et le pli part vers qui le remporte -->
     <template v-for="spot in spots" :key="spot">
       <Transition
@@ -362,7 +427,7 @@ const teams = computed(() => [
       v-if="session.game?.phase === 'bidding'"
       class="absolute z-30"
       :style="{
-        left: px(L.felt.x + L.rim + Math.round(28 * L.u)),
+        left: px(L.felt.x + L.rim + Math.round(28 * L.u) + inset),
         top: px(L.felt.y + L.rim + Math.round(24 * L.u)),
       }"
     >

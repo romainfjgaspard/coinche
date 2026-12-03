@@ -72,6 +72,7 @@ function cancelAndLeave(): void {
     <!-- Le décompte de la donne, la fin de partie : par-dessus le tapis -->
     <div
       v-if="showResult && lastDeal"
+      data-overlay
       class="absolute inset-0 z-40 flex items-center justify-center bg-black/35 px-4"
     >
       <section class="w-full max-w-md rounded-2xl border border-gold/30 bg-felt-dark p-4 shadow-2xl">

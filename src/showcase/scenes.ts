@@ -26,7 +26,9 @@ import {
   scoreDeal as encScoreDeal,
   winnersOf,
 } from '../enculette/engine'
-import type { Moment } from './address'
+import { type Moment, TRANSITIONS, type Transition } from './address'
+
+export { TRANSITIONS }
 
 /** A code no real game can have: real codes leave out the I and the O. */
 export const SHOWCASE_CODE = 'VITR'
@@ -230,7 +232,16 @@ function countDeal(
   return r.scores
 }
 
-export function coincheScene(moment: Moment): CoincheScene {
+/** A deal of the showcase, built step by step through the engine. */
+function dealScene(
+  at: { dealNumber: number; scores: [number, number] },
+  step:
+    | { bids: BiddingEntry[] }
+    | { cards: number }
+    | { counted: true; over?: boolean }
+    | { surcoinche: true }
+    | { nextDeal: true },
+): CoincheScene {
   const journal = new Journal()
   created(journal)
   const scene = (game: Partial<GameDoc>, hand: Card[]): CoincheScene => ({
@@ -240,30 +251,34 @@ export function coincheScene(moment: Moment): CoincheScene {
     events: journal.events,
     hand,
   })
-  if (moment === 'lobby') return scene({}, [])
-
-  const at = moment === 'game-end' ? LAST_DEAL : MID_GAME
   journal.add({ type: 'deal_started', dealNumber: at.dealNumber, dealer: DEALER, cut: 16 })
   const base = { dealNumber: at.dealNumber, scores: at.scores }
-  if (moment === 'bidding' || moment === 'coinche') {
-    speak(journal, BIDS[moment])
+  if ('bids' in step) {
+    speak(journal, step.bids)
     return scene({ ...base, phase: 'bidding' }, HANDS[ME])
+  }
+  if ('surcoinche' in step) {
+    speak(journal, [...BIDS.coinche, { kind: 'surcoinche', player: ME }])
+    return scene({ ...base, phase: 'playing' }, HANDS[ME])
   }
 
   const contract = speak(journal, BIDS.contract)
   if (contract.status !== 'contract' || !contract.trump) throw new Error('The showcase deal has no contract')
   const trump = contract.trump
-  if (moment === 'play') {
-    const { hands } = lay(journal, trump, HALF_TRICK)
+  if ('cards' in step) {
+    const { hands } = lay(journal, trump, step.cards)
     return scene({ ...base, phase: 'playing' }, hands[ME])
   }
 
   const { state } = lay(journal, trump, CARDS.length)
   const dealScores = countDeal(journal, at.dealNumber, state, { ...contract, trump })
   const scores: [number, number] = [at.scores[0] + dealScores[0], at.scores[1] + dealScores[1]]
-  if (moment === 'deal-end') {
-    return scene({ ...base, phase: 'scoring', scores, dealer: nextPlayer(DEALER, SEATING) }, [])
+  const next = nextPlayer(DEALER, SEATING)
+  if ('nextDeal' in step) {
+    journal.add({ type: 'deal_started', dealNumber: at.dealNumber + 1, dealer: next, cut: 12 })
+    return scene({ dealNumber: at.dealNumber + 1, scores, phase: 'bidding', dealer: next }, HANDS[ME])
   }
+  if (!step.over) return scene({ ...base, phase: 'scoring', scores, dealer: next }, [])
   journal.add({
     type: 'game_over',
     scores,
@@ -271,6 +286,40 @@ export function coincheScene(moment: Moment): CoincheScene {
     deals: at.dealNumber,
   })
   return scene({ ...base, phase: 'finished', scores }, [])
+}
+
+export function coincheScene(moment: Moment): CoincheScene {
+  if (moment === 'lobby') {
+    const journal = new Journal()
+    created(journal)
+    return {
+      code: SHOWCASE_CODE,
+      playerId: ME,
+      game: gameDoc({ eventSeq: journal.events.length }),
+      events: journal.events,
+      hand: [],
+    }
+  }
+  const at = moment === 'game-end' ? LAST_DEAL : MID_GAME
+  if (moment === 'bidding' || moment === 'coinche') return dealScene(at, { bids: BIDS[moment] })
+  if (moment === 'play') return dealScene(at, { cards: HALF_TRICK })
+  return dealScene(at, { counted: true, over: moment === 'game-end' })
+}
+
+/** The scene before a change, and the scene after it, at the coinche table. */
+export function transitionScenes(then: Transition): [CoincheScene, CoincheScene] {
+  switch (then) {
+    case 'next-card':
+      return [dealScene(MID_GAME, { cards: HALF_TRICK }), dealScene(MID_GAME, { cards: HALF_TRICK + 1 })]
+    case 'coinche':
+      return [dealScene(MID_GAME, { bids: BIDS.coinche.slice(0, -1) }), coincheScene('coinche')]
+    case 'surcoinche':
+      return [coincheScene('coinche'), dealScene(MID_GAME, { surcoinche: true })]
+    case 'deal-end':
+      return [dealScene(MID_GAME, { cards: CARDS.length - 1 }), coincheScene('deal-end')]
+    case 'next-deal':
+      return [coincheScene('deal-end'), dealScene(MID_GAME, { nextDeal: true })]
+  }
 }
 
 // ——— The enculette ——————————————————————————————————————————————————————————————
