@@ -45,6 +45,7 @@ const ART_BASE = {
   glucksmann: '#262a44',
   melenchon: '#37202c',
   antifascisti: '#f6f4ef',
+  marianne: '#13254a',
 } as const
 type Art = keyof typeof ART_BASE
 

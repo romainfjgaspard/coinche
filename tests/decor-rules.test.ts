@@ -1,7 +1,7 @@
 /**
  * The Firestore rules of the table's shared decor (docs/DECOR.md), on the emulator: a
  * document apart from the game (`games/{code}/decor/current`, the enculette's, the named
- * table's), read and written by a seated player only, with five fields and nothing else.
+ * table's), read and written by a seated player only, with five fields (and a deck) only.
  *
  * Run: npm run test:rules
  */
@@ -124,6 +124,16 @@ describe("the game's decor", () => {
     await assertFails(setDoc(gameDecor(db), choice('roux', { back: '' })))
     await assertFails(setDoc(gameDecor(db), choice('roux', { back: 7 })))
     await assertFails(setDoc(gameDecor(db), choice('roux', { at: new Date(2020, 0, 1) })))
+  })
+
+  it('takes a deck, checked like the other ids, and still takes a decor without one', async () => {
+    const db = as(UID.roux)
+    await assertSucceeds(setDoc(gameDecor(db), choice('roux', { deck: 'presidentiel' })))
+    await assertSucceeds(setDoc(gameDecor(db), choice('roux')))
+    await assertFails(setDoc(gameDecor(db), choice('roux', { deck: 'Présidentiel' })))
+    await assertFails(setDoc(gameDecor(db), choice('roux', { deck: 3 })))
+    await assertSucceeds(setDoc(encDecor(as(UID.viv)), choice('viv', { deck: 'presidentiel' })))
+    await assertSucceeds(setDoc(tableDecor(as(UID.romain)), choice('romain', { deck: 'presidentiel' })))
   })
 
   it('takes an id the catalogue does not know yet: the pattern decides, not a list', async () => {

@@ -208,6 +208,10 @@
           "target": "stay"
         },
         {
+          "click": "[data-decor-deck=\"presidentiel\"]",
+          "target": "stay"
+        },
+        {
           "click": "[data-decor-back=\"blue-lattice\"]",
           "target": "stay"
         },

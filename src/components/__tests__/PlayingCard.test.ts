@@ -1,40 +1,44 @@
 // @vitest-environment happy-dom
 /**
- * La carte : ce qui a été corrigé à l'œil doit le rester.
- * Chaque test fige un défaut réellement vu à l'écran (24/09/2026).
+ * The card: what was fixed by eye must stay fixed. Each test pins a flaw really seen on
+ * screen; the last ones, the cards of a pictured deck (docs/DECOR.md).
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import PlayingCard from '../PlayingCard.vue'
+import { useDecor } from '../../stores/decor'
 import { courtCrop } from '../../game/display'
 import type { Card } from '../../game/cards'
 
 describe('PlayingCard', () => {
-  it("une figure n'ajoute pas d'index : l'illustration porte déjà les siens", () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('a court card adds no index: its picture carries its own', () => {
     const w = mount(PlayingCard, { props: { card: 'Kh', width: 120 } })
     expect(w.find('img').exists()).toBe(true)
-    // Les index dessinés en CSS contiennent la lettre du rang : aucun ici.
+    // The indices drawn in CSS hold the rank's letter: none here.
     expect(w.text()).not.toContain('R')
   })
 
-  it("l'illustration déborde du cadre pour cacher son propre contour de carte", () => {
+  it('the picture overflows the card to hide its own drawn outline', () => {
     const img = mount(PlayingCard, { props: { card: 'Qs', width: 120 } }).find('img')
-    // Recadrée figure par figure (courtCrop) : plus large que la carte, pour que le
-    // contour dessiné dans l'image tombe hors du cadre.
+    // Cut court card by court card (courtCrop): wider than the card, so that the outline
+    // drawn in the picture falls outside it.
     const crop = courtCrop('Qs')!
     expect(img.attributes('style')).toContain(`width: ${crop.width}`)
     expect(parseFloat(crop.width)).toBeGreaterThan(100)
     expect(img.attributes('decoding')).toBe('sync')
   })
 
-  it('une carte à points porte ses quatre index et le bon nombre de pointes', () => {
+  it('a pip card carries its four indices and the right number of pips', () => {
     const w = mount(PlayingCard, { props: { card: '9d', width: 120 } })
     expect(w.find('img').exists()).toBe(false)
-    // Les symboles sont des tracés vectoriels, ceux des figures : 4 index + 9 pointes.
+    // The signs are vector paths, the court cards': 4 indices + 9 pips.
     expect(w.findAll('svg')).toHaveLength(13)
   })
 
-  it('les pointes du centre dominent nettement celles des index', () => {
+  it("the central pips clearly outsize the indices'", () => {
     const w = mount(PlayingCard, { props: { card: '7s', width: 100 } })
     const sizes = w
       .findAll('svg')
@@ -45,7 +49,7 @@ describe('PlayingCard', () => {
     expect(tip).toBeGreaterThanOrEqual(index * 1.8)
   })
 
-  it("les pointes ont la même taille du 7 au 10 ; seul l'as porte un grand symbole", () => {
+  it('the pips keep the same size from 7 to 10; only the ace carries a large sign', () => {
     const tip = (card: Card) => {
       const sizes = mount(PlayingCard, { props: { card, width: 120 } })
         .findAll('svg')
@@ -57,25 +61,25 @@ describe('PlayingCard', () => {
     expect(tip('As')).toBeGreaterThan(sizes[0] * 1.5)
   })
 
-  it('le symbole des cartes à points est celui des figures, pas un caractère de police', () => {
+  it("a pip card's sign is a drawn path, not a font character", () => {
     const w = mount(PlayingCard, { props: { card: '8h', width: 100 } })
     expect(w.text()).not.toContain('♥')
   })
 
-  it('une carte injouable reçoit un voile opaque, pas de la transparence', () => {
+  it('a card that cannot be played gets an opaque veil, not transparency', () => {
     const w = mount(PlayingCard, { props: { card: '8c', width: 100, dimmed: true } })
     expect(w.attributes('class')).not.toContain('opacity-')
     expect(w.find('[class*="bg-[#0c2a20]"]').exists()).toBe(true)
   })
 
-  it("l'atout est encadré tout autour, pas seulement en tête", () => {
+  it('a trump is framed all around, not only at the top', () => {
     const w = mount(PlayingCard, { props: { card: 'Jh', width: 100, trump: true } })
     const frame = w.findAll('span').find((s) => s.attributes('style')?.includes('inset 0 0 0'))
     expect(frame).toBeDefined()
     expect(frame!.classes()).toContain('inset-0')
   })
 
-  it('seule une carte jouable est un bouton, avec un libellé explicite', () => {
+  it('only a playable card is a button, with an explicit label', () => {
     const playable = mount(PlayingCard, { props: { card: 'Ah', clickable: true } })
     expect(playable.element.tagName).toBe('BUTTON')
     expect(playable.attributes('aria-label')).toBe('Jouer le as de cœur')
@@ -83,12 +87,50 @@ describe('PlayingCard', () => {
     expect(placedCard.element.tagName).toBe('DIV')
   })
 
-  it('un clic sur une carte jouable la joue, pas sur une carte posée', async () => {
+  it('a click plays a playable card, not a card laid down', async () => {
     const playable = mount(PlayingCard, { props: { card: '10c', clickable: true } })
     await playable.trigger('click')
     expect(playable.emitted('select')).toEqual([['10c']])
     const placedCard = mount(PlayingCard, { props: { card: '10c' } })
     await placedCard.trigger('click')
     expect(placedCard.emitted('select')).toBeUndefined()
+  })
+
+  it("draws every card of the table's pictured deck as its whole picture, on the deck's paper", () => {
+    useDecor().impose({ deck: 'presidentiel' })
+    for (const [card, file] of [
+      ['Kh', 'king-hearts'],
+      ['7s', '7-spades'],
+      ['Ad', 'ace-diamonds'],
+    ] as const) {
+      const w = mount(PlayingCard, { props: { card, width: 100 } })
+      const img = w.find('img')
+      expect(img.attributes('src')).toMatch(new RegExp(`cards/presidentiel/${file}\\.webp$`))
+      expect(img.classes()).toContain('inset-0')
+      expect(w.findAll('svg')).toHaveLength(0)
+      expect(w.attributes('style')).toContain('background-color: #f8f0e4')
+    }
+  })
+
+  it('as a thumbnail, keeps the picture of a court card but draws a pip card in large', () => {
+    useDecor().impose({ deck: 'presidentiel' })
+    expect(
+      mount(PlayingCard, { props: { card: 'Qs', width: 30 } })
+        .find('img')
+        .attributes('src'),
+    ).toContain('presidentiel/queen-spades')
+    const pip = mount(PlayingCard, { props: { card: '9c', width: 30 } })
+    expect(pip.find('img').exists()).toBe(false)
+    expect(pip.text()).toContain('9')
+  })
+
+  it('draws the deck it is given, whatever the table plays', () => {
+    const w = mount(PlayingCard, { props: { card: 'Jd', width: 40, deck: 'presidentiel' } })
+    expect(w.find('img').attributes('src')).toContain('presidentiel/jack-diamonds')
+    expect(
+      mount(PlayingCard, { props: { card: 'Jd', width: 40 } })
+        .find('img')
+        .attributes('src'),
+    ).toContain('Jack_of_diamonds_fr.svg')
   })
 })

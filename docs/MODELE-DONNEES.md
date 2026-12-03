@@ -33,7 +33,7 @@ parties/{code}                l'état courant (GameDoc)
   analyses/{numero}           { judged, version, by, at } : l'analyse carte par carte d'une
                               donne, calculée une fois par un joueur, lue par les quatre
                               (par tout connecté une fois la partie finie)
-  decor/current               { ambiance, felt, back, by, at } : le décor de la table, choisi
+  decor/current               { ambiance, felt, deck, back, by, at } : le décor de la table, choisi
                               par n'importe quel joueur assis, lu par les joueurs assis ;
                               à part du document de partie (docs/DECOR.md)
 
@@ -41,7 +41,7 @@ archives/{code}               le condensé de fin de partie, écrit une fois, ja
 
 tables/{nom}                  { current, updatedAt } : une table nommée (lien fixe « ?table=potes »)
                               et sa partie en cours ; pointée sur chaque nouvelle partie
-  decor/current               { ambiance, felt, back, by, at } : le dernier décor choisi à la
+  decor/current               { ambiance, felt, deck, back, by, at } : le dernier décor choisi à la
                               table, d'où part une partie créée depuis l'accueil sur elle ;
                               lu et écrit par un joueur assis à sa partie en cours
 

@@ -10,3 +10,7 @@ de **David Bellot** — Berkeley, CA, USA, récupérées depuis Wikimedia Common
 Les autres rangs (7, 8, 9, 10, as) ne sont pas des images : ils sont dessinés
 en CSS à partir de la disposition classique des pointes. C'est d'ailleurs ainsi
 qu'un vrai jeu est fabriqué — seules les figures sont illustrées.
+
+# Le jeu « Présidentiel » (`presidentiel/`)
+
+Les 32 cartes (`presidentiel/*.webp`) et leur dos (`../portraits/marianne-card.webp`) ont été générées par Romain avec ChatGPT, le 03/12/2026 : les figures sont des personnalités politiques françaises en caricature, pour rire entre amis. Recoupées et converties en WebP par l'app (docs/DECOR.md, « Les jeux de cartes »). Aucune licence de réutilisation n'est donnée : Romain les publie en connaissance de cause, comme les portraits des tapis et des dos (`public/portraits/LICENCE.md`).

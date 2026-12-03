@@ -125,7 +125,7 @@ describe('the table decor store', () => {
     session.tableName = 'potes'
     listeners.get('games/ABCD')!({ ...foyer, back: 'art-deco' }, server)
     await table.choose({ ambiance: 'poker' })
-    const choice = { ambiance: 'poker', felt: 'green', back: 'art-deco' }
+    const choice = { ambiance: 'poker', felt: 'green', deck: 'classic', back: 'art-deco' }
     expect(writes).toEqual([
       { home: { kind: 'games', id: 'ABCD' }, choice, by: 'benel' },
       { home: { kind: 'tables', id: 'potes' }, choice, by: 'benel' },

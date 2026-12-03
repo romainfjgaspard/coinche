@@ -1,8 +1,9 @@
 /**
- * The decor of a table: three settings that combine freely (docs/DECOR.md).
+ * The decor of a table: four settings that combine freely (docs/DECOR.md).
  *
  * - the ambiance sets the whole theme of the game, and the surface of the table;
  * - the felt is laid on the table in the ambiances that have one (Classic and Poker);
+ * - the deck draws the faces of the cards, all 32 of them;
  * - the back is printed on every card seen from behind.
  *
  * Pure: the catalogue, and how a decor read from anywhere (an address, a document written
@@ -35,6 +36,8 @@ export type BackId =
   | 'glucksmann'
   | 'melenchon'
   | 'antifascisti'
+  | 'marianne'
+export type DeckId = 'classic' | 'presidentiel'
 /**
  * The backs an ambiance draws for itself, shown by "matching the ambiance": they are never
  * chosen apart, so they are not in `BACKS`.
@@ -71,6 +74,13 @@ export interface Back {
   fun: boolean
 }
 
+export interface Deck {
+  id: DeckId
+  label: string
+  /** The back "matching" shows with this deck, before the ambiance's; null: the ambiance's. */
+  ownBack: BackId | null
+}
+
 export const AMBIANCES: readonly Ambiance[] = [
   { id: 'classic', label: 'Classique', hasFelt: true, ownBack: 'red-lattice', drawn: true },
   { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino', drawn: true },
@@ -99,7 +109,7 @@ export const FELTS: readonly Felt[] = [
 ]
 
 export const BACKS: readonly Back[] = [
-  { id: 'matching', label: "Assorti à l'ambiance", fun: false },
+  { id: 'matching', label: 'Assorti', fun: false },
   { id: 'red-lattice', label: 'Treillis rouge', fun: false },
   { id: 'blue-lattice', label: 'Treillis bleu', fun: false },
   { id: 'art-deco', label: 'Rosace art déco', fun: false },
@@ -107,17 +117,36 @@ export const BACKS: readonly Back[] = [
   { id: 'glucksmann', label: 'Glucksmann', fun: true },
   { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
+  { id: 'marianne', label: 'Marianne', fun: true },
+]
+
+/**
+ * The decks: Classic is drawn by the app (the French portrait for the court cards); the
+ * others are 32 pictures each, `public/cards/<deck>/`, loaded only when chosen.
+ */
+export const DECKS: readonly Deck[] = [
+  { id: 'classic', label: 'Classique', ownBack: null },
+  { id: 'presidentiel', label: 'Présidentiel', ownBack: 'marianne' },
 ]
 
 /** A decor as chosen by the table. */
 export interface Decor {
   ambiance: AmbianceId
   felt: FeltId
+  deck: DeckId
   back: BackId
 }
 
-/** Today's table: Classic, the green felt, the back matching the ambiance (the red lattice). */
-export const CLASSIC_DECOR: Readonly<Decor> = { ambiance: 'classic', felt: 'green', back: 'matching' }
+/**
+ * Today's table: Classic, the green felt, the Classic deck, the back matching the
+ * ambiance (the red lattice).
+ */
+export const CLASSIC_DECOR: Readonly<Decor> = {
+  ambiance: 'classic',
+  felt: 'green',
+  deck: 'classic',
+  back: 'matching',
+}
 
 /** What the screen draws. */
 export interface ShownDecor {
@@ -126,7 +155,11 @@ export interface ShownDecor {
   ambiance: AmbianceId
   /** The felt laid on the table; null in an ambiance that is its own surface. */
   felt: FeltId | null
-  /** The back of the cards; `matching` left while the ambiance's own back is not drawn yet. */
+  deck: DeckId
+  /**
+   * The back of the cards: "matching" shows the deck's own back, or else the ambiance's;
+   * `matching` left while the ambiance's own back is not drawn yet.
+   */
   back: DrawnBackId
 }
 
@@ -137,6 +170,7 @@ export interface DecorContext {
 }
 
 export const ambianceOf = (id: AmbianceId): Ambiance => AMBIANCES.find((a) => a.id === id)!
+export const deckOf = (id: DeckId): Deck => DECKS.find((d) => d.id === id)!
 
 const known = <T extends string>(list: readonly { id: T }[], value: unknown): T | null =>
   list.find((x) => x.id === value)?.id ?? null
@@ -146,7 +180,7 @@ const known = <T extends string>(list: readonly { id: T }[], value: unknown): T 
  * catalogue, a typo in an address) falls back to Classic's, and so does an ambiance not
  * drawn yet; the felt is kept in an ambiance without one, so that it comes back on
  * leaving it; the back printing the table's name falls back to the matching one when the
- * game has no named table.
+ * game has no named table. A decor written before the decks existed has the Classic deck.
  */
 export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
   const fields = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
@@ -156,13 +190,15 @@ export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
       fields.ambiance,
     ) ?? CLASSIC_DECOR.ambiance
   const felt = known(FELTS, fields.felt) ?? CLASSIC_DECOR.felt
+  const deck = known(DECKS, fields.deck) ?? CLASSIC_DECOR.deck
   const wanted = known(BACKS, fields.back) ?? CLASSIC_DECOR.back
   const back = wanted === 'table-name' && !context.namedTable ? CLASSIC_DECOR.back : wanted
   const a = ambianceOf(ambiance)
   return {
-    choice: { ambiance, felt, back },
+    choice: { ambiance, felt, deck, back },
     ambiance,
     felt: a.hasFelt ? felt : null,
-    back: back === 'matching' ? (a.ownBack ?? 'matching') : back,
+    deck,
+    back: back === 'matching' ? (deckOf(deck).ownBack ?? a.ownBack ?? 'matching') : back,
   }
 }

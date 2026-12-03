@@ -1,6 +1,6 @@
 /**
  * The showcase's address: `?vitrine=<ambiance>&moment=<moment>`, and optionally
- * `&felt=<felt>`, `&back=<back>`, `&players=3` for the enculette; `?vitrine=catalogue`
+ * `&felt=<felt>`, `&deck=<deck>`, `&back=<back>`, `&players=3` for the enculette; `?vitrine=catalogue`
  * shows every felt and every back at once; `&then=<change>` plays a change out, from the
  * moment just before it; `&strike=<coinche|surcoinche>` plays the coinche's strike on the
  * table again, a moment after opening (docs/DECOR.md).
@@ -40,6 +40,7 @@ export const ENCULETTE_MOMENTS: readonly Moment[] = ['lobby', 'play', 'deal-end'
 export interface ShowcaseRequest {
   ambiance: string
   felt: string | null
+  deck: string | null
   back: string | null
   moment: Moment
   /** 3: the enculette's table; 4: the coinche's. */
@@ -68,6 +69,7 @@ export function readShowcaseAddress(search: string): ShowcaseRequest {
   return {
     ambiance: params.get('vitrine') ?? '',
     felt: params.get('felt'),
+    deck: params.get('deck'),
     back: params.get('back'),
     moment: moments.find((m) => m === asked) ?? DEFAULT_MOMENT,
     players,

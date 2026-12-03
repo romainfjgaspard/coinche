@@ -51,6 +51,8 @@ export async function copyDecor(
     ambiance: raw.ambiance,
     felt: raw.felt,
     back: raw.back,
+    // A decor written before the decks existed has none: the Classic deck, by resolution.
+    ...(raw.deck === undefined ? {} : { deck: raw.deck }),
     by,
     at: serverTimestamp(),
   })
