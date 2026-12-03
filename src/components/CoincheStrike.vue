@@ -224,7 +224,12 @@ onBeforeUnmount(() => {
             opacity: 0,
           }"
         >
-          <!-- The fist, knuckles up, its cuff and sleeve below; the knuckles at the middle of the box -->
+          <!--
+            The fist seen from above as it strikes, little finger down: the back of the hand,
+            its knuckles in a row at the far end, the thumb folded along its side, the fingers
+            curled under it out of sight; its cuff and sleeve below; the knuckles at the
+            middle of the box.
+          -->
           <svg
             viewBox="0 0 100 140"
             class="absolute inset-x-0 overflow-visible drop-shadow-[0_6px_6px_rgba(0,0,0,.45)]"
@@ -242,29 +247,39 @@ onBeforeUnmount(() => {
               stroke="#4a3426"
               stroke-width="2"
             />
+            <!-- The thumb, folded along the side of the hand, its tip forward by the first knuckle -->
             <path
-              d="M26 94 C21 74 20 52 26 36 L74 36 C80 52 79 74 74 94 Z"
+              d="M27 76 C17 72 12 56 14 44 C15 35 21 30 27 33 C32 37 33 52 31 66 Z"
+              fill="#e2a982"
+              stroke="#4a3426"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M16 43 C16 37 20 34 24 36 C26 39 25 44 21 46 C18 47 16 46 16 43 Z"
+              fill="#f3d2bb"
+              stroke="#b97f5b"
+              stroke-width="1.5"
+            />
+            <!-- The back of the hand, its outline rising in four knuckles -->
+            <path
+              d="M30 96 C25 82 22 66 23 50 C23 38 25 30 30 26 Q33 17 41 18 Q47 11 53 16 Q60 11 66 18 Q74 18 75 27 C79 34 80 42 79 52 C78 68 75 82 70 96 Z"
               fill="#e8b28a"
               stroke="#4a3426"
               stroke-width="2.5"
               stroke-linejoin="round"
             />
-            <g fill="#efbd96" stroke="#4a3426" stroke-width="2.5">
-              <rect x="23" y="16" width="14" height="30" rx="7" />
-              <rect x="36" y="10" width="14" height="34" rx="7" />
-              <rect x="49" y="10" width="14" height="34" rx="7" />
-              <rect x="62" y="15" width="14" height="30" rx="7" />
+            <!-- Light on the knuckles, and the tendons running back to the wrist -->
+            <g fill="#f6cdaa">
+              <ellipse cx="36" cy="25" rx="5" ry="3.5" />
+              <ellipse cx="47" cy="21" rx="5" ry="3.5" />
+              <ellipse cx="59" cy="21" rx="5" ry="3.5" />
+              <ellipse cx="69" cy="26" rx="4.5" ry="3.2" />
             </g>
-            <g stroke="#b97f5b" stroke-width="2" stroke-linecap="round" fill="none">
-              <path d="M27 25 h6 M40 20 h6 M53 20 h6 M66 24 h6" />
+            <g stroke="#d39b74" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.6">
+              <path d="M46 32 C47 46 48 58 48 70" />
+              <path d="M59 32 C58 46 56 58 55 70" />
             </g>
-            <path
-              d="M24 64 C31 52 47 49 58 55 C63 58 61 66 54 67 C45 68 35 70 28 77 Z"
-              fill="#dba27a"
-              stroke="#4a3426"
-              stroke-width="2.5"
-              stroke-linejoin="round"
-            />
           </svg>
         </div>
       </template>
