@@ -6,7 +6,7 @@ La table prend l'allure que la tablée choisit : trois réglages indépendants, 
 - **Le tapis** se pose sur la table dans les ambiances qui en ont un (Classique et Poker) ; les autres sont leur propre surface.
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, seul le **Classique** a un rendu : c'est la table d'avant le décor, à l'identique. Les autres entrées existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
+Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **sept tapis et les sept dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -36,6 +36,34 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 - **« Assorti à l'ambiance »** devient le dos propre de l'ambiance quand le catalogue l'a (le treillis rouge en Classique) ; sinon `back` reste `matching`, et le dos de l'ambiance se dessine à part.
 
 Les tests sont dans `src/decor/__tests__/catalog.test.ts`.
+
+## Les tapis (`src/decor/feltLooks.ts`)
+
+Chaque tapis est une toile (sa couleur, donnée à `--felt-cloth` sur la surface) et des calques posés dessus, en fonds CSS : illustration à plat, ombres douces, grain léger. Les grains (gazon, pelage, voile du ciel, paillettes d'or) sont des filtres SVG (`feTurbulence`, raccordés par `stitchTiles`) dans une petite tuile, une image que le navigateur rastérise une fois et répète : jamais un filtre recalculé sur tout l'écran. Les taches et les étoiles sont tirées au sort avec une graine fixe : les mêmes sur chaque écran.
+
+| Tapis | Toile | Par-dessus |
+| --- | --- | --- |
+| `green` | celle de l'ambiance (`#15583f` en Classique) | le tissage fin d'aujourd'hui, à l'identique |
+| `burgundy`, `midnight` | `#5a1a25`, `#172747` | le même tissage |
+| `black-gold` | `#14130f` | le tissage, un reflet doré, des paillettes d'or (grain) |
+| `football` | `#2c7436` | l'herbe (grain), les bandes de tonte, les lignes du terrain (`FootballPitch.vue`) |
+| `leopard` | `#74501f` | le pelage (grain), des rosettes et des taches sur deux tuiles de tailles différentes, un assombrissement des bords |
+| `starry` | `#0c1733` | un voile (grain), une voie lactée, trois champs d'étoiles sur des tuiles de tailles premières entre elles |
+
+Le terrain de foot suit la surface : debout sur le téléphone (`portrait`), couché sur le PC, le salon et les vignettes (`landscape`). Une ambiance sans tapis montre encore le Vert, en attendant sa surface. Les tests (`feltLooks.test.ts`) gardent le Vert identique à celui d'aujourd'hui.
+
+## Les dos (`CardBack.vue`, `CardBackArt.vue`)
+
+Les deux treillis (rouge et bleu) sont tissés en CSS ; le treillis rouge est celui d'aujourd'hui, à l'identique. Les autres sont dessinés en SVG sur une carte de 100 × 144, mise à la taille du dos, en formes pleines et traits épais, pour se lire sur les plus petits dos (ceux des adversaires sur téléphone, 30 px de large). Couchée sur le côté, la carte tourne d'un quart.
+
+- **Rosette art déco** : noir et or, un soleil entre deux éventails.
+- **Écossais** : rouge, bandes vertes et marine, un filet blanc et un filet jaune.
+- **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, l'enculette), le dos assorti.
+- **Moustache** : une moustache en guidon, noire sur moutarde.
+
+Le téléphone ne montre que la moitié des dos adverses (ceux du partenaire sous le bandeau, les autres hors du bord) : le nom et la moustache sont imprimés dans chaque moitié, comme sur un jeu réversible.
+
+`CardBack` prend le dos du décor affiché, ou celui qu'on lui donne (`back`, et `tableName` pour le nom imprimé) : la vitrine s'en sert pour ses vignettes, le sélecteur s'en servira. `TableSurface` prend de même un `felt`, et sa forme `swatch` remplit sa boîte.
 
 ## Le magasin `decor` (`src/stores/decor.ts`)
 
@@ -67,13 +95,14 @@ Le seul endroit qui dessine la table, aux quatre places qui la montrent :
 
 | Forme | Où | Ce qu'elle dessine |
 | --- | --- | --- |
+| `swatch` | les vignettes du catalogue | un morceau de tapis qui remplit sa boîte |
 | `phone` | `GameTable.vue`, `EnculetteTable.vue` sur téléphone | le tapis bord à bord sous le bandeau |
 | `pc` | `GameTablePc.vue`, `EnculetteTable.vue` sur grand écran | le tapis plat, son rebord arrondi, son liseré et sa couture, placés par `useTableLayout` |
 | `lobby` | l'aperçu de table de `LobbyScreen.vue` | la petite table du salon, avec son rebord |
 
 Elle se dessine en premier dans sa table : tout ce qui est posé ensuite (cartes, noms, boutons) reste au-dessus. À l'intérieur, au-dessus du tapis et sous les cartes, **le calque des objets de l'ambiance** (`data-testid="ambiance-objects"`), qui ne capte aucun clic ; il est vide en Classique. Le grain du tapis est un tissage fin de deux dégradés.
 
-**Le dos des cartes** (`CardBack.vue`) prend le dos du décor affiché ; un dos pas encore dessiné montre le treillis rouge.
+**Le dos des cartes** (`CardBack.vue`) prend le dos du décor affiché ; « Assorti à l'ambiance » dans une ambiance dont le dos n'est pas encore dessiné montre le treillis rouge.
 
 ## La vitrine de développement (`src/showcase/`)
 
@@ -83,11 +112,12 @@ La vraie table, téléphone et PC, avec une partie figée et un décor choisi, *
 
 - `?vitrine=classic&moment=play` : le jeu de la carte ;
 - `?vitrine=classic&moment=coinche&felt=green&back=red-lattice` : un tapis et un dos précis ;
-- `?vitrine=classic&moment=deal-end&players=3` : l'enculette.
+- `?vitrine=classic&moment=deal-end&players=3` : l'enculette ;
+- `?vitrine=catalogue` : tous les tapis et tous les dos d'un coup, les dos à la taille du téléphone, couchés et en grand, et le dos au nom de la table avec d'autres noms, et sans.
 
 | Paramètre | Valeurs |
 | --- | --- |
-| `vitrine` | l'ambiance (un identifiant inconnu montre le Classique) |
+| `vitrine` | l'ambiance (un identifiant inconnu montre le Classique), ou `catalogue` |
 | `moment` | `lobby` (le salon), `bidding` (les enchères, à moi de parler), `play` (le jeu de la carte, un pli à moitié posé, à moi de jouer), `coinche` (mon contrat coinché, à moi de répondre), `deal-end` (la fin de donne), `game-end` (la fin de partie) ; `play` par défaut |
 | `felt`, `back` | un tapis, un dos du catalogue |
 | `players` | `3` pour la table de l'enculette, qui n'a ni enchères ni coinche (`lobby`, `play`, `deal-end`, `game-end`) |
@@ -100,7 +130,9 @@ Les parties figées (`src/showcase/scenes.ts`, testées) se construisent avec le
 
 - `OUT_DIR` : le dossier des captures (`captures/` par défaut) ;
 - `AMBIANCES` : les ambiances, séparées par des virgules (`classic` par défaut) ;
-- `FELT`, `BACK` : un tapis et un dos pour toutes les captures.
+- `FELTS`, `BACKS` : des tapis et des dos, séparés par des virgules, capturés tour à tour (`FELT`, `BACK` : un seul) ; ils s'ajoutent au nom du fichier après l'ambiance (`classic-leopard-play-tel.png`) ;
+- `MOMENTS`, `TABLES` (`coinche`, `enculette`), `SIZES` (`tel`, `pc`) : ne garder que ceux-là ;
+- `CATALOGUE=1` ajoute la page du catalogue (`catalogue-<tel|pc>.png`, la page entière), `CATALOGUE=only` la prend seule.
 
 Les captures sont **déterministes** : deux passages sur le même code donnent les mêmes fichiers. Pour prouver qu'un changement ne touche pas au rendu, capturer avant et après, puis comparer les `sha256sum` des deux dossiers. La version en ligne se compare de même avec `npm run test:apercu` (émulateur, `npm run seed:stats`, `npm run dev:emu`), dont les captures de « Toutes les parties » sont stables d'un passage à l'autre, sauf Parties ; la partie en cours, tirée au hasard, change toujours.
 

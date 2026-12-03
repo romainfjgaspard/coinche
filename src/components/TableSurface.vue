@@ -5,31 +5,41 @@
  * cards. It is drawn first in its table, so that everything laid afterwards (cards,
  * names, buttons) stays above it.
  *
- * Three shapes: `phone`, the felt edge to edge under the header; `pc`, a flat felt with a
- * rounded wooden rim, placed by `useTableLayout`; `lobby`, the small table of the lobby.
+ * Four shapes: `phone`, the felt edge to edge under the header; `pc`, a flat felt with a
+ * rounded wooden rim, placed by `useTableLayout`; `lobby`, the small table of the lobby;
+ * `swatch`, a piece of felt filling its box (a thumbnail of the catalogue).
  *
- * Its colours are the ambiance's (`--ambiance-*` in `style.css`); the felt's grain is a
- * fine weave of two gradients.
+ * Its colours are the ambiance's (`--ambiance-*` in `style.css`); the felt is the decor's,
+ * or the one given, drawn as `feltLooks.ts` says (its cloth through `--felt-cloth`).
  */
 import { computed } from 'vue'
+import type { FeltId } from '../decor/catalog'
+import { FELT_LOOKS, type Orientation } from '../decor/feltLooks'
 import { useTableLayout } from '../composables/useTableLayout'
+import { useDecor } from '../stores/decor'
+import FootballPitch from './FootballPitch.vue'
 
-const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' }>()
+const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' | 'swatch'; felt?: FeltId }>()
 
 const L = useTableLayout()
+const decor = useDecor()
 const px = (n: number) => `${Math.round(n)}px`
 
-const cloth = {
+/** An ambiance that is its own surface still shows the green until its surface is drawn. */
+const look = computed(() => FELT_LOOKS[props.felt ?? decor.shown.felt ?? 'green'])
+const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
+
+const cloth = computed(() => ({
+  '--felt-cloth': look.value.cloth,
   backgroundColor: 'var(--felt-cloth)',
-  backgroundImage:
-    'repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 5px),' +
-    'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)',
-}
+  backgroundImage: look.value.layers(orientation.value),
+  backgroundSize: look.value.sizes?.(orientation.value),
+}))
 
 const pcFelt = computed(() =>
   props.shape === 'pc'
     ? {
-        ...cloth,
+        ...cloth.value,
         left: px(L.value.felt.x),
         top: px(L.value.felt.y),
         width: px(L.value.felt.w),
@@ -48,6 +58,7 @@ const pcFelt = computed(() =>
     class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
     :style="cloth"
   >
+    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- A flat felt, its wooden rim, its gold edging and stitching -->
@@ -60,14 +71,20 @@ const pcFelt = computed(() =>
       class="absolute border border-dashed border-(--ambiance-stitch)"
       :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
     ></div>
+    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- The lobby's small table, with its rim -->
   <div
-    v-else
+    v-else-if="shape === 'lobby'"
     class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] border-rim shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge),0_10px_24px_rgba(0,0,0,.45)]"
     :style="cloth"
   >
+    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" small />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+  </div>
+  <!-- A piece of felt filling its box -->
+  <div v-else class="absolute inset-0 rounded-xl shadow-[inset_0_10px_30px_rgba(0,0,0,.3)]" :style="cloth">
+    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" small />
   </div>
 </template>

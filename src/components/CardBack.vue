@@ -1,26 +1,63 @@
 <script setup lang="ts">
-/** The back of a card, the decor's (docs/DECOR.md): bordered in ivory, like a real deck. */
+/**
+ * The back of a card (docs/DECOR.md): the decor's, or the one given (a thumbnail of the
+ * catalogue), bordered in ivory like a real deck. The lattices are woven in CSS; the
+ * other backs are drawn in SVG by `CardBackArt.vue`.
+ */
 import { computed } from 'vue'
 import type { BackId } from '../decor/catalog'
+import { tableNameLines } from '../decor/tableNameBack'
 import { useDecor } from '../stores/decor'
+import { useSession } from '../stores/session'
+import CardBackArt from './CardBackArt.vue'
 
-const props = withDefaults(defineProps<{ width?: number; rotated?: boolean }>(), {
-  width: 26,
-  rotated: false,
-})
+const props = withDefaults(
+  defineProps<{
+    width?: number
+    rotated?: boolean
+    back?: BackId
+    /** The name printed by the back "Au nom de la table"; absent, the session's table. */
+    tableName?: string | null
+  }>(),
+  { width: 26, rotated: false, back: undefined, tableName: undefined },
+)
 
 const decor = useDecor()
+const session = useSession()
 
-/** Each back drawn so far; the others show the red lattice until theirs is drawn. */
-const DESIGNS: Partial<Record<BackId, { backgroundColor: string; backgroundImage: string }>> = {
-  'red-lattice': {
-    backgroundColor: '#8c2b2f',
-    backgroundImage:
-      'repeating-linear-gradient(45deg, rgba(255,255,255,.17) 0 2px, transparent 2px 5px),' +
-      'repeating-linear-gradient(-45deg, rgba(255,255,255,.17) 0 2px, transparent 2px 5px)',
-  },
+const lattice = (color: string) => ({
+  backgroundColor: color,
+  backgroundImage:
+    'repeating-linear-gradient(45deg, rgba(255,255,255,.17) 0 2px, transparent 2px 5px),' +
+    'repeating-linear-gradient(-45deg, rgba(255,255,255,.17) 0 2px, transparent 2px 5px)',
+})
+const LATTICES: Partial<Record<BackId, { backgroundColor: string; backgroundImage: string }>> = {
+  'red-lattice': lattice('#8c2b2f'),
+  'blue-lattice': lattice('#1f3c6e'),
 }
-const design = computed(() => DESIGNS[decor.shown.back] ?? DESIGNS['red-lattice']!)
+/** The base colour of each back drawn in SVG, under its drawing. */
+const ART_BASE = {
+  'art-deco': '#15161b',
+  tartan: '#a51d28',
+  'table-name': '#f1e6cf',
+  moustache: '#e2ac35',
+} as const
+type Art = keyof typeof ART_BASE
+
+const nameLines = computed(() =>
+  tableNameLines(props.tableName !== undefined ? props.tableName : session.tableName),
+)
+/**
+ * The back drawn: the name's without a name, and "matching" in an ambiance whose own
+ * back is not drawn yet, show the red lattice.
+ */
+const drawn = computed<BackId>(() => {
+  const id = props.back ?? decor.shown.back
+  if (id === 'table-name' && !nameLines.value) return 'red-lattice'
+  return id in LATTICES || id in ART_BASE ? id : 'red-lattice'
+})
+const art = computed(() => (drawn.value in ART_BASE ? (drawn.value as Art) : null))
+const design = computed(() => (art.value ? { backgroundColor: ART_BASE[art.value] } : LATTICES[drawn.value]!))
 
 const size = computed(() => {
   const w = props.width
@@ -32,6 +69,9 @@ const size = computed(() => {
 <template>
   <span
     class="block shrink-0 rounded border border-[#f2ece0] shadow-[0_2px_4px_rgba(0,0,0,.45)]"
+    :class="{ 'overflow-hidden': art }"
     :style="{ ...size, ...design }"
-  ></span>
+  >
+    <CardBackArt v-if="art" :art="art" :rotated="rotated" :name-lines="nameLines" />
+  </span>
 </template>

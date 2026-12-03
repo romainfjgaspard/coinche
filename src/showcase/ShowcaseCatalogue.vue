@@ -1,0 +1,71 @@
+<script setup lang="ts">
+/**
+ * The catalogue page of the showcase (`?vitrine=catalogue`, docs/DECOR.md): every felt and
+ * every back at once, drawn by the table's own components. Each back is shown at the size
+ * of the phone's opponents' backs (the smallest), lying on its side, and large.
+ */
+import { BACKS, FELTS } from '../decor/catalog'
+import CardBack from '../components/CardBack.vue'
+import TableSurface from '../components/TableSurface.vue'
+
+/** The phone's backs, the smallest on screen (`GameTable.vue`). */
+const PHONE_BACK = 30
+
+/** How the back printing the table's name copes with other names, and with none. */
+const NAMES = [
+  { name: 'les-potes-du-jeudi', label: 'nom en deux lignes' },
+  { name: 'a-la-belle-coinche-du-vendredi-soir', label: 'nom le plus long' },
+  { name: null, label: 'sans table nommée : le dos assorti' },
+]
+</script>
+
+<template>
+  <main class="min-h-full bg-table px-4 py-6 text-ivory lg:px-16 lg:py-10">
+    <h1 class="font-display text-3xl">Le décor : tapis et dos</h1>
+    <p class="mt-1 text-sm text-sage">
+      Vitrine de développement. Les dos à gauche ont la taille de ceux des adversaires sur téléphone.
+    </p>
+
+    <h2 class="mt-8 text-xs font-semibold tracking-[.2em] text-dusk uppercase">Tapis</h2>
+    <ul class="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+      <li v-for="felt in FELTS" :key="felt.id" :data-felt="felt.id">
+        <div class="relative h-28 lg:h-44">
+          <TableSurface shape="swatch" :felt="felt.id" />
+        </div>
+        <p class="mt-2 text-sm">
+          {{ felt.label }}
+          <span v-if="felt.fun" class="text-xs text-sage">· pour rire</span>
+        </p>
+        <p class="font-mono text-[11px] text-dusk">{{ felt.id }}</p>
+      </li>
+    </ul>
+
+    <h2 class="mt-10 text-xs font-semibold tracking-[.2em] text-dusk uppercase">Dos</h2>
+    <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4 lg:gap-x-6">
+      <li v-for="back in BACKS" :key="back.id" :data-back="back.id">
+        <div class="flex items-end gap-3">
+          <CardBack :back="back.id" :width="PHONE_BACK" />
+          <CardBack :back="back.id" :width="PHONE_BACK" rotated />
+          <CardBack :back="back.id" :width="72" />
+        </div>
+        <p class="mt-2 text-sm">
+          {{ back.label }}
+          <span v-if="back.fun" class="text-xs text-sage">· pour rire</span>
+        </p>
+        <p class="font-mono text-[11px] text-dusk">
+          {{ back.id }}<template v-if="back.id === 'matching'"> · le treillis rouge en Classique</template
+          ><template v-if="back.id === 'table-name'"> · table « potes »</template>
+        </p>
+      </li>
+      <li v-for="n in NAMES" :key="n.label">
+        <div class="flex items-end gap-3">
+          <CardBack back="table-name" :table-name="n.name" :width="PHONE_BACK" />
+          <CardBack back="table-name" :table-name="n.name" :width="PHONE_BACK" rotated />
+          <CardBack back="table-name" :table-name="n.name" :width="72" />
+        </div>
+        <p class="mt-2 text-sm">Au nom de la table</p>
+        <p class="font-mono text-[11px] text-dusk">{{ n.label }}</p>
+      </li>
+    </ul>
+  </main>
+</template>

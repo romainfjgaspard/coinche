@@ -1,6 +1,7 @@
 /**
  * The showcase's address: `?vitrine=<ambiance>&moment=<moment>`, and optionally
- * `&felt=<felt>`, `&back=<back>`, `&players=3` for the enculette (docs/DECOR.md).
+ * `&felt=<felt>`, `&back=<back>`, `&players=3` for the enculette; `?vitrine=catalogue`
+ * shows every felt and every back at once (docs/DECOR.md).
  *
  * Pure. The decor ids are passed on as they are: the decor's own resolution replaces an
  * unknown one with Classic's, exactly as it would for a decor read from a table.
@@ -20,7 +21,12 @@ export interface ShowcaseRequest {
   moment: Moment
   /** 3: the enculette's table; 4: the coinche's. */
   players: 3 | 4
+  /** The page of the whole catalogue rather than a table. */
+  catalogue: boolean
 }
+
+/** The `vitrine` value that opens the catalogue page. */
+export const CATALOGUE = 'catalogue'
 
 /** The moment shown when the address names none, or one the game does not have. */
 export const DEFAULT_MOMENT: Moment = 'play'
@@ -36,5 +42,6 @@ export function readShowcaseAddress(search: string): ShowcaseRequest {
     back: params.get('back'),
     moment: moments.find((m) => m === asked) ?? DEFAULT_MOMENT,
     players,
+    catalogue: params.get('vitrine') === CATALOGUE,
   }
 }
