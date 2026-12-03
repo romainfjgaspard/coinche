@@ -260,6 +260,103 @@
           "wait": 1100
         }
       ]
+    },
+    {
+      "name": "decor-panel-felt-back",
+      "start": "?vitrine=classic&moment=play",
+      "steps": [
+        {
+          "click": "[data-decor-open]",
+          "target": "any"
+        },
+        {
+          "click": "[data-decor-felt=\"leopard\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-back=\"blue-lattice\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-felt=\"bar-blue\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "decor-panel-ambiance",
+      "start": "?vitrine=classic&moment=bidding",
+      "steps": [
+        {
+          "click": "[data-decor-open]",
+          "target": "any"
+        },
+        {
+          "click": "[data-decor-ambiance=\"foyer\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-back=\"art-deco\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-ambiance=\"classic\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "decor-panel-lobby",
+      "start": "?vitrine=classic&moment=lobby",
+      "steps": [
+        {
+          "click": "[data-decor-open]",
+          "target": "any"
+        },
+        {
+          "click": "[data-decor-ambiance=\"poker\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-felt=\"starry\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ],
+      "anchors": ["button:text-is(\"Coinche\")"]
+    },
+    {
+      "name": "decor-panel-enculette",
+      "start": "?vitrine=classic&moment=play&players=3",
+      "steps": [
+        {
+          "click": "[data-decor-open]",
+          "target": "any"
+        },
+        {
+          "click": "[data-decor-ambiance=\"foyer\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-back=\"red-lattice\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
     }
   ]
 }

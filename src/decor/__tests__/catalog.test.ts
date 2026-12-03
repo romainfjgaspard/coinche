@@ -137,7 +137,16 @@ describe('resolveDecor', () => {
     expect(shown.back).toBe('red-lattice')
   })
 
-  it('leaves the matching back to an ambiance whose own back is not drawn yet', () => {
-    expect(resolveDecor({ ambiance: 'grandma' }, noTable).back).toBe('matching')
+  it('shows an ambiance not drawn yet as Classic: kept in the catalogue, never shown', () => {
+    for (const ambiance of ['grandma', 'neon', 'guinguette', 'chalet']) {
+      const shown = resolveDecor({ ambiance, felt: 'leopard', back: 'matching' }, noTable)
+      expect(shown.ambiance).toBe('classic')
+      expect(shown.choice).toEqual({ ambiance: 'classic', felt: 'leopard', back: 'matching' })
+      expect(shown.back).toBe('red-lattice')
+    }
+  })
+
+  it('draws Classic, Poker and the Foyer: the ambiances a table can choose', () => {
+    expect(AMBIANCES.filter((a) => a.drawn).map((a) => a.id)).toEqual(['classic', 'poker', 'foyer'])
   })
 })

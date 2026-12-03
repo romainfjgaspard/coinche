@@ -51,6 +51,11 @@ export interface Ambiance {
   hasFelt: boolean
   /** The back "matching the ambiance"; null while the ambiance's own is not drawn yet. */
   ownBack: DrawnBackId | null
+  /**
+   * Drawn: its theme, surface and objects exist. Only these are offered and shown; the
+   * others stay in the catalogue, and a decor naming one shows as Classic.
+   */
+  drawn: boolean
 }
 
 export interface Felt {
@@ -67,13 +72,13 @@ export interface Back {
 }
 
 export const AMBIANCES: readonly Ambiance[] = [
-  { id: 'classic', label: 'Classique', hasFelt: true, ownBack: 'red-lattice' },
-  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino' },
-  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: 'coaster' },
-  { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null },
-  { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null },
-  { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null },
-  { id: 'chalet', label: 'Chalet', hasFelt: false, ownBack: null },
+  { id: 'classic', label: 'Classique', hasFelt: true, ownBack: 'red-lattice', drawn: true },
+  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino', drawn: true },
+  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: 'coaster', drawn: true },
+  { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null, drawn: false },
+  { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null, drawn: false },
+  { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null, drawn: false },
+  { id: 'chalet', label: 'Chalet', hasFelt: false, ownBack: null, drawn: false },
 ]
 
 export const FELTS: readonly Felt[] = [
@@ -138,13 +143,18 @@ const known = <T extends string>(list: readonly { id: T }[], value: unknown): T 
 
 /**
  * A decor read from anywhere, made showable: an unknown id (a screen older than the
- * catalogue, a typo in an address) falls back to Classic's; the felt is kept in an
- * ambiance without one, so that it comes back on leaving it; the back printing the
- * table's name falls back to the matching one when the game has no named table.
+ * catalogue, a typo in an address) falls back to Classic's, and so does an ambiance not
+ * drawn yet; the felt is kept in an ambiance without one, so that it comes back on
+ * leaving it; the back printing the table's name falls back to the matching one when the
+ * game has no named table.
  */
 export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
   const fields = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
-  const ambiance = known(AMBIANCES, fields.ambiance) ?? CLASSIC_DECOR.ambiance
+  const ambiance =
+    known(
+      AMBIANCES.filter((a) => a.drawn),
+      fields.ambiance,
+    ) ?? CLASSIC_DECOR.ambiance
   const felt = known(FELTS, fields.felt) ?? CLASSIC_DECOR.felt
   const wanted = known(BACKS, fields.back) ?? CLASSIC_DECOR.back
   const back = wanted === 'table-name' && !context.namedTable ? CLASSIC_DECOR.back : wanted

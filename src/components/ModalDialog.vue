@@ -13,8 +13,10 @@ const props = withDefaults(
     closable?: boolean
     /** Largeur du cadre : `sm` pour une question, `md` pour un contenu, `lg` sur PC. */
     size?: 'sm' | 'md' | 'lg'
+    /** A light veil leaves what is behind visible: a choice that shows there at once. */
+    veil?: 'dark' | 'light'
   }>(),
-  { title: undefined, closable: true, size: 'sm' },
+  { title: undefined, closable: true, size: 'sm', veil: 'dark' },
 )
 const emit = defineEmits<{ close: [] }>()
 const titleId = useId()
@@ -33,7 +35,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <Teleport to="body">
     <div
       data-overlay
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-3 py-4"
+      class="fixed inset-0 z-[60] flex items-center justify-center px-3 py-4"
+      :class="veil === 'light' ? 'bg-black/25' : 'bg-black/70'"
       @click.self="close"
     >
       <div

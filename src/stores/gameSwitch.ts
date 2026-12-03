@@ -10,6 +10,7 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import type { PlayerId } from '../game/players'
 import { switchLobbyToCoinche, switchLobbyToEnculette } from '../firebase/enculette'
+import { type DecorHome, copyDecor } from '../firebase/decor'
 import { useSession } from './session'
 import { useEnculette } from './enculette'
 
@@ -47,13 +48,19 @@ export const useGameSwitch = defineStore('gameSwitch', () => {
     enc.leave()
   }
 
+  /** The lobby's decor goes along with it (docs/DECOR.md): a write apart, after the switch. */
+  const carryDecor = (from: DecorHome, to: DecorHome, me: PlayerId) =>
+    copyDecor(from, to, me).catch((e) => console.warn('[decor]', e))
+
   /** From the coinche lobby: this player creates the enculette, the others follow. */
   const toEnculette = () =>
     guarded(async () => {
       const from = session.code
       const me = session.playerId
       if (!from || !me) return
-      await enterEnculette(await switchLobbyToEnculette(from, me), me)
+      const next = await switchLobbyToEnculette(from, me)
+      await carryDecor({ kind: 'games', id: from }, { kind: 'enculettes', id: next }, me)
+      await enterEnculette(next, me)
     })
 
   /** From the enculette lobby: back to a coinche lobby, the others follow. */
@@ -62,7 +69,9 @@ export const useGameSwitch = defineStore('gameSwitch', () => {
       const from = enc.code
       const me = enc.playerId
       if (!from || !me) return
-      await enterCoinche(await switchLobbyToCoinche(from, me), me)
+      const next = await switchLobbyToCoinche(from, me)
+      await carryDecor({ kind: 'enculettes', id: from }, { kind: 'games', id: next }, me)
+      await enterCoinche(next, me)
     })
 
   // Someone else switched the lobby this tab sits in: follow.
