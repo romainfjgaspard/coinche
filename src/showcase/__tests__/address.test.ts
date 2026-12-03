@@ -10,6 +10,7 @@ describe('readShowcaseAddress', () => {
       moment: 'coinche',
       players: 4,
       catalogue: false,
+      then: null,
     })
   })
 
@@ -21,6 +22,7 @@ describe('readShowcaseAddress', () => {
       moment: 'play',
       players: 4,
       catalogue: false,
+      then: null,
     })
   })
 
@@ -38,5 +40,12 @@ describe('readShowcaseAddress', () => {
   it('opens the catalogue of every felt and every back with vitrine=catalogue', () => {
     expect(readShowcaseAddress('?vitrine=catalogue').catalogue).toBe(true)
     expect(readShowcaseAddress('?vitrine=classic&moment=lobby').catalogue).toBe(false)
+  })
+
+  it('reads a change to play out (then=), at the coinche table only', () => {
+    expect(readShowcaseAddress('?vitrine=poker&then=deal-end').then).toBe('deal-end')
+    expect(readShowcaseAddress('?vitrine=foyer&then=next-deal').then).toBe('next-deal')
+    expect(readShowcaseAddress('?vitrine=poker&then=dessert').then).toBeNull()
+    expect(readShowcaseAddress('?vitrine=poker&then=deal-end&players=3').then).toBeNull()
   })
 })

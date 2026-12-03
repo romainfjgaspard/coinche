@@ -7,24 +7,39 @@
       "name": "play-last-trick",
       "start": "?vitrine=classic&moment=play",
       "steps": [
-        { "click": "button[aria-label=\"Voir le dernier pli\"]" },
-        { "click": "button[aria-label=\"Fermer\"]", "target": "any" }
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
       ]
     },
     {
       "name": "play-bidding-history",
       "start": "?vitrine=classic&moment=play",
       "steps": [
-        { "click": "button[aria-label=\"Voir l'historique des enchères\"]" },
-        { "click": "button[aria-label=\"Fermer\"]", "target": "any" }
+        {
+          "click": "button[aria-label=\"Voir l'historique des enchères\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
       ]
     },
     {
       "name": "enculette-last-trick",
       "start": "?vitrine=classic&moment=play&players=3",
       "steps": [
-        { "click": "button[aria-label=\"Voir le dernier pli\"]" },
-        { "click": "button[aria-label=\"Fermer\"]", "target": "any" }
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
       ]
     },
     {
@@ -32,8 +47,122 @@
       "start": "?vitrine=classic&moment=lobby",
       "anchors": ["button:text-is(\"Coinche\")"],
       "steps": [
-        { "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]", "target": "stay" },
-        { "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]", "target": "stay" }
+        {
+          "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "poker-play-last-trick",
+      "start": "?vitrine=poker&moment=play",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "poker-play-bidding-history",
+      "start": "?vitrine=poker&moment=play",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir l'historique des enchères\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "poker-enculette-last-trick",
+      "start": "?vitrine=poker&moment=play&players=3",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "poker-lobby-blitz-help",
+      "start": "?vitrine=poker&moment=lobby",
+      "anchors": ["button:text-is(\"Coinche\")"],
+      "steps": [
+        {
+          "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "foyer-play-last-trick",
+      "start": "?vitrine=foyer&moment=play",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "foyer-play-bidding-history",
+      "start": "?vitrine=foyer&moment=play",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir l'historique des enchères\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "foyer-enculette-last-trick",
+      "start": "?vitrine=foyer&moment=play&players=3",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "foyer-lobby-blitz-help",
+      "start": "?vitrine=foyer&moment=lobby",
+      "anchors": ["button:text-is(\"Coinche\")"],
+      "steps": [
+        {
+          "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+          "target": "stay"
+        }
       ]
     }
   ]

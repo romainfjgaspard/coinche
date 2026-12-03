@@ -35,14 +35,22 @@ export type BackId =
   | 'glucksmann'
   | 'melenchon'
   | 'antifascisti'
+/**
+ * The backs an ambiance draws for itself, shown by "matching the ambiance": they are never
+ * chosen apart, so they are not in `BACKS`.
+ */
+export const AMBIANCE_BACKS = ['casino', 'coaster'] as const
+export type AmbianceBackId = (typeof AMBIANCE_BACKS)[number]
+/** Every back a card can show: one of the catalogue, or an ambiance's own. */
+export type DrawnBackId = BackId | AmbianceBackId
 
 export interface Ambiance {
   id: AmbianceId
   label: string
   /** Classic and Poker lay the chosen felt; the others are their own surface. */
   hasFelt: boolean
-  /** The back "matching the ambiance" when the catalogue has it; null: the ambiance draws its own. */
-  ownBack: BackId | null
+  /** The back "matching the ambiance"; null while the ambiance's own is not drawn yet. */
+  ownBack: DrawnBackId | null
 }
 
 export interface Felt {
@@ -60,8 +68,8 @@ export interface Back {
 
 export const AMBIANCES: readonly Ambiance[] = [
   { id: 'classic', label: 'Classique', hasFelt: true, ownBack: 'red-lattice' },
-  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: null },
-  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: null },
+  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino' },
+  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: 'coaster' },
   { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null },
   { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null },
   { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null },
@@ -113,8 +121,8 @@ export interface ShownDecor {
   ambiance: AmbianceId
   /** The felt laid on the table; null in an ambiance that is its own surface. */
   felt: FeltId | null
-  /** The back of the cards; `matching` left when the ambiance draws its own back. */
-  back: BackId
+  /** The back of the cards; `matching` left while the ambiance's own back is not drawn yet. */
+  back: DrawnBackId
 }
 
 /** What the decor depends on outside itself. */

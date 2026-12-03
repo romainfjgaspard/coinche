@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AMBIANCES, BACKS, CLASSIC_DECOR, FELTS, ambianceOf, resolveDecor } from '../catalog'
+import { AMBIANCES, AMBIANCE_BACKS, BACKS, CLASSIC_DECOR, FELTS, ambianceOf, resolveDecor } from '../catalog'
 
 const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
@@ -71,6 +71,13 @@ describe('decor catalogue', () => {
   it("gives Classic today's red lattice as its own back", () => {
     expect(ambianceOf('classic').ownBack).toBe('red-lattice')
   })
+
+  it('gives Poker a casino back and the Foyer a coaster, drawn for them and not chosen apart', () => {
+    expect(ambianceOf('poker').ownBack).toBe('casino')
+    expect(ambianceOf('foyer').ownBack).toBe('coaster')
+    expect(AMBIANCE_BACKS).toEqual(['casino', 'coaster'])
+    for (const id of AMBIANCE_BACKS) expect(BACKS.map((b) => b.id)).not.toContain(id)
+  })
 })
 
 describe('resolveDecor', () => {
@@ -118,7 +125,19 @@ describe('resolveDecor', () => {
     expect(resolveDecor(raw, { namedTable: true }).back).toBe('table-name')
   })
 
-  it('leaves the matching back to an ambiance whose own back is not in the catalogue', () => {
-    expect(resolveDecor({ ambiance: 'foyer' }, noTable).back).toBe('matching')
+  it("shows the ambiance's own back for the matching one, and keeps a back chosen apart", () => {
+    expect(resolveDecor({ ambiance: 'poker' }, noTable).back).toBe('casino')
+    expect(resolveDecor({ ambiance: 'foyer', back: 'matching' }, noTable).back).toBe('coaster')
+    expect(resolveDecor({ ambiance: 'foyer', back: 'blue-lattice' }, noTable).back).toBe('blue-lattice')
+  })
+
+  it("never takes an ambiance's own back as a choice: it falls back to the matching one", () => {
+    const shown = resolveDecor({ ambiance: 'classic', back: 'casino' }, noTable)
+    expect(shown.choice.back).toBe('matching')
+    expect(shown.back).toBe('red-lattice')
+  })
+
+  it('leaves the matching back to an ambiance whose own back is not drawn yet', () => {
+    expect(resolveDecor({ ambiance: 'grandma' }, noTable).back).toBe('matching')
   })
 })

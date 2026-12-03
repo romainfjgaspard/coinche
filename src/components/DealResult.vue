@@ -141,6 +141,7 @@ const review = ref(false)
 
 <template>
   <div
+    data-overlay
     class="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 px-5 py-4 max-lg:items-stretch max-lg:px-3 max-lg:py-3"
   >
     <div

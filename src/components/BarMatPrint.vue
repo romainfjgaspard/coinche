@@ -67,7 +67,7 @@ const lineStyle = (inset: number, width: number, opacity: number) => ({
   <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
     <template v-if="edge">
       <div class="absolute" :style="lineStyle(edge.outer, suitSize / 8, 0.6)"></div>
-      <div class="absolute" :style="lineStyle(edge.inner, suitSize / 20, 0.5)"></div>
+      <div data-table-line class="absolute" :style="lineStyle(edge.inner, suitSize / 20, 0.5)"></div>
       <!-- Each suit on a patch of the cloth, so that the border stops around it -->
       <div
         v-for="s in SIDE_SUITS"

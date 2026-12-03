@@ -9,6 +9,7 @@ import { HAND_SIZE } from '../game/deal'
 import { type PlayerId, playerAtSeat, seatOf } from '../game/players'
 import type { Declaration } from '../game/bidding'
 import { currentDeal } from '../game/replay'
+import { type TableFacts, type TablePhase, coincheFacts } from '../decor/tableScene'
 import { useSession } from '../stores/session'
 
 export type Spot = 'me' | 'left' | 'top' | 'right'
@@ -167,6 +168,22 @@ export function useTableState() {
     return placedCards >= 2 ? null : 'belote'
   }
 
+  /** What the ambiance's objects show (docs/DECOR.md): the scores, the stake, the deal counted. */
+  const ambianceFacts = computed<TableFacts>(() => {
+    const g = session.game
+    const phase: TablePhase = !g || g.phase === 'cancelled' ? 'finished' : g.phase
+    const done = [...currentDeal(session.events)].reverse().find((e) => e.type === 'deal_done')
+    return coincheFacts({
+      phase,
+      dealNumber: g?.dealNumber ?? 0,
+      scores: g?.scores ?? [0, 0],
+      seating: session.seating,
+      me: me.value,
+      bidding: session.bidding,
+      dealScores: done && done.type === 'deal_done' ? done.scores : null,
+    })
+  })
+
   return {
     session,
     me,
@@ -186,5 +203,6 @@ export function useTableState() {
     isActive,
     lastBid,
     beloteOf,
+    ambianceFacts,
   }
 }

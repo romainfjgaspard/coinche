@@ -91,6 +91,7 @@ const best = computed(() => {
     autres, leur nom et leur dernière annonce.
   -->
   <div
+    data-overlay
     :style="{ bottom: `${bottom}px` }"
     class="absolute left-1/2 z-40 w-[min(92%,380px)] -translate-x-1/2 rounded-2xl border border-white/12 bg-felt-dark/95 p-3 shadow-[0_14px_40px_rgba(0,0,0,.55)] backdrop-blur-sm"
   >

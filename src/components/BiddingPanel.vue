@@ -142,6 +142,7 @@ const bestText = computed(() => {
   -->
   <div
     v-if="session.myBidTurn || session.answersCoinche"
+    data-overlay
     class="absolute z-40 -translate-x-1/2"
     :style="{ left: '50%', top: `${L.felt.y + L.rim + Math.round(22 * L.u)}px` }"
   >

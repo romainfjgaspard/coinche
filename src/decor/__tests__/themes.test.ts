@@ -1,0 +1,89 @@
+/// <reference types="node" />
+/**
+ * The theme of each ambiance (docs/DECOR.md): its values, and the contrast of the colours
+ * that carry a meaning on its panels (WCAG: 4.5:1 for running text, 3:1 for large figures
+ * and lines). A theme that falls below fails here, before anyone reads it at the table.
+ */
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { contrastRatio } from '../contrast'
+import { MEANING_COLORS, PLAYER_COLORS } from '../meaningColors'
+import { AMBIANCE_THEMES, CLASSIC_THEME, THEME_VARS, themeCss } from '../themes'
+
+const STYLE = readFileSync(new URL('../../style.css', import.meta.url), 'utf8')
+
+describe('contrastRatio', () => {
+  it('follows WCAG: 21 for black on white, 1 for a colour on itself, symmetric', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5)
+    expect(contrastRatio('#7fa8c9', '#7fa8c9')).toBe(1)
+    expect(contrastRatio('#d9a441', '#0a2a1f')).toBeCloseTo(contrastRatio('#0a2a1f', '#d9a441'), 10)
+    expect(contrastRatio('#d9a441', '#0a2a1f')).toBeCloseTo(6.85, 2)
+  })
+})
+
+describe('the Classic theme', () => {
+  it("is today's, written once in style.css", () => {
+    for (const name of THEME_VARS) {
+      const declared = STYLE.match(new RegExp(`--ambiance-${name}: ([^;]+);`))?.[1]
+      expect(declared, name).toBe(CLASSIC_THEME[name])
+    }
+  })
+
+  it('keeps the colours that carry a meaning in @theme, out of the ambiances', () => {
+    for (const [name, value] of Object.entries(MEANING_COLORS)) {
+      expect(STYLE).toContain(`--color-${name}: ${value};`)
+    }
+  })
+})
+
+describe('the theme of each ambiance', () => {
+  it('gives every variable, and only them', () => {
+    for (const [id, theme] of Object.entries(AMBIANCE_THEMES)) {
+      expect(Object.keys(theme).sort(), id).toEqual([...THEME_VARS].sort())
+    }
+  })
+
+  it('is written under its own root, which outweighs Classic wherever it is loaded', () => {
+    const css = themeCss('poker', AMBIANCE_THEMES.poker!)
+    expect(css.startsWith(":root[data-ambiance='poker']{")).toBe(true)
+    expect(css).toContain(`--ambiance-felt:${AMBIANCE_THEMES.poker!.felt};`)
+    expect(css).toContain(`--ambiance-font-display:${AMBIANCE_THEMES.poker!['font-display']};`)
+  })
+
+  const themes = { classic: CLASSIC_THEME, ...AMBIANCE_THEMES }
+  for (const [id, theme] of Object.entries(themes)) {
+    describe(id, () => {
+      const panels = { felt: theme.felt, 'felt-dark': theme['felt-dark'], table: theme.table }
+
+      it('reads running text on its panels at 4.5:1: its own text colours, Nous and Eux', () => {
+        const text = {
+          ivory: theme.ivory,
+          mist: theme.mist,
+          sage: theme.sage,
+          gold: MEANING_COLORS.gold,
+          them: MEANING_COLORS.them,
+        }
+        for (const [bg, bgValue] of Object.entries(panels))
+          for (const [fg, fgValue] of Object.entries(text))
+            expect(contrastRatio(fgValue, bgValue), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      })
+
+      it('reads large figures and lines at 3:1: made, down, the players, the faint text', () => {
+        const large = {
+          good: MEANING_COLORS.good,
+          bad: MEANING_COLORS.bad,
+          dusk: theme.dusk,
+          ...Object.fromEntries(PLAYER_COLORS.map((c, i) => [`player ${i + 1}`, c])),
+        }
+        for (const [bg, bgValue] of Object.entries(panels))
+          for (const [fg, fgValue] of Object.entries(large))
+            expect(contrastRatio(fgValue, bgValue), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3)
+      })
+
+      it('reads its text on the red badges, and on the gold buttons', () => {
+        expect(contrastRatio(theme.ivory, MEANING_COLORS['red-card'])).toBeGreaterThanOrEqual(4.5)
+        expect(contrastRatio(theme.felt, MEANING_COLORS.gold)).toBeGreaterThanOrEqual(4.5)
+      })
+    })
+  }
+})

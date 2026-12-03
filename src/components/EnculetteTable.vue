@@ -25,6 +25,8 @@ import PlayerChip from './PlayerChip.vue'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
+import { useDecor } from '../stores/decor'
+import { type AmbianceScene, type Box, type TablePhase, enculetteFacts } from '../decor/tableScene'
 
 const emit = defineEmits<{ quit: []; sheet: [] }>()
 const enc = useEnculette()
@@ -38,6 +40,7 @@ interface Vector {
   y: number
 }
 const SPOTS: Spot[] = ['left', 'right', 'me']
+const DEV = import.meta.env.DEV
 
 const g = computed(() => enc.game!)
 const me = computed(() => enc.playerId!)
@@ -266,12 +269,98 @@ const lastTrickOpen = ref(false)
 const order = computed<PlayerId[]>(() => [me.value, around.value.left, around.value.right])
 /** Le dernier pli en vignette : la carte de chacun à sa place, comme sur le tapis. */
 const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.player) === s)?.card ?? null
+
+// --- The ambiance's objects (docs/DECOR.md)
+
+const decor = useDecor()
+/** How far the blocks near the corners stand in, on a table whose corners are rounder. */
+const inset = computed(() => (large.value ? Math.round((decor.kit?.table?.blockInset ?? 0) * L.value.u) : 0))
+/** The side players' names, on a phone: their top. */
+const sideChipTop = computed(() => Math.min(middle.value - backsLength(8) / 2, phoneBox.value.top) - 44)
+/**
+ * The free places of the felt for the objects: each player's score (me, left, right), a
+ * slate, an ashtray, a glass in front of each player; clear of the trick's triangle, the
+ * trump (top right), the last trick (bottom left) and the names. Places of different
+ * kinds may overlap: an ambiance lays its objects in places that do not.
+ */
+const ambianceScene = computed<AmbianceScene>(() => {
+  const g = enc.game!
+  const facts = enculetteFacts({
+    phase: (g.phase === 'cancelled' ? 'finished' : g.phase) as TablePhase,
+    dealNumber: g.dealNumber,
+    seating: (g.seating ?? [me.value, ...enc.others]) as [PlayerId, PlayerId, PlayerId],
+    me: me.value,
+    totals: g.totals,
+    names: Object.fromEntries([me.value, ...enc.others].map((p) => [p, p === me.value ? 'toi' : nameOf(p)])),
+  })
+  const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
+  if (large.value) {
+    const l = L.value
+    const u = l.u
+    const fw = l.felt.w - 2 * l.rim
+    const fh = l.felt.h - 2 * l.rim
+    const tw = l.trickW
+    const cx = fw / 2
+    const cy = fh / 2
+    const edge = 28 * u + inset.value
+    const corner = { w: 360 * u, h: 190 * u }
+    const glass = { w: 70 * u, h: 92 * u }
+    const bottomRight = box(fw - edge - corner.w, fh - 24 * u - corner.h, corner.w, corner.h)
+    const topLeft = box(edge, 24 * u, corner.w, corner.h)
+    return {
+      facts,
+      spots: {
+        unit: u,
+        sides: [bottomRight, topLeft, box(fw - edge - corner.w, 110 * u, corner.w, corner.h)],
+        pot: null,
+        board: bottomRight,
+        free: [topLeft],
+        seats: {
+          me: box(cx + tw / 2 + 24 * u, fh - glass.h - 8 * u, glass.w, glass.h),
+          left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
+          right: box(fw - 16 * u - glass.w, cy - glass.h / 2, glass.w, glass.h),
+        },
+      },
+    }
+  }
+  const HEADER = 56
+  const W = width.value
+  const at = (x: number, y: number, w: number, h: number) => box(x, y - HEADER, w, h)
+  const b = phoneBox.value
+  const chips = sideChipTop.value
+  const glass = 46
+  const myCard = {
+    left: b.left + b.w / 2 - cardWidth.value / 2,
+    right: b.left + b.w / 2 + cardWidth.value / 2,
+  }
+  const belowSides = b.top + cardHeight.value + 6
+  const aboveMe = L.value.height - visibleMain.value - 56
+  return {
+    facts,
+    spots: {
+      unit: 1,
+      sides: [
+        at(myCard.right + 6, belowSides, W - myCard.right - 12, aboveMe - belowSides),
+        at(6, 64, W / 2 - 60, chips - 72),
+        at(W / 2 + 54, 98, W / 2 - 60, chips - 106),
+      ],
+      pot: null,
+      board: at(W / 2 - 62, 64, 124, b.top - 72),
+      free: [at(myCard.right + 6, belowSides, W - myCard.right - 12, aboveMe - belowSides)],
+      seats: {
+        left: at(6, chips - glass - 4, 40, glass),
+        right: at(W - 46, chips - glass - 4, 40, glass),
+        me: at(4, L.value.height - visibleMain.value - 48, 34, 46),
+      },
+    },
+  }
+})
 </script>
 
 <template>
   <div class="relative h-full overflow-hidden bg-table text-ivory">
     <!-- The felt: edge to edge on a phone, with its rim and stitching on a large screen -->
-    <TableSurface :shape="large ? 'pc' : 'phone'" />
+    <TableSurface :shape="large ? 'pc' : 'phone'" :scene="decor.kit ? ambianceScene : undefined" />
 
     <!-- Bandeau : la donne, les trois totaux -->
     <header
@@ -322,7 +411,7 @@ const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.
       :style="
         large
           ? {
-              right: px(L.width - L.felt.x - L.felt.w + L.rim + 28 * L.u),
+              right: px(L.width - L.felt.x - L.felt.w + L.rim + 28 * L.u + inset),
               top: px(L.felt.y + L.rim + 24 * L.u),
               zoom: L.t * 1.3,
             }
@@ -407,6 +496,16 @@ const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.
       :class="turnSpot === 'me' ? 'border-gold/70' : 'border-ivory/35'"
       :style="{ ...trickStyle(turnSpot), zIndex: 1, width: px(trickW), height: px(trickW * 1.44) }"
     ></span>
+    <!-- Where each card of the trick lands, marked in development for the decor's checks -->
+    <template v-if="DEV">
+      <span
+        v-for="s in SPOTS"
+        :key="`spot-${s}`"
+        data-trick-spot
+        class="invisible absolute"
+        :style="{ ...trickStyle(s), width: px(trickW), height: px(trickW * 1.44) }"
+      ></span>
+    </template>
     <!-- Le pli : chaque carte arrive de son joueur, le pli part vers qui le ramasse -->
     <template v-for="s in SPOTS" :key="s">
       <Transition
@@ -433,7 +532,7 @@ const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.
       :style="
         large
           ? {
-              left: px(L.felt.x + L.rim + 28 * L.u),
+              left: px(L.felt.x + L.rim + 28 * L.u + inset),
               bottom: px(L.height - L.felt.y - L.felt.h + L.rim + 22 * L.u),
               zoom: L.t * 1.3,
             }

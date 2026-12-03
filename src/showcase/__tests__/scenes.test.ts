@@ -9,7 +9,7 @@ import {
   applyPlayed,
 } from '../../enculette/engine'
 import { ENCULETTE_MOMENTS, MOMENTS } from '../address'
-import { coincheScene, enculetteScene } from '../scenes'
+import { TRANSITIONS, coincheScene, enculetteScene, transitionScenes } from '../scenes'
 
 const replayed = (moment: (typeof MOMENTS)[number]) => {
   const s = coincheScene(moment)
@@ -134,5 +134,50 @@ describe('enculette scenes', () => {
     expect(over.game.phase).toBe('finished')
     expect(Math.max(...Object.values(over.game.totals))).toBeGreaterThan(over.game.target)
     expect(over.game.winners.length).toBeGreaterThan(0)
+  })
+})
+
+describe('transitions', () => {
+  const state = (s: ReturnType<typeof coincheScene>) => ({
+    bidding: biddingFromEvents(s.events, s.game.dealer, s.game.seating!),
+    play: playFromEvents(s.events, s.game.dealer, s.game.seating!),
+  })
+
+  it('plays one more card, mine', () => {
+    const [a, b] = transitionScenes('next-card')
+    const [pa, pb] = [state(a).play!, state(b).play!]
+    const laid = (p: typeof pa) => p.completed.length * 4 + p.current.length
+    expect(laid(pb)).toBe(laid(pa) + 1)
+    expect(b.hand).toHaveLength(a.hand.length - 1)
+  })
+
+  it('coinches my contract, then surcoinches it', () => {
+    const [before, coinched] = transitionScenes('coinche')
+    expect(state(before).bidding.entries.some((e) => e.kind === 'coinche')).toBe(false)
+    expect(state(coinched).bidding.entries.some((e) => e.kind === 'coinche')).toBe(true)
+    const [, sur] = transitionScenes('surcoinche')
+    const result = outcome(state(sur).bidding)
+    expect(result.status === 'contract' && result.multiplier).toBe(4)
+    expect(sur.game.phase).toBe('playing')
+  })
+
+  it('plays the last card and counts the deal', () => {
+    const [a, b] = transitionScenes('deal-end')
+    expect(a.game.phase).toBe('playing')
+    expect(isDealOver(state(a).play!)).toBe(false)
+    expect(b.game.phase).toBe('scoring')
+    expect(b.events.some((e) => e.type === 'deal_done')).toBe(true)
+  })
+
+  it('deals the next deal, the scores of the last one kept', () => {
+    const [a, b] = transitionScenes('next-deal')
+    expect(b.game.dealNumber).toBe(a.game.dealNumber + 1)
+    expect(b.game.scores).toEqual(a.game.scores)
+    expect(b.game.phase).toBe('bidding')
+    expect(currentBidder(state(b).bidding)).not.toBeNull()
+  })
+
+  it('builds every transition through the engine', () => {
+    for (const t of TRANSITIONS) expect(() => transitionScenes(t)).not.toThrow()
   })
 })
