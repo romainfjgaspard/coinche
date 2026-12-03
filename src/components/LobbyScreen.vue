@@ -33,11 +33,11 @@ const large = useLargeScreen()
 const L = useTableLayout()
 /** À l'échelle de l'écran, sans jamais dépasser sa hauteur. */
 const content = ref<HTMLElement | null>(null)
-// Toute la hauteur de l'écran, et au plus 60 % de sa largeur : à échelle fixe, le salon
-// flottait au milieu d'un grand vide.
+// The home screen's scale, never taller than the screen: a larger one made the lobby
+// read much bigger than every other page.
 const zoom = useFitZoom(
   content,
-  computed(() => Math.min(L.value.t * 2.4, (L.value.width * 0.6) / 600)),
+  computed(() => L.value.t * 1.3),
   computed(() => L.value.height - 16),
 )
 
@@ -166,14 +166,13 @@ const myPartner = computed(() =>
 
 <template>
   <!--
-    Une seule colonne, centrée. Sur PC elle prend toute la hauteur de l'écran (et au
-    plus 60 % de sa largeur) : à échelle fixe, elle flottait au milieu d'un grand vide.
-    Duos côte à côte, objectif et blitz sur une ligne, absents en cases : elle reste
-    basse, donc large une fois mise à l'échelle.
+    One centred column. On a PC it takes the home screen's scale, and shrinks to fit the
+    screen's height. Duos side by side, target, blitz and decor on one line, absent players
+    in boxes: it stays low.
   -->
   <div class="flex min-h-full">
     <div
-      ref="contenu"
+      ref="content"
       class="mx-auto flex w-full max-w-md flex-col px-6 pt-14 pb-8 [@media(max-height:820px)]:pt-8 max-lg:min-h-full lg:my-auto lg:max-w-[600px] lg:py-3"
       :style="large ? { zoom } : undefined"
     >

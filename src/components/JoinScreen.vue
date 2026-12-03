@@ -187,7 +187,7 @@ async function add(): Promise<void> {
   <!-- Sur PC la colonne est mise à l'échelle et centrée : à 2560 px elle faisait un sixième de l'écran -->
   <div class="flex min-h-full">
     <div
-      ref="contenu"
+      ref="content"
       class="mx-auto flex w-full max-w-md flex-col px-6 pt-14 pb-8 [@media(max-height:820px)]:pt-8 max-lg:min-h-full lg:my-auto lg:py-10"
       :style="large ? { zoom } : undefined"
     >
@@ -280,7 +280,7 @@ async function add(): Promise<void> {
 
         <form v-if="adding" class="flex gap-2.5" @submit.prevent="add">
           <input
-            ref="champNom"
+            ref="nameField"
             v-model="newName"
             type="text"
             :maxlength="NAME_MAX"
