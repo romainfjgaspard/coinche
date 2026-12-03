@@ -1,0 +1,73 @@
+<script setup lang="ts">
+/**
+ * The surface of the table, the one place that draws it (docs/DECOR.md): the felt, its
+ * rim and its stitching, and above it the layer of the ambiance's objects, under the
+ * cards. It is drawn first in its table, so that everything laid afterwards (cards,
+ * names, buttons) stays above it.
+ *
+ * Three shapes: `phone`, the felt edge to edge under the header; `pc`, a flat felt with a
+ * rounded wooden rim, placed by `useTableLayout`; `lobby`, the small table of the lobby.
+ *
+ * Its colours are the ambiance's (`--ambiance-*` in `style.css`); the felt's grain is a
+ * fine weave of two gradients.
+ */
+import { computed } from 'vue'
+import { useTableLayout } from '../composables/useTableLayout'
+
+const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' }>()
+
+const L = useTableLayout()
+const px = (n: number) => `${Math.round(n)}px`
+
+const cloth = {
+  backgroundColor: 'var(--felt-cloth)',
+  backgroundImage:
+    'repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 5px),' +
+    'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)',
+}
+
+const pcFelt = computed(() =>
+  props.shape === 'pc'
+    ? {
+        ...cloth,
+        left: px(L.value.felt.x),
+        top: px(L.value.felt.y),
+        width: px(L.value.felt.w),
+        height: px(L.value.felt.h),
+        borderRadius: px(44 * L.value.u),
+        border: `${L.value.rim}px solid var(--color-rim)`,
+      }
+    : {},
+)
+</script>
+
+<template>
+  <!-- Edge to edge under the header -->
+  <div
+    v-if="shape === 'phone'"
+    class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
+    :style="cloth"
+  >
+    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+  </div>
+  <!-- A flat felt, its wooden rim, its gold edging and stitching -->
+  <div
+    v-else-if="shape === 'pc'"
+    class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
+    :style="pcFelt"
+  >
+    <div
+      class="absolute border border-dashed border-(--ambiance-stitch)"
+      :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
+    ></div>
+    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+  </div>
+  <!-- The lobby's small table, with its rim -->
+  <div
+    v-else
+    class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] border-rim shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge),0_10px_24px_rgba(0,0,0,.45)]"
+    :style="cloth"
+  >
+    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+  </div>
+</template>

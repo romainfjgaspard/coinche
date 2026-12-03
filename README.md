@@ -25,6 +25,7 @@ Stack : Vue 3 + TypeScript + Vite + Pinia + Tailwind v4, Firebase (Firestore, au
 
 - **`docs/REGLES.md`** — nos règles ; chaque point porte un identifiant (`ENC-5`…)
 - **`docs/ENCULETTE.md`** — l'enculette : ses règles, le salon, la partie en ligne et ses données
+- **`docs/DECOR.md`** — le décor de la table : ambiances, tapis, dos, le thème en variables, la vitrine de développement
 - **`docs/BOTS.md`** — les deux niveaux de bots, comment ils enchérissent et jouent, le tournoi qui les mesure
 - **`docs/ANALYSE.md`** — revoir une donne, « Aurait-on pu gagner ? », l'analyse carte par carte et le solveur
 - **`docs/STATISTIQUES.md`** — chaque statistique, et comment elle se calcule (panache, bilan, lanceur…)
@@ -74,7 +75,7 @@ l'émulateur dès que le mode est `test`.
 Parcours dans de vrais navigateurs (Playwright), avec l'émulateur et `npm run dev:emu` déjà lancés :
 `npm run test:e2e` (partie complète à quatre), `npm run test:bot` (un humain, trois bots), `npm run test:enculette` (le salon passe de la coinche à l'enculette et retour, à trois puis à quatre),
 `npm run test:apercu` (captures des stats), `npm run test:lectures` (lectures Firestore d'une partie, voir `docs/MODELE-DONNEES.md`), `node tests/audit.mjs` (revue d'affichage). Captures dans
-`captures/` (ignoré par git), ou dans `$env:OUT_DIR`. Chromium s'installe avec
+`captures/` (ignoré par git), ou dans `$env:OUT_DIR`. Sans émulateur : `npm run test:vitrine` (captures de la vitrine du décor, voir `docs/DECOR.md`). Chromium s'installe avec
 `npx playwright install chromium`.
 
 Pour remplir les statistiques de l'émulateur : `npm run seed:stats` (émulateur lancé ;

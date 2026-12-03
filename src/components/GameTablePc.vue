@@ -24,6 +24,7 @@ import { type Spot, useTableState } from '../composables/useTableState'
 import { useTableLayout } from '../composables/useTableLayout'
 import { type Vector, useTrickMotion } from '../composables/useTrickMotion'
 import SuitBadge from './SuitBadge.vue'
+import TableSurface from './TableSurface.vue'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
 
@@ -108,7 +109,7 @@ const teams = computed(() => [
 </script>
 
 <template>
-  <div class="relative h-full overflow-hidden bg-[#071d15] text-ivory">
+  <div class="relative h-full overflow-hidden bg-table text-ivory">
     <!-- Bandeau : donne, scores -->
     <header class="absolute inset-x-0 top-0 bg-felt-dark" :style="{ height: px(L.header) }">
       <div class="flex h-16 items-center gap-3 px-8" :style="{ zoom: L.t }">
@@ -163,27 +164,7 @@ const teams = computed(() => [
       </div>
     </header>
 
-    <!-- Tapis : feutre tissé, rebord de bois, liseré cousu -->
-    <div
-      class="absolute shadow-[inset_0_0_0_3px_rgba(217,164,65,.22),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
-      :style="{
-        left: px(L.felt.x),
-        top: px(L.felt.y),
-        width: px(L.felt.w),
-        height: px(L.felt.h),
-        borderRadius: px(Math.round(44 * L.u)),
-        border: `${L.rim}px solid #33241a`,
-        backgroundColor: '#15583f',
-        backgroundImage:
-          'repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 5px),' +
-          'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)',
-      }"
-    >
-      <div
-        class="absolute border border-dashed border-gold/30"
-        :style="{ inset: px(Math.round(12 * L.u)), borderRadius: px(Math.round(30 * L.u)) }"
-      ></div>
-    </div>
+    <TableSurface shape="pc" />
 
     <!-- Contrat, en haut à gauche du tapis -->
     <div
