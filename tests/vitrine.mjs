@@ -12,7 +12,10 @@
  * captured in turn (FELT and BACK: a single one); MOMENTS keeps only these moments;
  * TABLES keeps only `coinche` or `enculette`; SIZES only `tel` or `pc`; CATALOGUE=1 adds
  * the catalogue page (catalogue-<tel|pc>.png, the whole page) and CATALOGUE=only takes
- * it alone. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
+ * it alone. STRIKES=coinche,surcoinche adds, at the coinche table, the strike stopped at
+ * its impact (the second one for a surcoinche), <decor>-<strike>-impact-<tel|pc>.png:
+ * every animation of the page is stopped, the strike's at that time, the others at their
+ * start, so that the capture is the same file every time. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
  * for the table of three; a felt or a back given goes after the ambiance
  * (classic-leopard-play-tel.png, classic-tartan-bidding-tel.png).
  */
@@ -44,6 +47,9 @@ const ENCULETTE = TABLES.includes('enculette')
   ? keep(['lobby', 'play', 'deal-end', 'game-end'], process.env.MOMENTS)
   : []
 const CATALOGUE = process.env.CATALOGUE
+const STRIKES = list(process.env.STRIKES, '')
+/** Just after the impact, the second one for a surcoinche: the fist down, the stamp printed. */
+const IMPACT_MS = { coinche: 330, surcoinche: 640 }
 /** Long enough for a closed trick to leave the felt and the count to show (1.1 s + 0.5 s). */
 const SETTLE_MS = 2500
 
@@ -97,6 +103,38 @@ async function capture(ambiance, felt, back, moment, players, size) {
   await ctx.close()
 }
 
+async function captureStrike(ambiance, felt, back, kind, size) {
+  const params = new URLSearchParams({ vitrine: ambiance, moment: 'coinche', strike: kind })
+  if (felt) params.set('felt', felt)
+  if (back) params.set('back', back)
+  const where = `${ambiance} ${felt} ${back} ${kind} impact ${size.name}`
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push(`${where}: ${e}`))
+  await page.goto(`${URL}?${params}`, { waitUntil: 'load' })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete))
+  await page.waitForFunction(() => document.getAnimations().some((a) => a.id === 'strike-stamp'))
+  await page.evaluate((ms) => {
+    for (const a of document.getAnimations()) {
+      a.pause()
+      a.currentTime = String(a.id).startsWith('strike') ? ms : 0
+    }
+  }, IMPACT_MS[kind])
+  // A paused animation may be left unpainted by the compositor: its value is written into
+  // the element's own style, then the animation is dropped, so the page paints it.
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      a.commitStyles?.()
+      a.cancel()
+    }
+  })
+  await page.waitForTimeout(200)
+  const decor = [ambiance, felt, back].filter(Boolean).join('-')
+  await page.screenshot({ path: `${OUT}/${decor}-${kind}-impact-${size.name}.png` })
+  await ctx.close()
+}
+
 let n = 0
 if (CATALOGUE) {
   for (const size of SIZES) {
@@ -121,6 +159,10 @@ if (CATALOGUE !== 'only') {
           }
           for (const moment of ENCULETTE) {
             await capture(ambiance, felt, back, moment, 3, size)
+            n++
+          }
+          for (const kind of STRIKES) {
+            await captureStrike(ambiance, felt, back, kind, size)
             n++
           }
         }

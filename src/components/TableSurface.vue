@@ -14,14 +14,23 @@
  * ambiance without a felt lays its own surface, and may reshape the PC table (the casino's
  * rounded table, its printed line); its objects stand in the free places of the table's
  * layout, given by the table with the facts of the game (`scene`).
+ *
+ * When the coinche strikes (`strike`), the surface alone jolts, the objects on it with it:
+ * a transformation of this layer, never a change of layout, so that the hand, the buttons,
+ * the bidding panel and the header stay exactly where they are. The fist and the stamp are
+ * drawn over the objects (`CoincheStrike`), and the objects react in their own way.
+ * Without motion (`prefers-reduced-motion`), nothing jolts.
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { FeltId } from '../decor/catalog'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
 import type { AmbianceScene } from '../decor/tableScene'
+import { approachFrom, fistImpact, impactsOf } from '../decor/strike'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useDecor } from '../stores/decor'
+import type { Strike } from '../stores/strike'
 import BarMatPrint from './BarMatPrint.vue'
+import CoincheStrike from './CoincheStrike.vue'
 import FootballPitch from './FootballPitch.vue'
 
 const props = defineProps<{
@@ -29,6 +38,8 @@ const props = defineProps<{
   felt?: FeltId
   /** What the ambiance's objects stand on and show; absent, no object (the lobby, a thumbnail). */
   scene?: AmbianceScene
+  /** The coinche striking the table, while it plays. */
+  strike?: Strike | null
 }>()
 
 const L = useTableLayout()
@@ -71,6 +82,46 @@ const cloth = computed(() => ({
   backgroundPosition: look.value.position,
 }))
 
+/** The layer that jolts: the phone's or the PC's surface. */
+const layer = ref<HTMLElement | null>(null)
+const jolts: Animation[] = []
+
+/**
+ * The table jumps at each impact, pushed away from the fist: it swells a little (never
+ * shrinks, so that no edge uncovers what is under it) and settles; harder at a surcoinche.
+ */
+watch(
+  () => props.strike,
+  (strike) => {
+    const el = layer.value
+    if (!strike || !el || !props.scene || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      return
+    for (const a of jolts.splice(0)) a.cancel()
+    const surface = { w: el.clientWidth, h: el.clientHeight }
+    const from = approachFrom(fistImpact(props.scene.spots, strike.seat, surface, 0), surface)
+    const strong = strike.kind === 'surcoinche'
+    /**
+     * The phone's surface runs from edge to edge: its swell leaves `push` pixels each side
+     * to move in. The PC's felt stands in the room, free to move.
+     */
+    const pc = props.shape === 'pc'
+    const push = pc ? 4 * L.value.u : 2
+    const swell = (pc ? 0 : (2 * push + 1) / surface.w) + (strong ? 0.009 : 0.005)
+    const frame = (k: number, s: number, offset: number) => ({
+      transform: `translate(${-from.x * push * k}px, ${-from.y * push * k}px) scale(${1 + swell * s})`,
+      offset,
+    })
+    for (const delay of impactsOf(strike.kind)) {
+      jolts.push(
+        el.animate(
+          [frame(0, 0, 0), frame(1, 1, 0.14), frame(-0.4, 0.45, 0.4), frame(0.15, 0.15, 0.7), frame(0, 0, 1)],
+          { duration: strong ? 460 : 400, delay, easing: 'ease-out', id: 'strike-jolt' },
+        ),
+      )
+    }
+  },
+)
+
 const pcFelt = computed(() =>
   props.shape === 'pc'
     ? {
@@ -90,6 +141,8 @@ const pcFelt = computed(() =>
   <!-- Edge to edge under the header -->
   <div
     v-if="shape === 'phone'"
+    ref="layer"
+    data-table-surface
     class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
     :style="cloth"
   >
@@ -101,12 +154,21 @@ const pcFelt = computed(() =>
       :style="{ inset: '12px 9px', borderRadius: '46% / 20%' }"
     ></div>
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
-      <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" />
+      <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" :strike="strike" />
     </div>
+    <CoincheStrike
+      v-if="strike && scene"
+      :key="strike.id"
+      :strike="strike"
+      :spots="scene.spots"
+      shape="phone"
+    />
   </div>
   <!-- A flat felt, its wooden rim, its gold edging and stitching -->
   <div
     v-else-if="shape === 'pc'"
+    ref="layer"
+    data-table-surface
     data-table-felt
     class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
     :style="pcFelt"
@@ -127,8 +189,9 @@ const pcFelt = computed(() =>
     <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
     <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" :edge="pcEdge" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
-      <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" />
+      <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" :strike="strike" />
     </div>
+    <CoincheStrike v-if="strike && scene" :key="strike.id" :strike="strike" :spots="scene.spots" shape="pc" />
   </div>
   <!-- The lobby's small table, with its rim -->
   <div

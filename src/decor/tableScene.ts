@@ -61,6 +61,8 @@ export interface TableFacts {
   stake: { value: number; multiplier: 1 | 2 | 4; taker: Seat } | null
   /** Once the deal is counted, the side (index in `sides`) that scored the stake. */
   dealWinner: number | null
+  /** Once the game is over, the sides (indexes in `sides`) that won it. */
+  winners: number[]
 }
 
 /** What a surface hands to its ambiance's objects. */
@@ -80,6 +82,8 @@ export function coincheFacts(input: {
   bidding: BiddingState | null
   /** The points of the deal just counted, by team. */
   dealScores: [number, number] | null
+  /** The team that won the game, once it is over. */
+  winner: 0 | 1 | null
 }): TableFacts {
   const { seating } = input
   const mine = seatOf(input.me, seating)
@@ -98,6 +102,7 @@ export function coincheFacts(input: {
     ],
     stake: stake && { value: stake.value, multiplier: stake.multiplier, taker: seatOfPlayer(stake.taker) },
     dealWinner: !scored ? null : scored[myTeam] > 0 ? 0 : scored[1 - myTeam] > 0 ? 1 : null,
+    winners: input.phase === 'finished' && input.winner !== null ? [input.winner === myTeam ? 0 : 1] : [],
   }
 }
 
@@ -108,6 +113,8 @@ export function enculetteFacts(input: {
   me: PlayerId
   totals: Record<PlayerId, number>
   names: Record<PlayerId, string>
+  /** The players who won the game, once it is over. */
+  winners: readonly PlayerId[]
 }): TableFacts {
   const mine = input.seating.indexOf(input.me)
   const order: { seat: Seat; index: number }[] = (['me', 'left', 'right'] as const).map((seat, i) => ({
@@ -125,6 +132,10 @@ export function enculetteFacts(input: {
     }),
     stake: null,
     dealWinner: null,
+    winners:
+      input.phase === 'finished'
+        ? order.flatMap(({ index }, side) => (input.winners.includes(input.seating[index]) ? [side] : []))
+        : [],
   }
 }
 

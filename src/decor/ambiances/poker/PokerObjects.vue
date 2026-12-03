@@ -6,15 +6,24 @@
  * the pot slides to the side that scored it, and the stacks take their new total.
  *
  * Each object stands in a free place of the table (`scene.spots`), shrunk to fit it, or is
- * left out when the place is too small for it; nothing moves while a card is played. Without motion (`prefers-reduced-motion`), the pot leaves without sliding.
+ * left out when the place is too small for it; nothing moves while a card is played.
+ * When the coinche strikes the table, the chips jump, the higher ones higher; twice at a
+ * surcoinche. Without motion (`prefers-reduced-motion`), the pot leaves without sliding and
+ * the chips stay still.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { potPiles } from '../../poker'
+import { impactsOf } from '../../strike'
 import { type AmbianceScene, type Box, type TableFacts, fitIn } from '../../tableScene'
+import type { Strike } from '../../../stores/strike'
 import ChipPile from './ChipPile.vue'
 import ChipStacks from './ChipStacks.vue'
 
-const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' | 'swatch'; scene: AmbianceScene }>()
+const props = defineProps<{
+  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  scene: AmbianceScene
+  strike?: Strike | null
+}>()
 
 const facts = computed(() => props.scene.facts)
 const spots = computed(() => props.scene.spots)
@@ -103,10 +112,46 @@ watch(facts, (now: TableFacts) => {
   current.oncancel = land
 })
 onBeforeUnmount(() => slide?.cancel())
+
+/** The chips jump at each impact of the fist, pile after pile, the higher chips higher. */
+const root = ref<HTMLElement | null>(null)
+const hops: Animation[] = []
+watch(
+  () => props.strike,
+  (strike) => {
+    const el = root.value
+    if (!strike || !el || reduced()) return
+    for (const a of hops.splice(0)) a.cancel()
+    const strong = strike.kind === 'surcoinche' ? 1.45 : 1
+    const piles = [...el.querySelectorAll('svg')]
+    for (const delay of impactsOf(strike.kind)) {
+      piles.forEach((pile, p) => {
+        pile.querySelectorAll('[data-chip]').forEach((chip, k) => {
+          /** In the units of the pile's drawing: a chip is 100 wide. */
+          const rise = (16 + k * 6) * strong
+          hops.push(
+            chip.animate(
+              [
+                { transform: 'translateY(0)' },
+                { transform: `translateY(${-rise}px)`, offset: 0.32 },
+                { transform: 'translateY(0)', offset: 0.62 },
+                { transform: `translateY(${-rise * 0.22}px)`, offset: 0.8 },
+                { transform: 'translateY(0)' },
+              ],
+              { duration: 420, delay: delay + 10 + (p % 6) * 22, easing: 'ease-out', id: 'strike-react' },
+            ),
+          )
+        })
+      })
+    }
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => hops.forEach((a) => a.cancel()))
 </script>
 
 <template>
-  <div class="absolute inset-0">
+  <div ref="root" class="absolute inset-0">
     <div
       v-for="s in sides"
       :key="s.side.label"

@@ -6,7 +6,7 @@ La table prend l'allure que la tablée choisit : trois réglages indépendants, 
 - **Le tapis** se pose sur la table dans les ambiances qui en ont un (Classique et Poker) ; les autres sont leur propre surface.
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, trois ambiances ont un rendu : le **Classique** (la table d'avant le décor, à l'identique), le **Poker** et le **Foyer** ; les **quatorze tapis et les huit dos** sont dessinés, plus le dos propre du Poker et celui du Foyer. Les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
+Aujourd'hui, trois ambiances ont un rendu : le **Classique** (la table d'avant le décor, à l'identique), le **Poker** et le **Foyer** ; les **quatorze tapis et les huit dos** sont dessinés, plus le dos propre du Poker et celui du Foyer. Les autres ambiances existent au catalogue, leur rendu vient ensuite. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, et la frappe comme les sons ne jouent que dans la vitrine de développement.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -141,9 +141,30 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 - la surface : vieux bois de planches, fibres, traces de verres, halo chaud de suspension (`surface.ts`) ;
 - un demi sur son sous-bock devant chaque joueur, qui baisse à chaque donne, chacun à son rythme, jusqu'à un fond (`beerLevel`), plein à la partie suivante ;
 - le cendrier, un mégot de plus par donne jusqu'à douze (`buttCount`), une cigarette qui fume (fumée coupée par `prefers-reduced-motion`) ;
-- le score à la craie sur une ardoise, Nous et Eux dans leurs couleurs.
+- le score à la craie sur une ardoise, Nous et Eux dans leurs couleurs ;
+- la table réagit au jeu (`glassOf`, testé) : le preneur qui chute vide son demi d'un coup au décompte (il est resservi à la donne suivante), et en fin de partie les perdants paient leur tournée, les demis des gagnants remplis à ras bord, la mousse qui déborde (à l'enculette aussi, pour chacun de ses gagnants).
 
 **Le placement se vérifie** avec `npm run test:objets` (`tests/decor-objets.mjs`) : pour chaque ambiance, chaque moment, la coinche et l'enculette, en 390 × 844, 360 × 640, 1920 × 1080, 1366 × 768, 1536 × 864 et 2560 × 1440, aucun objet (`[data-ambiance-object]`) sous une carte, une place du pli (`[data-trick-spot]`, en développement seulement), un bouton ou un texte, ni hors de l'écran ; un panneau posé sur la table (`[data-overlay]`) peut cacher un objet entier, jamais à moitié ; et rien ne bouge quand une carte est jouée. Sur PC, rien de ce qui est posé sur le tapis (textes, boutons, cartes) ne croise le filet imprimé (`[data-table-line]` : la couture, le filet d'un tapis de bar, celui du casino), droit ou arrondi : une table aux coins plus ronds doit rentrer ses blocs. `FELTS` essaie des tapis tour à tour, `DUMP=1` liste ce que chaque écran garde libre.
+
+## La coinche qui tape la table
+
+Quand une coinche ou une surcoinche arrive, chaque écran la voit : un poing arrive du côté de celui qui a parlé (bot compris) et frappe la table à côté de sa place ; la surface de la table sursaute ; un tampon « COINCHE ! » s'imprime près du contrat (là où se pose la mise) ; la surcoinche frappe deux fois, plus fort, « SURCOINCHE ! ». Environ une seconde (1,1 s, 1,4 s pour la surcoinche), et rien n'attend la fin : on peut parler, surcoincher, jouer.
+
+- **Le détecteur** (`src/decor/coincheStrikes.ts`, pur, testé) compare deux états successifs du journal de la partie (`wordsState`, `newCalls`) : une coinche ou une surcoinche qu'il n'avait pas vue. Jamais au premier état vu (une partie chargée déjà coinchée), jamais pour une parole qu'un vote a retirée (le journal lu les écarte), jamais quand l'écran rattrape des paroles alors que les cartes se jouent déjà (un appareil qui se reconnecte), jamais dans une partie terminée. Aucune écriture : tout vient des paroles déjà au journal.
+- **Le branchement** : `useCoincheStrikes` (`src/composables/`) regarde l'état de la table dans `GameTable.vue` et `GameTablePc.vue` et joue la frappe du côté de celui qui a parlé ; un onglet en arrière-plan ne joue rien, et prend ce qu'il trouve à son retour pour déjà vu. Le magasin `strike` (`src/stores/strike.ts`) tient la frappe en cours (`current`), qui s'efface seule ; il ne joue rien tant que `live` est faux : seule la vitrine l'allume pour l'instant.
+- **Le dessin** : `CoincheStrike.vue` (le poing, l'onde du coup, le tampon), posé dans `TableSurface` au-dessus des objets et sous les cartes, sans capter un clic ; `TableSurface` fait sursauter **sa seule surface** (`data-table-surface`), par une transformation, jamais une mise en page : la main, les boutons, le panneau d'enchères et les bandeaux ne bougent pas d'un pixel. Sur téléphone, la surface gonfle un peu en sautant pour qu'aucun bord ne découvre le fond.
+- **Où et quand** (`src/decor/strike.ts`, pur, testé) : les instants d'impact (`impactsOf`) et la durée (`durationOf`), partagés par l'image et le son ; le point d'impact (`fistImpact`), à côté de la place de celui qui frappe (vers le milieu à côté de la mienne, vers le tapis sous celle de mon partenaire, au-dessus de celles des côtés, dont le nom est dessous) ; le bord d'où vient le poing (`approachFrom`, le plus proche) ; le centre du tampon (`stampCenter`, près du contrat, toujours entier sur la table).
+- **La réaction de l'ambiance** : les objets du kit reçoivent la frappe (`strike`) ; au Poker, les jetons sautent, pile après pile, les plus hauts plus haut ; au Foyer, les demis tanguent et leur mousse déborde, le plus proche du poing d'abord ; le Classique n'a que le sursaut et le tampon.
+- **Moins d'animations demandé** (`prefers-reduced-motion`) : ni poing, ni onde, ni sursaut, ni réaction ; le tampon apparaît et s'efface en fondu.
+- Chaque mouvement est une animation Web dont l'identifiant commence par `strike` : une capture peut les arrêter toutes à l'impact.
+
+## Les sons (`src/sound/`)
+
+Un coup par ambiance, joué à chaque impact du poing (deux fois, plus fort, à la surcoinche), qui mêle le poing sur la table et le bruit de l'ambiance (les jetons au Poker, les demis qui trinquent au Foyer) ; et une boucle d'ambiance discrète (un murmure de salle en Classique, une salle de casino, un bar). Les fichiers sont dans `public/sounds/`, chacun de moins de 100 ko, tous dans le domaine public (CC0), avec leur source dans `public/sounds/LICENCE.md`.
+
+- **Le catalogue** (`sounds.ts`, pur, testé) : les fichiers de chaque ambiance (`SOUNDS` ; aucune autre ambiance n'a de son), et les deux interrupteurs de l'appareil, « Coups » (activé par défaut) et « Ambiance » (coupé par défaut), retenus dans `localStorage` (`coinche.sons`), jamais partagés avec la table (`readSoundSettings`).
+- **Le gestionnaire** (`soundManager.ts`, testé avec un faux contexte audio) : rien avant le premier geste sur la page (ni contexte audio, ni fichier chargé) ; chaque fichier chargé quand il sert pour la première fois ; la boucle à un volume bas fixé (`AMBIANCE_VOLUME`), sans curseur ; tout en pause quand l'onglet passe en arrière-plan.
+- **Le magasin** `sound` (`src/stores/sound.ts`) : les interrupteurs, et le gestionnaire, qui suit l'ambiance affichée ; rien n'est installé avant `start()`, que seule la vitrine appelle pour l'instant.
 
 ## La vitrine de développement (`src/showcase/`)
 
@@ -162,7 +183,10 @@ La vraie table, téléphone et PC, avec une partie figée et un décor choisi, *
 | `moment` | `lobby` (le salon), `bidding` (les enchères, à moi de parler), `play` (le jeu de la carte, un pli à moitié posé, à moi de jouer), `coinche` (mon contrat coinché, à moi de répondre), `deal-end` (la fin de donne), `game-end` (la fin de partie) ; `play` par défaut |
 | `felt`, `back` | un tapis, un dos du catalogue |
 | `players` | `3` pour la table de l'enculette, qui n'a ni enchères ni coinche (`lobby`, `play`, `deal-end`, `game-end`) |
-| `then` | à la coinche, joue un changement 1,5 s après l'ouverture : `next-card` (je joue une carte), `coinche`, `surcoinche`, `deal-end` (la dernière carte et le décompte), `next-deal` (la donne suivante) ; le moment est alors celui d'avant le changement |
+| `then` | joue un changement 1,5 s après l'ouverture : `next-card` (je joue une carte), `coinche`, `surcoinche`, `deal-end` (la dernière carte et le décompte), `fall` (la même, sur un contrat de 140 qui chute), `next-deal` (la donne suivante), `game-end` (la dernière carte de la partie) ; le moment est alors celui d'avant le changement. L'enculette ne joue que `game-end` |
+| `strike` | `coinche` ou `surcoinche` : rejoue la frappe sur la table 1,5 s après l'ouverture, sans rien changer à la partie |
+
+La vitrine allume la frappe de la coinche et les sons. **Au moment `coinche`, sur PC**, un petit panneau de la vitrine, dans le coin bas droit de la pièce, hors de la table, rejoue la frappe à la demande (« Coinche ! », « Surcoinche ! »), avec le son, et porte les deux interrupteurs « Coups » et « Ambiance », qui n'ont pas encore de place dans le jeu. Le navigateur ne joue un son qu'après un premier geste sur la page : un clic sur le panneau suffit.
 
 Les parties figées (`src/showcase/scenes.ts`, testées) se construisent avec le moteur du jeu : les enchères et les cartes y sont validées comme à une vraie table, les plis et le décompte calculés. On les voit depuis le siège de Romain, avec Viv en face, à une table nommée `potes`, sous le code `VITR` (qu'aucune vraie partie ne peut porter : les codes n'ont ni I ni O). Les boutons qui écriraient en base ne mènent nulle part. Une table figée vit comme une vraie : le rappel « à toi de jouer » clignote au bout de vingt secondes.
 
@@ -174,10 +198,11 @@ Les parties figées (`src/showcase/scenes.ts`, testées) se construisent avec le
 - `AMBIANCES` : les ambiances, séparées par des virgules (`classic` par défaut) ;
 - `FELTS`, `BACKS` : des tapis et des dos, séparés par des virgules, capturés tour à tour (`FELT`, `BACK` : un seul) ; ils s'ajoutent au nom du fichier après l'ambiance (`classic-leopard-play-tel.png`) ;
 - `MOMENTS`, `TABLES` (`coinche`, `enculette`), `SIZES` (`tel`, `pc`) : ne garder que ceux-là ;
-- `CATALOGUE=1` ajoute la page du catalogue (`catalogue-<tel|pc>.png`, la page entière), `CATALOGUE=only` la prend seule.
+- `CATALOGUE=1` ajoute la page du catalogue (`catalogue-<tel|pc>.png`, la page entière), `CATALOGUE=only` la prend seule ;
+- `STRIKES=coinche,surcoinche` ajoute la frappe arrêtée juste après son impact (le second, pour la surcoinche) : `<ambiance>-<coinche|surcoinche>-impact-<tel|pc>.png` ; toutes les animations de la page sont arrêtées, celles de la frappe à cet instant, les autres à leur début : la capture est la même à chaque passage.
 
 Les captures sont **déterministes** : deux passages sur le même code donnent les mêmes fichiers. Pour prouver qu'un changement ne touche pas au rendu, capturer avant et après, puis comparer les `sha256sum` des deux dossiers. La version en ligne se compare de même avec `npm run test:apercu` (émulateur, `npm run seed:stats`, `npm run dev:emu`), dont les captures de « Toutes les parties » sont stables d'un passage à l'autre, sauf Parties ; la partie en cours, tirée au hasard, change toujours.
 
-**Les vidéos** des mouvements : `npm run test:videos` (`tests/decor-videos.mjs`) enregistre en WebM, sur téléphone et PC, le pot qui glisse (`poker-deal-end`), les jetons de la coinche et de la surcoinche (`poker-coinche`, `poker-surcoinche`) et le demi qui baisse entre deux donnes (`foyer-next-deal`) ; `OUT_DIR`, `CLIPS`, `SIZES`.
+**Les vidéos** des mouvements : `npm run test:videos` (`tests/decor-videos.mjs`) enregistre en WebM, sur téléphone et PC, la coinche et la surcoinche qui tapent la table dans chaque ambiance (`classic-coinche`, `poker-surcoinche`…, vues arriver par le détecteur de la table), le pot qui glisse (`poker-deal-end`), le demi qui baisse entre deux donnes (`foyer-next-deal`), le demi du preneur vidé à la chute (`foyer-fall`), la tournée des perdants (`foyer-game-end`, `foyer-enculette-game-end`) ; `OUT_DIR`, `CLIPS`, `SIZES`, et `REDUCED=1` pour les voir comme un appareil qui demande moins d'animations (fichiers en `-reduit`).
 
-**La stabilité aux clics** de la table se rejoue sur la vitrine avec le script du skill `frontend-interaction-stability`, sur `tests/stabilite-vitrine-tel.json` et `tests/stabilite-vitrine-pc.json` (dernier pli, historique des enchères, bulle du blitz au salon, enculette), en Classique, au Poker et au Foyer : rien ne doit bouger.
+**La stabilité aux clics** de la table se rejoue sur la vitrine avec le script du skill `frontend-interaction-stability`, sur `tests/stabilite-vitrine-tel.json` et `tests/stabilite-vitrine-pc.json` (dernier pli, historique des enchères, bulle du blitz au salon, enculette, et la frappe de la coinche et de la surcoinche, mesurée pendant qu'elle joue : sur PC par les boutons de la vitrine, sur téléphone par `strike=`), en Classique, au Poker et au Foyer : rien ne doit bouger. `npm run test:objets` vérifie en plus, image après image pendant chaque frappe, que rien hors de la surface de la table ne bouge d'un pixel, et que la surface, elle, sursaute.

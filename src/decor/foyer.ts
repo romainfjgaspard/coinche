@@ -1,9 +1,12 @@
 /**
  * What lives on the foyer's table between two deals (docs/DECOR.md): the glass in front
  * of each player goes down a little at every deal, and is poured again at the next game;
- * the ashtray fills up. Pure: the drawing is `ambiances/foyer/`. Nothing here moves while
- * a card is played: the levels change with the deal only.
+ * the ashtray fills up. The table reacts to the game: the taker who falls downs their
+ * glass at once, and at the end of the game the losers pay their round, the winners'
+ * glasses poured full. Pure: the drawing is `ambiances/foyer/`. Nothing here moves while
+ * a card is played: the levels change with the deal and its count only.
  */
+import type { Seat, TableFacts } from './tableScene'
 
 /** The last sip, left in the glass however long the game. */
 export const BEER_FLOOR = 0.08
@@ -23,4 +26,32 @@ export function beerLevel(dealNumber: number, seat: number): number {
 /** The butts in the ashtray: one more at every deal after the first. */
 export function buttCount(dealNumber: number): number {
   return Math.min(MAX_BUTTS, Math.max(0, dealNumber - 1))
+}
+
+/**
+ * How a glass comes to its level: `sip`, the slow going down of the evening; `downed`,
+ * emptied at once by the taker who falls; `round`, poured full for a winner of the game.
+ */
+export type Pour = 'sip' | 'downed' | 'round'
+
+/** The side of a player: at the coinche, me and my partner against the two on my sides. */
+function sideOf(facts: TableFacts, seat: Seat): number {
+  if (facts.players === 3) return facts.sides.findIndex((s) => s.seat === seat)
+  return seat === 'me' || seat === 'top' ? 0 : 1
+}
+
+/** The glass in front of a player (their place around the table and their seat). */
+export function glassOf(
+  facts: TableFacts,
+  player: { seat: Seat; index: number },
+): { level: number; pour: Pour } {
+  if (facts.phase === 'finished' && facts.winners.includes(sideOf(facts, player.seat))) {
+    return { level: 1, pour: 'round' }
+  }
+  const counted = facts.phase === 'scoring' || facts.phase === 'finished'
+  const stake = facts.stake
+  if (counted && stake && stake.taker === player.seat && facts.dealWinner !== null) {
+    if (facts.dealWinner !== sideOf(facts, stake.taker)) return { level: 0, pour: 'downed' }
+  }
+  return { level: beerLevel(facts.dealNumber, player.index), pour: 'sip' }
 }

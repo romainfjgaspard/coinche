@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BEER_FLOOR, MAX_BUTTS, beerLevel, buttCount } from '../foyer'
+import { BEER_FLOOR, MAX_BUTTS, beerLevel, buttCount, glassOf } from '../foyer'
+import type { TableFacts } from '../tableScene'
 
 describe('beerLevel', () => {
   it('pours every glass full before the first deal and at the first one', () => {
@@ -42,5 +43,81 @@ describe('buttCount', () => {
     expect(buttCount(2)).toBe(1)
     expect(buttCount(5)).toBe(4)
     expect(buttCount(40)).toBe(MAX_BUTTS)
+  })
+})
+
+describe('glassOf', () => {
+  /** Me and my partner against the two on my sides; the left one takes 80, coinched. */
+  const facts: TableFacts = {
+    players: 4,
+    phase: 'playing',
+    dealNumber: 6,
+    seats: [
+      { seat: 'me', index: 0 },
+      { seat: 'left', index: 1 },
+      { seat: 'top', index: 2 },
+      { seat: 'right', index: 3 },
+    ],
+    sides: [
+      { label: 'Nous', tone: 'us', score: 340, seat: null },
+      { label: 'Eux', tone: 'them', score: 260, seat: null },
+    ],
+    stake: { value: 80, multiplier: 2, taker: 'left' },
+    dealWinner: null,
+    winners: [],
+  }
+  const glasses = (f: TableFacts) => f.seats.map((s) => glassOf(f, s))
+
+  it('pours each glass at the level of the deal while it is played', () => {
+    expect(glasses(facts)).toEqual(
+      facts.seats.map(({ index }) => ({ level: beerLevel(6, index), pour: 'sip' })),
+    )
+  })
+
+  it('leaves every glass as it is when the taker makes the contract', () => {
+    const made = { ...facts, phase: 'scoring' as const, dealWinner: 1 }
+    expect(glasses(made).map((g) => g.pour)).toEqual(['sip', 'sip', 'sip', 'sip'])
+  })
+
+  it('empties the glass of the taker who falls, at once, until the next deal', () => {
+    const fell = { ...facts, phase: 'scoring' as const, dealWinner: 0 }
+    expect(glassOf(fell, { seat: 'left', index: 1 })).toEqual({ level: 0, pour: 'downed' })
+    expect(glassOf(fell, { seat: 'right', index: 3 }).pour).toBe('sip')
+    expect(
+      glassOf(
+        { ...fell, phase: 'bidding', dealNumber: 7, dealWinner: null, stake: null },
+        { seat: 'left', index: 1 },
+      ),
+    ).toEqual({
+      level: beerLevel(7, 1),
+      pour: 'sip',
+    })
+  })
+
+  it("makes the losers pay their round at the end of the game: the winners' glasses full", () => {
+    const over = { ...facts, phase: 'finished' as const, dealWinner: 1, winners: [0] }
+    expect(glasses(over).map((g) => g.pour)).toEqual(['round', 'sip', 'round', 'sip'])
+    expect(glassOf(over, { seat: 'top', index: 2 }).level).toBe(1)
+  })
+
+  it('pours the round for the winners of the enculette, each player a side of their own', () => {
+    const enc: TableFacts = {
+      ...facts,
+      players: 3,
+      phase: 'finished',
+      seats: [
+        { seat: 'me', index: 0 },
+        { seat: 'left', index: 1 },
+        { seat: 'right', index: 2 },
+      ],
+      sides: [
+        { label: 'Romain', tone: 'player', score: 402, seat: 'me' },
+        { label: 'Benel', tone: 'player', score: 520, seat: 'left' },
+        { label: 'Viv', tone: 'player', score: 380, seat: 'right' },
+      ],
+      stake: null,
+      winners: [2],
+    }
+    expect(glasses(enc).map((g) => g.pour)).toEqual(['sip', 'sip', 'round'])
   })
 })

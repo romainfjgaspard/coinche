@@ -4,16 +4,25 @@
  * down at every deal; the ashtray filling up, its thread of smoke; the score in chalk on
  * a slate. Each object stands in a free place of the table (`scene.spots`), shrunk to fit
  * it, or is left out when the place is too small for it; the levels change with the deal
- * only, never while a card is played.
+ * and its count only, never while a card is played.
+ *
+ * The table reacts to the game (`glassOf`): the taker who falls downs their glass, the
+ * losers of the game pay their round; and when the coinche strikes the table, the demis
+ * run over, one after the other from the fist's side.
  */
 import { computed } from 'vue'
-import { beerLevel, buttCount } from '../../foyer'
+import { buttCount, glassOf } from '../../foyer'
 import { type AmbianceScene, type Box, fitIn } from '../../tableScene'
+import type { Strike } from '../../../stores/strike'
 import Ashtray from './Ashtray.vue'
 import Beer from './Beer.vue'
 import Slate from './Slate.vue'
 
-const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' | 'swatch'; scene: AmbianceScene }>()
+const props = defineProps<{
+  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  scene: AmbianceScene
+  strike?: Strike | null
+}>()
 
 const facts = computed(() => props.scene.facts)
 const spots = computed(() => props.scene.spots)
@@ -30,10 +39,17 @@ const sized = (b: Box | null | undefined, wished: number, least: number, width: 
   return size === null ? null : { box: b, size }
 }
 
+/** Going round the table from the one who struck: the nearest glass runs over first. */
+const AROUND = ['me', 'left', 'top', 'right'] as const
+const rippleDelay = (seat: (typeof AROUND)[number]) => {
+  const from = props.strike ? AROUND.indexOf(props.strike.seat) : 0
+  const steps = (AROUND.indexOf(seat) - from + 4) % 4
+  return Math.min(steps, 4 - steps) * 70
+}
 const beers = computed(() =>
-  facts.value.seats.flatMap(({ seat, index }) => {
-    const fit = sized(spots.value.seats[seat], 24, 18, 1, 1.6)
-    return fit ? [{ seat, ...fit, level: beerLevel(facts.value.dealNumber, index) }] : []
+  facts.value.seats.flatMap((player) => {
+    const fit = sized(spots.value.seats[player.seat], 24, 18, 1, 1.6)
+    return fit ? [{ seat: player.seat, ...fit, ...glassOf(facts.value, player) }] : []
   }),
 )
 const slate = computed(() => sized(spots.value.board, 118, 84, 1, (20 + facts.value.sides.length * 26) / 120))
@@ -48,7 +64,14 @@ const ashtray = computed(() => sized(spots.value.free[0], 84, 60, 1, 1.2))
       class="absolute flex items-center justify-center"
       :style="at(b.box)"
     >
-      <Beer :data-ambiance-object="`demi ${b.seat}`" :level="b.level" :size="b.size" />
+      <Beer
+        :data-ambiance-object="`demi ${b.seat}`"
+        :level="b.level"
+        :size="b.size"
+        :pour="b.pour"
+        :strike="strike"
+        :delay="rippleDelay(b.seat)"
+      />
     </div>
     <div v-if="slate" class="absolute flex items-center justify-center" :style="at(slate.box)">
       <Slate data-ambiance-object="ardoise" :sides="facts.sides" :size="slate.size" />

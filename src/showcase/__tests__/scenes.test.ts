@@ -9,7 +9,7 @@ import {
   applyPlayed,
 } from '../../enculette/engine'
 import { ENCULETTE_MOMENTS, MOMENTS } from '../address'
-import { TRANSITIONS, coincheScene, enculetteScene, transitionScenes } from '../scenes'
+import { TRANSITIONS, coincheScene, enculetteScene, enculetteTransition, transitionScenes } from '../scenes'
 
 const replayed = (moment: (typeof MOMENTS)[number]) => {
   const s = coincheScene(moment)
@@ -177,7 +177,33 @@ describe('transitions', () => {
     expect(currentBidder(state(b).bidding)).not.toBeNull()
   })
 
+  it('plays the last card of a contract too high for my cards: it falls', () => {
+    const [a, b] = transitionScenes('fall')
+    expect(a.game.phase).toBe('playing')
+    const done = b.events.find((e) => e.type === 'deal_done')
+    expect(done?.type === 'deal_done' && done.status).toBe('down')
+    expect(done?.type === 'deal_done' && done.scores[0]).toBe(0)
+  })
+
+  it('plays the last card of the last deal: the game is over, my team winning', () => {
+    const [a, b] = transitionScenes('game-end')
+    expect(a.game.phase).toBe('playing')
+    expect(b.game.phase).toBe('finished')
+    const over = b.events.find((e) => e.type === 'game_over')
+    expect(over?.type === 'game_over' && over.winner).toBe(0)
+  })
+
   it('builds every transition through the engine', () => {
     for (const t of TRANSITIONS) expect(() => transitionScenes(t)).not.toThrow()
+  })
+})
+
+describe('enculette transitions', () => {
+  it('plays the last card of the last deal: the game is over, its winners named', () => {
+    const [a, b] = enculetteTransition('game-end')
+    expect(a.game.phase).toBe('playing')
+    expect(a.game.history).toHaveLength(b.game.history.length - 1)
+    expect(b.game.phase).toBe('finished')
+    expect(b.game.winners.length).toBeGreaterThan(0)
   })
 })

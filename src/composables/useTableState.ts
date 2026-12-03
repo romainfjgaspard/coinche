@@ -173,6 +173,7 @@ export function useTableState() {
     const g = session.game
     const phase: TablePhase = !g || g.phase === 'cancelled' ? 'finished' : g.phase
     const done = [...currentDeal(session.events)].reverse().find((e) => e.type === 'deal_done')
+    const over = [...session.events].reverse().find((e) => e.type === 'game_over')
     return coincheFacts({
       phase,
       dealNumber: g?.dealNumber ?? 0,
@@ -181,6 +182,7 @@ export function useTableState() {
       me: me.value,
       bidding: session.bidding,
       dealScores: done && done.type === 'deal_done' ? done.scores : null,
+      winner: over && over.type === 'game_over' ? over.winner : null,
     })
   })
 

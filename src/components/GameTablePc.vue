@@ -26,6 +26,8 @@ import { type Vector, useTrickMotion } from '../composables/useTrickMotion'
 import SuitBadge from './SuitBadge.vue'
 import TableSurface from './TableSurface.vue'
 import { useDecor } from '../stores/decor'
+import { useStrike } from '../stores/strike'
+import { useCoincheStrikes } from '../composables/useCoincheStrikes'
 import type { AmbianceScene, Box } from '../decor/tableScene'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
@@ -48,9 +50,13 @@ const {
   lastBid,
   beloteOf,
   ambianceFacts,
+  spotOf,
 } = useTableState()
 const L = useTableLayout()
 const decor = useDecor()
+/** The coinche strikes the table when one arrives (docs/DECOR.md). */
+const strike = useStrike()
+useCoincheStrikes(spotOf)
 /** How far the blocks near the corners stand in, on a table whose corners are rounder. */
 const inset = computed(() => Math.round((decor.kit?.table?.blockInset ?? 0) * L.value.u))
 
@@ -222,7 +228,11 @@ const teams = computed(() => [
       </div>
     </header>
 
-    <TableSurface shape="pc" :scene="decor.kit ? ambianceScene : undefined" />
+    <TableSurface
+      shape="pc"
+      :scene="decor.kit || strike.current ? ambianceScene : undefined"
+      :strike="strike.current"
+    />
 
     <!-- Contrat, en haut à gauche du tapis -->
     <div

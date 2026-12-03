@@ -37,7 +37,7 @@ const EDGE_SPOTS = [10, 30, 50, 70, 90]
     class="block overflow-visible drop-shadow-[0_2px_2px_rgba(0,0,0,.45)]"
     aria-hidden="true"
   >
-    <g v-for="(c, i) in chips" :key="i">
+    <g v-for="(c, i) in chips" :key="i" data-chip>
       <!-- The edge: the lower half of the cylinder -->
       <path
         :d="`M0 ${c.cy} L0 ${c.cy + T} A${RX} ${RY} 0 0 0 100 ${c.cy + T} L100 ${c.cy} Z`"

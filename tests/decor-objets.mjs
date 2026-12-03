@@ -8,6 +8,10 @@
  * inside the felt (`[data-table-line]`: the stitching, a bar mat's border, the casino's
  * line), straight or rounded: a rounder table must push its blocks in.
  *
+ * While the coinche strikes the table (`&strike=`), frame after frame, nothing outside
+ * the table's surface moves (the hand, the cards, the buttons, the panels, the header),
+ * while the surface itself jolts: the measure sees transformations.
+ *
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
  *
@@ -209,6 +213,54 @@ async function stillDuringPlay(ambiance, size) {
   await ctx.close()
 }
 
+/**
+ * The coinche strikes the table: every frame of the strike, what lies outside the table's
+ * surface (`[data-table-surface]`) stays where it was, to the pixel; the surface jolts.
+ */
+async function stillDuringStrike(ambiance, kind, size) {
+  const where = `${ambiance} ${kind} strike ${size.name}`
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
+  const page = await ctx.newPage()
+  await page.goto(`${URL}?vitrine=${ambiance}&moment=coinche&strike=${kind}`, { waitUntil: 'load' })
+  await page.waitForTimeout(800)
+  const result = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        const surface = document.querySelector('[data-table-surface]')
+        const watched = [
+          ...document.querySelectorAll('[data-card], button, header, [data-testid="main"], [data-overlay]'),
+        ].filter((el) => !surface?.contains(el))
+        const rect = (el) => {
+          const r = el.getBoundingClientRect()
+          return [r.left, r.top, r.width, r.height]
+        }
+        const name = (el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 20)}"`
+        const start = watched.map(rect)
+        const surfaceStart = surface && rect(surface)
+        let moved = []
+        let jolt = 0
+        let struck = false
+        const t0 = performance.now()
+        const frame = () => {
+          struck ||= document.getAnimations().some((a) => String(a.id).startsWith('strike'))
+          watched.forEach((el, i) => {
+            const d = Math.max(...rect(el).map((v, k) => Math.abs(v - start[i][k])))
+            if (d > 0.5) moved.push(`${name(el)} by ${d.toFixed(1)} px`)
+          })
+          if (surface) jolt = Math.max(jolt, ...rect(surface).map((v, k) => Math.abs(v - surfaceStart[k])))
+          if (performance.now() - t0 < 2600) requestAnimationFrame(frame)
+          else done({ moved: [...new Set(moved)].slice(0, 6), jolt, struck, watched: watched.length })
+        }
+        requestAnimationFrame(frame)
+      }),
+  )
+  if (!result.struck) failures.push(`${where}: no strike played`)
+  if (result.moved.length) failures.push(`${where}: moved during the strike: ${result.moved.join('; ')}`)
+  if (result.jolt < 1) failures.push(`${where}: the table did not jolt (${result.jolt})`)
+  if (result.watched < 5) failures.push(`${where}: only ${result.watched} elements watched`)
+  await ctx.close()
+}
+
 let n = 0
 for (const ambiance of AMBIANCES) {
   for (const size of SIZES) {
@@ -216,6 +268,8 @@ for (const ambiance of AMBIANCES) {
       for (const table of TABLES)
         for (const moment of MOMENTS[table]) n += await check(ambiance, felt, table, moment, size)
     if (TABLES.includes('coinche') && ambiance !== 'classic') await stillDuringPlay(ambiance, size)
+    if (TABLES.includes('coinche'))
+      for (const kind of ['coinche', 'surcoinche']) await stillDuringStrike(ambiance, kind, size)
   }
 }
 

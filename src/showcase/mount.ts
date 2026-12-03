@@ -5,9 +5,12 @@
  *
  * The stores are filled before the screens mount, exactly as a game's listeners would
  * fill them; nothing listens to the database. A change to play out (`&then=`) fills them
- * again a moment later, as the listeners would when the game moves on. Buttons that would write lead nowhere, and
- * the showcase opens in emulator mode only: with the real project's keys, a screen's
- * incidental read (the players' names) would reach the real database.
+ * again a moment later, as the listeners would when the game moves on: a coinche arriving
+ * so strikes the table through the table's own detector. `&strike=` plays the strike
+ * again without changing the game. The showcase turns the strikes and the sounds on.
+ * Buttons that would write lead nowhere, and the showcase opens in emulator mode only:
+ * with the real project's keys, a screen's incidental read (the players' names) would
+ * reach the real database.
  */
 import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -15,8 +18,19 @@ import { useEmulators } from '../firebase/app'
 import { useDecor } from '../stores/decor'
 import { useEnculette } from '../stores/enculette'
 import { useSession } from '../stores/session'
+import { useSound } from '../stores/sound'
+import { useStrike } from '../stores/strike'
 import { readShowcaseAddress } from './address'
-import { type CoincheScene, SHOWCASE_TABLE, coincheScene, enculetteScene, transitionScenes } from './scenes'
+import {
+  type CoincheScene,
+  type EnculetteScene,
+  SHOWCASE_TABLE,
+  STRIKERS,
+  coincheScene,
+  enculetteScene,
+  enculetteTransition,
+  transitionScenes,
+} from './scenes'
 import ShowcaseApp from './ShowcaseApp.vue'
 
 /** How long the scene before a change stays, so that the change is seen happening. */
@@ -37,14 +51,23 @@ export function mountShowcase(selector: string): void {
   const session = useSession()
   session.tableName = SHOWCASE_TABLE
   useDecor().impose({ ambiance: request.ambiance, felt: request.felt, back: request.back })
+  const strike = useStrike()
+  strike.live = true
+  useSound().start()
 
   if (request.players === 3) {
-    const scene = enculetteScene(request.moment)
     const enc = useEnculette()
-    enc.code = scene.code
-    enc.playerId = scene.playerId
-    enc.game = scene.game
-    enc.hand = scene.hand
+    const show = (scene: EnculetteScene) => {
+      enc.code = scene.code
+      enc.playerId = scene.playerId
+      enc.game = scene.game
+      enc.hand = scene.hand
+    }
+    if (request.then === 'game-end') {
+      const [before, after] = enculetteTransition('game-end')
+      show(before)
+      setTimeout(() => show(after), THEN_DELAY_MS)
+    } else show(enculetteScene(request.moment))
   } else {
     const show = (scene: CoincheScene) => {
       session.playerId = scene.playerId
@@ -58,6 +81,8 @@ export function mountShowcase(selector: string): void {
       show(before)
       setTimeout(() => show(after), THEN_DELAY_MS)
     } else show(coincheScene(request.moment))
+    const again = request.strike
+    if (again) setTimeout(() => strike.play(again, STRIKERS[again]), THEN_DELAY_MS)
   }
 
   createApp(ShowcaseApp, { request }).use(pinia).mount(selector)
