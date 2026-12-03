@@ -77,9 +77,9 @@ Elle se dessine en premier dans sa table : tout ce qui est posé ensuite (cartes
 
 ## La vitrine de développement (`src/showcase/`)
 
-La vraie table, téléphone et PC, avec une partie figée et un décor choisi, **sans base de données** : la vitrine remplit elle-même les magasins (`session` ou `enculette`, et `decor`) avant de monter les écrans, qui ne savent pas qu'ils sont en vitrine. Elle n'existe qu'en développement : `main.ts` ne la charge (import dynamique) que si `import.meta.env.DEV` et que l'adresse porte `?vitrine=` ; le site construit (`dist/`) ne la contient pas.
+La vraie table, téléphone et PC, avec une partie figée et un décor choisi, **sans base de données** : la vitrine remplit elle-même les magasins (`session` ou `enculette`, et `decor`) avant de monter les écrans, qui ne savent pas qu'ils sont en vitrine. Elle n'existe qu'en développement : `main.ts` ne la charge (import dynamique) que si `import.meta.env.DEV` et que l'adresse porte `?vitrine=` ; le site construit (`dist/`) ne la contient pas. Elle ne s'ouvre qu'en **mode émulateur** : avec les clés du vrai projet (`.env.local`), un écran qui lit en passant (les noms des joueurs, au salon) atteindrait la vraie base ; elle affiche alors comment la lancer.
 
-**L'ouvrir** : `npm run dev`, puis `http://localhost:5173/coinche/?vitrine=<ambiance>&moment=<moment>`, par exemple :
+**L'ouvrir** : `npm run dev:emu` (aucun émulateur n'a besoin de tourner), puis `http://localhost:5173/coinche/?vitrine=<ambiance>&moment=<moment>`, par exemple :
 
 - `?vitrine=classic&moment=play` : le jeu de la carte ;
 - `?vitrine=classic&moment=coinche&felt=green&back=red-lattice` : un tapis et un dos précis ;
@@ -96,7 +96,7 @@ Les parties figées (`src/showcase/scenes.ts`, testées) se construisent avec le
 
 ## Les captures (`tests/vitrine.mjs`)
 
-`npm run test:vitrine` capture chaque moment de la coinche et de l'enculette, en 390 × 844 et en 1920 × 1080 : `<ambiance>-<moment>-<tel|pc>.png`, `<ambiance>-enculette-<moment>-…`. Pas d'émulateur ; le script lance le serveur de développement si aucun ne répond sur le port 5173.
+`npm run test:vitrine` capture chaque moment de la coinche et de l'enculette, en 390 × 844 et en 1920 × 1080 : `<ambiance>-<moment>-<tel|pc>.png`, `<ambiance>-enculette-<moment>-…`. Pas d'émulateur ; le script lance le serveur de développement, en mode émulateur, si aucun ne répond sur le port 5173.
 
 - `OUT_DIR` : le dossier des captures (`captures/` par défaut) ;
 - `AMBIANCES` : les ambiances, séparées par des virgules (`classic` par défaut) ;

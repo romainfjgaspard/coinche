@@ -3,8 +3,8 @@
  * (lobby, bidding, play, coinche, end of deal, end of game) and of the enculette (lobby,
  * play, end of deal, end of game), on a phone (390 × 844) and on a PC (1920 × 1080).
  *
- * No emulator needed: the showcase fills its stores itself. Starts the dev server when
- * none answers on port 5173. Deterministic: two runs on the same code give the same files,
+ * No emulator needed: the showcase fills its stores itself. Starts the dev server in
+ * emulator mode (the only one the showcase opens in) when none answers on port 5173. Deterministic: two runs on the same code give the same files,
  * so `sha256sum` of two folders proves a change leaves the rendering untouched.
  *
  * OUT_DIR sets the capture folder (captures by default); AMBIANCES the ambiances, comma
@@ -35,7 +35,7 @@ if (
     .catch(() => false))
 ) {
   const { createServer } = await import('vite')
-  server = await createServer({ server: { port: 5173, strictPort: true } })
+  server = await createServer({ mode: 'emu', server: { port: 5173, strictPort: true } })
   await server.listen()
 }
 
