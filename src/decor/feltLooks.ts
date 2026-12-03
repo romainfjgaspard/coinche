@@ -9,7 +9,8 @@
  *
  * Two felts are papered with a portrait (`public/portraits/`, credits in its `LICENCE.md`): a
  * tile of two faces in discs, a file the browser fetches only when the felt is shown. A
- * third lays a poster once, whole and centred, on a cloth of its own black.
+ * third lays a poster once, whole and centred, as a sheet on a deep blue cloth. "Siamo tutti
+ * antifascisti" is drawn here: the slogan under a raised fist, white on black.
  */
 import type { FeltId } from './catalog'
 
@@ -198,6 +199,46 @@ function portrait(cloth: string, file: string): FeltLook {
 /** Light falling on the middle of the table, the edges a little darker. */
 const VIGNETTE = 'radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(0,0,0,.32) 100%)'
 
+/**
+ * A raised fist, white, its fingers and thumb cut in the cloth's black: drawn in a 100 × 130
+ * box, the knuckles at the top.
+ */
+const FIST =
+  `<path fill='#f4f1ea' d='M30 128 L33 80 Q14 74 14 56 L14 30 Q14 16 26 16 Q32 8 41 13 Q48 6 57 12` +
+  ` Q66 7 73 14 Q86 12 86 28 L86 56 Q86 76 67 80 L70 128 Z'/>` +
+  `<g stroke='#0b0b0b' stroke-width='3' stroke-linecap='round' fill='none'>` +
+  `<path d='M32 17 L32 44 M50 13 L50 44 M68 15 L68 44'/>` +
+  `<path d='M16 48 Q36 42 58 50 Q64 53 60 60'/>` +
+  `<path d='M36 80 Q50 84 64 80'/></g>`
+
+/**
+ * The slogan, laid once in the middle of the cloth: a raised fist, a rule, "Siamo tutti",
+ * "ANTIFASCISTI !" in a typewriter's letters, a rule. Taller on the phone's upright felt,
+ * where the second line breaks in two.
+ */
+function slogan(o: Orientation): string {
+  const ink = '#f4f1ea'
+  const type = `font-family='Courier New, Courier, Nimbus Mono PS, monospace' font-weight='700' fill='${ink}' text-anchor='middle'`
+  const rule = (y: number) =>
+    `<line x1='500' y1='${y}' x2='500' y2='${y + 60}' stroke='${ink}' stroke-width='3'/>`
+  const lines =
+    o === 'portrait'
+      ? [
+          `<text x='500' y='390' font-size='118' ${type}>Siamo tutti</text>`,
+          `<text x='500' y='520' font-size='118' ${type} letter-spacing='4'>ANTIFA-</text>`,
+          `<text x='500' y='650' font-size='118' ${type} letter-spacing='4'>SCISTI !</text>`,
+        ]
+      : [
+          `<text x='500' y='390' font-size='112' ${type}>Siamo tutti</text>`,
+          `<text x='500' y='520' font-size='112' ${type} letter-spacing='2'>ANTIFASCISTI !</text>`,
+        ]
+  const height = o === 'portrait' ? 790 : 660
+  return svgUrl(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 ${height}' width='1000' height='${height}'>` +
+      `<g transform='translate(450 30)'>${FIST}</g>${rule(185)}${lines.join('')}${rule(height - 100)}</svg>`,
+  )
+}
+
 /** The mowed stripes of a pitch run across its length. */
 const mowing = (o: Orientation) =>
   `repeating-linear-gradient(${o === 'portrait' ? '180deg' : '90deg'}, rgba(255,255,255,.05) 0 44px, transparent 44px 88px)`
@@ -227,11 +268,21 @@ export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
   glucksmann: portrait('#262a44', 'portraits/glucksmann-tile.webp'),
   melenchon: portrait('#37202c', 'portraits/melenchon-tile.webp'),
   antifascisti: {
-    cloth: '#000000',
-    layers: () => `${WEAVE},url("${import.meta.env.BASE_URL}portraits/antifascisti-felt.webp")`,
-    sizes: (o) => (o === 'portrait' ? 'auto,auto,92% auto' : 'auto,auto,auto 62%'),
+    cloth: '#0b0b0b',
+    layers: (o) => `${WEAVE},${slogan(o)}`,
+    sizes: (o) => (o === 'portrait' ? 'auto,auto,80% auto' : 'auto,auto,auto 56%'),
     repeat: 'repeat,repeat,no-repeat',
     position: '0 0,0 0,center',
+  },
+  'antifa-poster': {
+    // The poster as a sheet laid in the middle, on the deep blue of the photo it came from:
+    // the names and the bids around the table stay on a dark cloth.
+    cloth: '#0d4257',
+    layers: () =>
+      `linear-gradient(rgba(0,0,0,.06), rgba(0,0,0,.06)),url("${import.meta.env.BASE_URL}portraits/antifa-poster-felt.webp"),${WEAVE}`,
+    sizes: (o) => (o === 'portrait' ? 'auto,62% auto,auto,auto' : 'auto,auto 84%,auto,auto'),
+    repeat: 'repeat,no-repeat,repeat,repeat',
+    position: '0 0,center,0 0,0 0',
   },
   starry: {
     cloth: '#0c1733',

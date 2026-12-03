@@ -80,16 +80,30 @@ describe('felt looks', () => {
     }
   })
 
-  it('lays the poster felt once, whole and centred, under the weave of every felt', () => {
+  it('draws the slogan felt itself, once and centred, under the weave of every felt', () => {
     const look = FELT_LOOKS.antifascisti
-    const layers = look.layers('portrait')
-    expect(layers.startsWith(WEAVE)).toBe(true)
-    expect(layers).toContain('url("/portraits/antifascisti-felt.webp")')
-    for (const list of [look.sizes!('portrait'), look.repeat!, look.position!])
-      expect(count(list)).toBe(count(layers))
+    for (const o of ['portrait', 'landscape'] as const) {
+      const layers = look.layers(o)
+      expect(layers.startsWith(WEAVE)).toBe(true)
+      expect(layers).toContain('data:image/svg+xml')
+      expect(layers).not.toContain('.webp')
+      expect(decodeURIComponent(layers)).toContain('Siamo tutti')
+      for (const list of [look.sizes!(o), look.repeat!, look.position!])
+        expect(count(list)).toBe(count(layers))
+    }
     // Across the phone; on the PC, low enough to clear the blocks beside the trick.
-    expect(look.sizes!('portrait').endsWith('92% auto')).toBe(true)
-    expect(look.sizes!('landscape').endsWith('auto 62%')).toBe(true)
+    expect(look.sizes!('portrait').endsWith('80% auto')).toBe(true)
+    expect(look.sizes!('landscape').endsWith('auto 56%')).toBe(true)
     expect(look.repeat!.endsWith('no-repeat')).toBe(true)
+  })
+
+  it('lays the poster once, as a sheet in the middle of a dark cloth', () => {
+    const look = FELT_LOOKS['antifa-poster']
+    const layers = look.layers('landscape')
+    expect(layers).toContain('url("/portraits/antifa-poster-felt.webp")')
+    for (const list of [look.sizes!('landscape'), look.repeat!, look.position!])
+      expect(count(list)).toBe(count(layers))
+    expect(look.repeat).toBe('repeat,no-repeat,repeat,repeat')
+    expect(look.position).toContain('center')
   })
 })
