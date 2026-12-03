@@ -6,6 +6,7 @@
  */
 import { computed } from 'vue'
 import type { BackId } from '../decor/catalog'
+import type { SideSeat } from '../decor/sideBackTurn'
 import { tableNameLines } from '../decor/tableNameBack'
 import { useDecor } from '../stores/decor'
 import { useSession } from '../stores/session'
@@ -14,12 +15,13 @@ import CardBackArt from './CardBackArt.vue'
 const props = withDefaults(
   defineProps<{
     width?: number
-    rotated?: boolean
+    /** The side seat whose stack the card lies in, on its side; absent, upright. */
+    seat?: SideSeat
     back?: BackId
     /** The name printed by the back "Au nom de la table"; absent, the session's table. */
     tableName?: string | null
   }>(),
-  { width: 26, rotated: false, back: undefined, tableName: undefined },
+  { width: 26, seat: undefined, back: undefined, tableName: undefined },
 )
 
 const decor = useDecor()
@@ -63,7 +65,7 @@ const design = computed(() => (art.value ? { backgroundColor: ART_BASE[art.value
 const size = computed(() => {
   const w = props.width
   const h = Math.round(w * 1.44)
-  return props.rotated ? { width: `${h}px`, height: `${w}px` } : { width: `${w}px`, height: `${h}px` }
+  return props.seat ? { width: `${h}px`, height: `${w}px` } : { width: `${w}px`, height: `${h}px` }
 })
 </script>
 
@@ -73,6 +75,6 @@ const size = computed(() => {
     :class="{ 'overflow-hidden': art }"
     :style="{ ...size, ...design }"
   >
-    <CardBackArt v-if="art" :art="art" :rotated="rotated" :name-lines="nameLines" />
+    <CardBackArt v-if="art" :art="art" :seat="seat" :name-lines="nameLines" />
   </span>
 </template>

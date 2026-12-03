@@ -349,7 +349,7 @@ const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.
             v-for="i in remaining(around[side])"
             :key="i"
             :width="BACK"
-            rotated
+            :seat="side"
             :style="{ marginTop: i === 1 ? '0' : `${12 - BACK}px` }"
           />
         </div>
@@ -382,7 +382,7 @@ const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.
             v-for="i in remaining(around[side])"
             :key="i"
             :width="L.backW"
-            rotated
+            :seat="side"
             :style="{ marginTop: i === 1 ? '0' : px(L.backStep - L.backW) }"
           />
         </div>

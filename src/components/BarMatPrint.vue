@@ -5,11 +5,22 @@
  * REBELOTE" along its rings. No brand. The border and the corners are placed in
  * percentages, so that they fit every shape; the medallion keeps its round shape, sized on
  * the short side of the surface. One ink, like a real print.
+ *
+ * Given an `edge` (the PC table, whose blocks sit near the corners of the felt), the
+ * border hugs the edge of the felt, in pixels and rounded like it, and the suits sit on
+ * the border of the short sides: nothing printed goes under a block.
  */
 import { useId } from 'vue'
 import type { Orientation } from '../decor/feltLooks'
 
-const props = defineProps<{ orientation: Orientation; ink: string; suitSize: number }>()
+/** The border along the edge, in pixels from it: its two lines and their rounding. */
+export interface MatEdge {
+  outer: number
+  inner: number
+  radius: number
+}
+
+const props = defineProps<{ orientation: Orientation; ink: string; suitSize: number; edge?: MatEdge }>()
 
 const id = useId()
 const corners =
@@ -33,12 +44,53 @@ const SUITS = [
   { glyph: '♦', x: 1, y: 1 },
 ] as const
 const less = (p: string) => `${100 - 2 * parseFloat(p)}%`
+const px = (n: number) => `${Math.round(n)}px`
+
+/**
+ * On the edge: two suits on each short side, between the two lines, where no block nor
+ * the partner's bid ever sits.
+ */
+const SIDE_SUITS = [
+  { glyph: '♠', side: 'left', at: '35%' },
+  { glyph: '♣', side: 'left', at: '65%' },
+  { glyph: '♥', side: 'right', at: '35%' },
+  { glyph: '♦', side: 'right', at: '65%' },
+] as const
+const lineStyle = (inset: number, width: number, opacity: number) => ({
+  inset: px(inset),
+  borderRadius: px(Math.max(props.edge!.radius - inset, 0)),
+  border: `${Math.max(width, 1)}px solid color-mix(in srgb, ${props.ink} ${opacity * 100}%, transparent)`,
+})
 </script>
 
 <template>
   <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+    <template v-if="edge">
+      <div class="absolute" :style="lineStyle(edge.outer, suitSize / 8, 0.6)"></div>
+      <div class="absolute" :style="lineStyle(edge.inner, suitSize / 20, 0.5)"></div>
+      <!-- Each suit on a patch of the cloth, so that the border stops around it -->
+      <div
+        v-for="s in SIDE_SUITS"
+        :key="s.glyph"
+        class="absolute flex items-center justify-center"
+        :style="{
+          [s.side]: px((edge.outer + edge.inner) / 2 - suitSize * 0.55),
+          top: s.at,
+          width: px(suitSize * 1.1),
+          height: px(suitSize * 1.1),
+          translate: '0 -50%',
+          backgroundColor: 'var(--felt-cloth)',
+          color: ink,
+          fontSize: px(suitSize),
+          lineHeight: 1,
+        }"
+      >
+        <span class="opacity-60">{{ s.glyph }}</span>
+      </div>
+    </template>
     <svg class="absolute inset-0 h-full w-full" fill="none" :stroke="ink" aria-hidden="true">
       <rect
+        v-if="!edge"
         :x="corners.outer.x"
         :y="corners.outer.y"
         :width="less(corners.outer.x)"
@@ -47,6 +99,7 @@ const less = (p: string) => `${100 - 2 * parseFloat(p)}%`
         stroke-opacity="0.6"
       />
       <rect
+        v-if="!edge"
         :x="corners.inner.x"
         :y="corners.inner.y"
         :width="less(corners.inner.x)"
@@ -55,7 +108,7 @@ const less = (p: string) => `${100 - 2 * parseFloat(p)}%`
         stroke-opacity="0.5"
       />
       <text
-        v-for="s in SUITS"
+        v-for="s in edge ? [] : SUITS"
         :key="s.glyph"
         :x="corners.x[s.x]"
         :y="corners.y[s.y]"
