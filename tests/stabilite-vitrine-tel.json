@@ -1,0 +1,40 @@
+{
+  "url": "http://localhost:5173/coinche/",
+  "viewports": [[390, 844]],
+  "anchors": ["[data-testid=\"main\"]", "header"],
+  "journeys": [
+    {
+      "name": "play-last-trick",
+      "start": "?vitrine=classic&moment=play",
+      "steps": [
+        { "click": "button[aria-label=\"Voir le dernier pli\"]" },
+        { "click": "button[aria-label=\"Fermer\"]", "target": "any" }
+      ]
+    },
+    {
+      "name": "play-bidding-history",
+      "start": "?vitrine=classic&moment=play",
+      "steps": [
+        { "click": "button[aria-label=\"Voir l'historique des enchères\"]" },
+        { "click": "button[aria-label=\"Fermer\"]", "target": "any" }
+      ]
+    },
+    {
+      "name": "enculette-last-trick",
+      "start": "?vitrine=classic&moment=play&players=3",
+      "steps": [
+        { "click": "button[aria-label=\"Voir le dernier pli\"]" },
+        { "click": "button[aria-label=\"Fermer\"]", "target": "any" }
+      ]
+    },
+    {
+      "name": "lobby-blitz-help",
+      "start": "?vitrine=classic&moment=lobby",
+      "anchors": ["button:text-is(\"Coinche\")"],
+      "steps": [
+        { "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]", "target": "stay" },
+        { "click": "button[aria-label=\"Qu'est-ce que le blitz ?\"]", "target": "stay" }
+      ]
+    }
+  ]
+}

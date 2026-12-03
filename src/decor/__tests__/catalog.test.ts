@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { AMBIANCES, BACKS, CLASSIC_DECOR, FELTS, ambianceOf, resolveDecor } from '../catalog'
+
+const ID = /^[a-z0-9-]{1,24}$/
+const noTable = { namedTable: false }
+
+describe('decor catalogue', () => {
+  it('lists seven ambiances, seven felts and seven backs, each id short and unique', () => {
+    for (const list of [AMBIANCES, FELTS, BACKS]) {
+      expect(list).toHaveLength(7)
+      const ids = list.map((x) => x.id)
+      expect(new Set(ids).size).toBe(7)
+      for (const id of ids) expect(id).toMatch(ID)
+      for (const x of list) expect(x.label.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('lays a felt in Classic and Poker only', () => {
+    expect(AMBIANCES.filter((a) => a.hasFelt).map((a) => a.id)).toEqual(['classic', 'poker'])
+  })
+
+  it('starts from Classic, the green felt and the back matching the ambiance', () => {
+    expect(CLASSIC_DECOR).toEqual({ ambiance: 'classic', felt: 'green', back: 'matching' })
+    expect(AMBIANCES[0].id).toBe('classic')
+    expect(FELTS[0].id).toBe('green')
+    expect(BACKS[0].id).toBe('matching')
+  })
+
+  it("gives Classic today's red lattice as its own back", () => {
+    expect(ambianceOf('classic').ownBack).toBe('red-lattice')
+  })
+})
+
+describe('resolveDecor', () => {
+  it('shows Classic as today when nothing is chosen', () => {
+    for (const raw of [undefined, null, {}, 'classic', 42]) {
+      expect(resolveDecor(raw, noTable)).toEqual({
+        choice: CLASSIC_DECOR,
+        ambiance: 'classic',
+        felt: 'green',
+        back: 'red-lattice',
+      })
+    }
+  })
+
+  it('replaces each unknown or malformed id by its Classic default', () => {
+    const shown = resolveDecor({ ambiance: 'disco', felt: 'tartan', back: 7 }, noTable)
+    expect(shown.choice).toEqual(CLASSIC_DECOR)
+    expect(resolveDecor({ ambiance: 'poker', felt: 'GREEN' }, noTable).choice).toEqual({
+      ambiance: 'poker',
+      felt: 'green',
+      back: 'matching',
+    })
+  })
+
+  it('keeps each known id', () => {
+    const shown = resolveDecor({ ambiance: 'poker', felt: 'leopard', back: 'tartan' }, noTable)
+    expect(shown).toEqual({
+      choice: { ambiance: 'poker', felt: 'leopard', back: 'tartan' },
+      ambiance: 'poker',
+      felt: 'leopard',
+      back: 'tartan',
+    })
+  })
+
+  it('keeps the felt in an ambiance without one, where it lays nothing', () => {
+    const shown = resolveDecor({ ambiance: 'foyer', felt: 'leopard', back: 'tartan' }, noTable)
+    expect(shown.felt).toBeNull()
+    expect(shown.choice.felt).toBe('leopard')
+  })
+
+  it('falls back from the table-name back to the matching one without a named table', () => {
+    const raw = { ambiance: 'classic', felt: 'green', back: 'table-name' }
+    expect(resolveDecor(raw, noTable).choice.back).toBe('matching')
+    expect(resolveDecor(raw, noTable).back).toBe('red-lattice')
+    expect(resolveDecor(raw, { namedTable: true }).back).toBe('table-name')
+  })
+
+  it('leaves the matching back to an ambiance whose own back is not in the catalogue', () => {
+    expect(resolveDecor({ ambiance: 'foyer' }, noTable).back).toBe('matching')
+  })
+})

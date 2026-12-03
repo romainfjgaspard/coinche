@@ -9,12 +9,15 @@ import EnculetteScreen from './components/EnculetteScreen.vue'
 import { useSession } from './stores/session'
 import { useEnculette } from './stores/enculette'
 import { useGameSwitch } from './stores/gameSwitch'
+import { useDecor } from './stores/decor'
 import { readStatsAddress } from './composables/statsAddress'
 
 const session = useSession()
 const enc = useEnculette()
 // Started here, once: it follows a lobby switch made by another player.
 useGameSwitch()
+// Started here, once: it marks the page with the decor's ambiance (docs/DECOR.md).
+useDecor()
 
 onMounted(() => {
   void session.resume()

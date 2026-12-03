@@ -19,6 +19,7 @@
     "test:lectures": "node tests/lectures.mjs",
     "test:bot": "node tests/bot.mjs",
     "test:enculette": "node tests/enculette-lobby.mjs",
+    "test:vitrine": "node tests/vitrine.mjs",
     "dev:emu": "vite --mode emu",
     "seed:stats": "vitest run -c scripts/vitest.config.ts history",
     "archives:recalcul": "vitest run -c scripts/vitest.config.ts rebuild --mode semis-prod --silent=false",

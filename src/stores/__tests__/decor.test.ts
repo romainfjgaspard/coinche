@@ -1,0 +1,41 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useDecor } from '../decor'
+import { useSession } from '../session'
+
+describe('decor store', () => {
+  beforeEach(() => {
+    delete document.documentElement.dataset.ambiance
+    setActivePinia(createPinia())
+  })
+
+  it("shows Classic by default and marks the page's root with it", () => {
+    const decor = useDecor()
+    expect(decor.shown).toEqual({
+      choice: { ambiance: 'classic', felt: 'green', back: 'matching' },
+      ambiance: 'classic',
+      felt: 'green',
+      back: 'red-lattice',
+    })
+    expect(document.documentElement.dataset.ambiance).toBe('classic')
+  })
+
+  it('shows an imposed decor, and its ambiance on the root', async () => {
+    const decor = useDecor()
+    decor.impose({ ambiance: 'foyer', felt: 'leopard', back: 'tartan' })
+    expect(decor.shown.ambiance).toBe('foyer')
+    expect(decor.shown.felt).toBeNull()
+    await nextTick()
+    expect(document.documentElement.dataset.ambiance).toBe('foyer')
+  })
+
+  it('prints the table name on the backs only at a named table', () => {
+    const decor = useDecor()
+    decor.impose({ back: 'table-name' })
+    expect(decor.shown.back).toBe('red-lattice')
+    useSession().tableName = 'potes'
+    expect(decor.shown.back).toBe('table-name')
+  })
+})

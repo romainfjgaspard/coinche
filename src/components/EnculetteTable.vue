@@ -24,6 +24,7 @@ import CardBack from './CardBack.vue'
 import PlayerChip from './PlayerChip.vue'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
+import TableSurface from './TableSurface.vue'
 
 const emit = defineEmits<{ quit: []; sheet: [] }>()
 const enc = useEnculette()
@@ -268,39 +269,9 @@ const miniAt = (t: Trick, s: Spot): Card | null => t.plays.find((p) => spotOf(p.
 </script>
 
 <template>
-  <div class="relative h-full overflow-hidden bg-[#071d15] text-ivory">
-    <!-- Tapis : bord à bord sur téléphone, avec rebord et liseré sur grand écran -->
-    <div
-      v-if="!large"
-      class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
-      style="
-        background-color: #15583f;
-        background-image:
-          repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.028) 0 2px, transparent 2px 5px),
-          repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.055) 0 2px, transparent 2px 5px);
-      "
-    ></div>
-    <div
-      v-else
-      class="absolute shadow-[inset_0_0_0_3px_rgba(217,164,65,.22),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
-      :style="{
-        left: px(L.felt.x),
-        top: px(L.felt.y),
-        width: px(L.felt.w),
-        height: px(L.felt.h),
-        borderRadius: px(44 * L.u),
-        border: `${L.rim}px solid #33241a`,
-        backgroundColor: '#15583f',
-        backgroundImage:
-          'repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 5px),' +
-          'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)',
-      }"
-    >
-      <div
-        class="absolute border border-dashed border-gold/30"
-        :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
-      ></div>
-    </div>
+  <div class="relative h-full overflow-hidden bg-table text-ivory">
+    <!-- The felt: edge to edge on a phone, with its rim and stitching on a large screen -->
+    <TableSurface :shape="large ? 'pc' : 'phone'" />
 
     <!-- Bandeau : la donne, les trois totaux -->
     <header

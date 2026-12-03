@@ -1,21 +1,52 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-felt: #0f3d2e;
-  --color-felt-dark: #0a2a1f;
+  /* Surfaces and text: their values come from the ambiance, below */
+  --color-felt: var(--ambiance-felt);
+  --color-felt-dark: var(--ambiance-felt-dark);
+  --color-ivory: var(--ambiance-ivory);
+  --color-mist: var(--ambiance-mist);
+  --color-sage: var(--ambiance-sage);
+  --color-dusk: var(--ambiance-dusk);
+  /* The room around the table, and the wooden rim of the felt */
+  --color-table: var(--ambiance-table);
+  --color-rim: var(--ambiance-rim);
+  /*
+   * Colours that carry a meaning never follow the ambiance (docs/DECOR.md): Nous in gold,
+   * Eux in blue, the red suits, made and down. Made and down are never the team colours,
+   * and always doubled by the word.
+   */
   --color-gold: #d9a441;
-  --color-ivory: #faf9f5;
-  --color-mist: #cfe0d8;
-  --color-sage: #8fb3a4;
-  --color-dusk: #6f8f82;
   --color-them: #7fa8c9;
   --color-red-card: #c0392b;
-  /* Réussite / échec : jamais les couleurs d'équipe, et toujours doublé par le mot */
   --color-good: #52a884;
   --color-bad: #cc6b4a;
 
-  --font-display: 'DM Serif Display', Georgia, serif;
-  --font-sans: 'Outfit', system-ui, sans-serif;
+  --font-display: var(--ambiance-font-display);
+  --font-sans: var(--ambiance-font-sans);
+}
+
+/*
+ * Classic, today's table. The decor store marks the page's root with the ambiance
+ * (`data-ambiance`); another ambiance overrides these values under
+ * `:root[data-ambiance='<id>']`, which outweighs this rule wherever it is loaded.
+ */
+:root {
+  --ambiance-felt: #0f3d2e;
+  --ambiance-felt-dark: #0a2a1f;
+  --ambiance-ivory: #faf9f5;
+  --ambiance-mist: #cfe0d8;
+  --ambiance-sage: #8fb3a4;
+  --ambiance-dusk: #6f8f82;
+  --ambiance-table: #071d15;
+  --ambiance-rim: #33241a;
+  /* The gold edging of the felt, along the rim, and its stitching */
+  --ambiance-felt-edge: rgba(217, 164, 65, 0.22);
+  --ambiance-stitch: color-mix(in oklab, #d9a441 30%, transparent);
+  --ambiance-font-display: 'DM Serif Display', Georgia, serif;
+  --ambiance-font-sans: 'Outfit', system-ui, sans-serif;
+  /* The cloth of the felt laid on the table: the green one */
+  --felt-cloth: #15583f;
 }
 
 html,

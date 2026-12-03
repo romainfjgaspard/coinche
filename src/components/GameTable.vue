@@ -18,6 +18,7 @@ import type { Spot } from '../composables/useTableState'
 import { nameOf } from '../stores/roster'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
+import TableSurface from './TableSurface.vue'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
 const scoreSize = computed(() =>
@@ -179,17 +180,8 @@ const playing = computed(() => session.game?.phase !== 'bidding')
 </script>
 
 <template>
-  <div class="relative h-full overflow-hidden bg-[#071d15] text-ivory">
-    <!-- Tapis : feutre tissé, bord à bord sous le bandeau -->
-    <div
-      class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
-      style="
-        background-color: #15583f;
-        background-image:
-          repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.028) 0 2px, transparent 2px 5px),
-          repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.055) 0 2px, transparent 2px 5px);
-      "
-    ></div>
+  <div class="relative h-full overflow-hidden bg-table text-ivory">
+    <TableSurface shape="phone" />
 
     <!-- Bandeau : donne, scores -->
     <header class="absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-felt-dark px-3">

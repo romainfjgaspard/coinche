@@ -22,6 +22,7 @@ import { nameOf, useRoster } from '../stores/roster'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useFitZoom } from '../composables/useFitZoom'
+import TableSurface from './TableSurface.vue'
 
 const session = useSession()
 const gameSwitch = useGameSwitch()
@@ -291,15 +292,7 @@ const myPartner = computed(() =>
       pastille touchait le tapis.
     -->
       <div class="relative mx-auto mt-5 h-[270px] w-full max-w-[420px]">
-        <div
-          class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] border-[#33241a] shadow-[inset_0_0_0_2px_rgba(217,164,65,.22),0_10px_24px_rgba(0,0,0,.45)]"
-          style="
-            background-color: #15583f;
-            background-image:
-              repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.028) 0 2px, transparent 2px 5px),
-              repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.055) 0 2px, transparent 2px 5px);
-          "
-        ></div>
+        <TableSurface shape="lobby" />
         <div
           v-for="spot in SPOTS"
           :key="spot"
