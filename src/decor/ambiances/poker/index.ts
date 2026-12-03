@@ -11,7 +11,7 @@ const kit: AmbianceKit = {
   Objects: PokerObjects,
   Back: CasinoBack,
   backBase: '#8e1523',
-  table: { corner: 210, blockInset: 92, line: 20 },
+  table: { corner: 160, blockInset: 100, line: 20 },
 }
 
 export default kit

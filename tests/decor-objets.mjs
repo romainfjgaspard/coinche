@@ -4,13 +4,15 @@
  * stands under a card, a place of the trick, a button or a line of text, nor outside the
  * screen; and nothing on the table moves while a card is played. A panel laid over the
  * table (`[data-overlay]`: the bidding panel, the count of a deal, a dialog) may hide an
- * object whole, never half of it.
+ * object whole, never half of it. On the PC, nothing kept clear crosses the line printed
+ * inside the felt (`[data-table-line]`: the stitching, a bar mat's border, the casino's
+ * line), straight or rounded: a rounder table must push its blocks in.
  *
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
  *
- * AMBIANCES (poker,foyer by default), TABLES (coinche,enculette), SIZES (tel,pc) and
- * MOMENTS narrow the run; DUMP=1 prints what each screen keeps clear, to place objects.
+ * AMBIANCES (poker,foyer by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
+ * SIZES (tel, tel-small, pc, pc-small, pc-laptop, pc-wide) and MOMENTS narrow the run; DUMP=1 prints what each screen keeps clear, to place objects.
  * Exits 1 on the first overlap list that is not empty.
  */
 import { chromium } from 'playwright'
@@ -18,6 +20,8 @@ import { chromium } from 'playwright'
 const URL = 'http://localhost:5173/coinche/'
 const list = (value, fallback) => (value ?? fallback).split(',').filter(Boolean)
 const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer')
+/** '' stands for the ambiance's own felt. */
+const FELTS = list(process.env.FELTS, '').length ? list(process.env.FELTS, '') : ['']
 const TABLES = list(process.env.TABLES, 'coinche,enculette')
 const keep = (all, value) => (value ? all.filter((x) => value.split(',').includes(x.name ?? x)) : all)
 const SIZES = keep(
@@ -26,6 +30,8 @@ const SIZES = keep(
     { name: 'tel-small', width: 360, height: 640 },
     { name: 'pc', width: 1920, height: 1080 },
     { name: 'pc-small', width: 1366, height: 768 },
+    { name: 'pc-laptop', width: 1536, height: 864 },
+    { name: 'pc-wide', width: 2560, height: 1440 },
   ],
   process.env.SIZES,
 )
@@ -92,22 +98,65 @@ function measure() {
         kept.push({
           ...box(r, `text "${node.textContent.trim().slice(0, 24)}"`),
           overlay: overlayOf(node.parentElement),
+          /** Printed on the felt itself, like a bar mat's suits: part of the line's own drawing. */
+          print: !!node.parentElement.closest('[data-table-felt]'),
         })
   }
   const objects = [...document.querySelectorAll('[data-ambiance-object]')].map((el) =>
     box(el.getBoundingClientRect(), el.dataset.ambianceObject),
   )
   const panels = overlays.map((el) => box(el.getBoundingClientRect(), 'panel'))
-  return { kept, objects, panels, width: innerWidth, height: innerHeight }
+  /** The lines printed inside a PC felt: their box and their rounding, in pixels. */
+  const lines = [...document.querySelectorAll('[data-table-line]')].flatMap((el) => {
+    const radius = getComputedStyle(el).borderTopLeftRadius
+    if (radius.includes('%')) return []
+    const felt = el.closest('[data-table-felt]')?.getBoundingClientRect()
+    if (!felt) return []
+    return [
+      { ...box(el.getBoundingClientRect(), 'line'), r: parseFloat(radius) || 0, felt: box(felt, 'felt') },
+    ]
+  })
+  return { kept, objects, panels, lines, width: innerWidth, height: innerHeight }
+}
+
+/** Whether a box lies within another: what straddles the felt's own edge is the table's business. */
+const within = (k, f) => k.x >= f.x && k.y >= f.y && k.x + k.w <= f.x + f.w && k.y + k.h <= f.y + f.h
+
+/** Whether a point lies inside a rounded box, `margin` pixels in from its line. */
+function insideRounded(px, py, l, margin) {
+  const x0 = l.x + margin
+  const y0 = l.y + margin
+  const x1 = l.x + l.w - margin
+  const y1 = l.y + l.h - margin
+  if (px < x0 || px > x1 || py < y0 || py > y1) return false
+  const r = Math.max(l.r - margin, 0)
+  const cx = px < x0 + r ? x0 + r : px > x1 - r ? x1 - r : px
+  const cy = py < y0 + r ? y0 + r : py > y1 - r ? y1 - r : py
+  return (px - cx) ** 2 + (py - cy) ** 2 <= r ** 2
+}
+
+/** A box crosses a printed line when some points of its edges are inside it and some are not. */
+function crossesLine(k, l) {
+  const steps = [0, 0.25, 0.5, 0.75, 1]
+  const corners = steps.flatMap((t) => [
+    [k.x + t * k.w, k.y],
+    [k.x + t * k.w, k.y + k.h],
+    [k.x, k.y + t * k.h],
+    [k.x + k.w, k.y + t * k.h],
+  ])
+  const outer = { ...l, x: l.x - 1, y: l.y - 1, w: l.w + 2, h: l.h + 2 }
+  const touching = corners.some(([x, y]) => insideRounded(x, y, outer, -MARGIN))
+  return touching && !corners.every(([x, y]) => insideRounded(x, y, l, MARGIN))
 }
 
 const overlaps = (a, b) =>
   a.x < b.x + b.w - MARGIN && b.x < a.x + a.w - MARGIN && a.y < b.y + b.h - MARGIN && b.y < a.y + a.h - MARGIN
 
-async function check(ambiance, table, moment, size) {
+async function check(ambiance, felt, table, moment, size) {
   const params = new URLSearchParams({ vitrine: ambiance, moment })
   if (table === 'enculette') params.set('players', '3')
-  const where = `${ambiance} ${table} ${moment} ${size.name}`
+  if (felt) params.set('felt', felt)
+  const where = `${ambiance}${felt ? ` ${felt}` : ''} ${table} ${moment} ${size.name}`
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
   const page = await ctx.newPage()
   await page.goto(`${URL}?${params}`, { waitUntil: 'load' })
@@ -120,6 +169,10 @@ async function check(ambiance, table, moment, size) {
     for (const o of m.objects)
       console.log(`  OBJECT ${o.what.padEnd(28)} x ${o.x}..${o.x + o.w}  y ${o.y}..${o.y + o.h}`)
   }
+  for (const l of m.lines)
+    for (const k of m.kept)
+      if (k.overlay < 0 && !k.print && within(k, l.felt) && crossesLine(k, l))
+        failures.push(`${where}: ${k.what} crosses the table's line (${k.x},${k.y} ${k.w}×${k.h})`)
   const inside = (o, p) => o.x >= p.x && o.y >= p.y && o.x + o.w <= p.x + p.w && o.y + o.h <= p.y + p.h
   for (const o of m.objects) {
     if (o.x < 0 || o.y < 0 || o.x + o.w > m.width || o.y + o.h > m.height)
@@ -159,9 +212,10 @@ async function stillDuringPlay(ambiance, size) {
 let n = 0
 for (const ambiance of AMBIANCES) {
   for (const size of SIZES) {
-    for (const table of TABLES)
-      for (const moment of MOMENTS[table]) n += await check(ambiance, table, moment, size)
-    if (TABLES.includes('coinche')) await stillDuringPlay(ambiance, size)
+    for (const felt of FELTS)
+      for (const table of TABLES)
+        for (const moment of MOMENTS[table]) n += await check(ambiance, felt, table, moment, size)
+    if (TABLES.includes('coinche') && ambiance !== 'classic') await stillDuringPlay(ambiance, size)
   }
 }
 

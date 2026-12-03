@@ -107,17 +107,20 @@ const pcFelt = computed(() =>
   <!-- A flat felt, its wooden rim, its gold edging and stitching -->
   <div
     v-else-if="shape === 'pc'"
+    data-table-felt
     class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
     :style="pcFelt"
   >
     <!-- A printed mat has its own border, in place of the stitching; a reshaped table, its line -->
     <div
       v-if="table && !bar"
+      data-table-line
       class="absolute border-2 border-(--ambiance-stitch)"
       :style="{ inset: px(table.line * L.u), borderRadius: px(corner - L.rim - table.line * L.u) }"
     ></div>
     <div
       v-else-if="!bar"
+      data-table-line
       class="absolute border border-dashed border-(--ambiance-stitch)"
       :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
     ></div>

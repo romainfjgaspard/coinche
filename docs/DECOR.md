@@ -114,7 +114,7 @@ Elle se dessine en premier dans sa table : tout ce qui est posé ensuite (cartes
 
 **Le dos des cartes** (`CardBack.vue`) prend le dos du décor affiché ; le dos propre d'une ambiance se dessine par son kit (`Back`, sur le fond `backBase`) ; « Assorti à l'ambiance » dans une ambiance dont le dos n'est pas encore dessiné montre le treillis rouge.
 
-**La forme de la table** vient du kit (`table`) : au Poker, l'ovale de casino, coins arrondis à 210 u sur PC, un filet or plein à 20 u du rebord, un ovale imprimé sur le téléphone ; les blocs proches des coins (contrat, historique, dernier pli, plis, atout de l'enculette) rentrent de `blockInset` (92 u) pour ne pas mordre sur l'arrondi. L'ovale porte tous les tapis, impressions de bar et images comprises ; un tapis de bar garde son propre filet.
+**La forme de la table** vient du kit (`table`) : au Poker, l'ovale de casino, coins arrondis à 160 u sur PC, un filet or plein à 20 u du rebord, un ovale imprimé sur le téléphone ; les blocs proches des coins (contrat, historique, dernier pli, plis, atout de l'enculette) rentrent de `blockInset` (100 u) pour rester dans le filet, arrondi compris. L'ovale porte tous les tapis, impressions de bar et images comprises ; un tapis de bar garde son propre filet.
 
 ## Les ambiances et leurs objets (`src/decor/ambiances/`)
 
@@ -143,7 +143,7 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 - le cendrier, un mégot de plus par donne jusqu'à douze (`buttCount`), une cigarette qui fume (fumée coupée par `prefers-reduced-motion`) ;
 - le score à la craie sur une ardoise, Nous et Eux dans leurs couleurs.
 
-**Le placement se vérifie** avec `npm run test:objets` (`tests/decor-objets.mjs`) : pour chaque ambiance, chaque moment, la coinche et l'enculette, en 390 × 844, 360 × 640, 1920 × 1080 et 1366 × 768, aucun objet (`[data-ambiance-object]`) sous une carte, une place du pli (`[data-trick-spot]`, en développement seulement), un bouton ou un texte, ni hors de l'écran ; un panneau posé sur la table (`[data-overlay]`) peut cacher un objet entier, jamais à moitié ; et rien ne bouge quand une carte est jouée. `DUMP=1` liste ce que chaque écran garde libre.
+**Le placement se vérifie** avec `npm run test:objets` (`tests/decor-objets.mjs`) : pour chaque ambiance, chaque moment, la coinche et l'enculette, en 390 × 844, 360 × 640, 1920 × 1080, 1366 × 768, 1536 × 864 et 2560 × 1440, aucun objet (`[data-ambiance-object]`) sous une carte, une place du pli (`[data-trick-spot]`, en développement seulement), un bouton ou un texte, ni hors de l'écran ; un panneau posé sur la table (`[data-overlay]`) peut cacher un objet entier, jamais à moitié ; et rien ne bouge quand une carte est jouée. Sur PC, rien de ce qui est posé sur le tapis (textes, boutons, cartes) ne croise le filet imprimé (`[data-table-line]` : la couture, le filet d'un tapis de bar, celui du casino), droit ou arrondi : une table aux coins plus ronds doit rentrer ses blocs. `FELTS` essaie des tapis tour à tour, `DUMP=1` liste ce que chaque écran garde libre.
 
 ## La vitrine de développement (`src/showcase/`)
 
