@@ -121,11 +121,7 @@ onBeforeUnmount(() => slide?.cancel())
       />
     </div>
 
-    <div
-      v-if="potShown && spots.pot"
-      class="absolute flex items-center justify-center"
-      :style="at(spots.pot)"
-    >
+    <div v-if="potShown && spots.pot" class="absolute flex items-start justify-center" :style="at(spots.pot)">
       <div
         ref="potEl"
         data-ambiance-object="pot"

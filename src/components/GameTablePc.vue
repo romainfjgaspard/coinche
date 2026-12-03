@@ -139,12 +139,15 @@ const ambianceScene = computed<AmbianceScene>(() => {
   /** My glass, at the foot of the felt, clear of the bidding panel too. */
   const mine = box(panelLeft - 10 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h)
   const bottomLeft = box(edge, lower, Math.min(column, mine.x - 10 * u - edge), fh - 24 * u - lower)
+  /** My side's stacks, at the foot of that corner: the pot takes what is left above them. */
+  const stacksTop = fh - 24 * u - 130 * u
+  const myStacks = box(edge, stacksTop, bottomLeft.w, 130 * u)
   return {
     facts: ambianceFacts.value,
     spots: {
       unit: u,
-      sides: [bottomLeft, topRight],
-      pot: box(edge, underContract, column, lower - underContract),
+      sides: [myStacks, topRight],
+      pot: box(edge, underContract, column, stacksTop - underContract),
       board: topRight,
       free: [bottomLeft],
       seats: {
