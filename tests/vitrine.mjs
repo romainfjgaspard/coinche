@@ -8,9 +8,13 @@
  * so `sha256sum` of two folders proves a change leaves the rendering untouched.
  *
  * OUT_DIR sets the capture folder (captures by default); AMBIANCES the ambiances, comma
- * separated (classic by default); FELT and BACK a felt and a back for every capture.
- * Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-… for
- * the table of three.
+ * separated (classic by default); FELTS and BACKS felts and backs, comma separated, each
+ * captured in turn (FELT and BACK: a single one); MOMENTS keeps only these moments;
+ * TABLES keeps only `coinche` or `enculette`; SIZES only `tel` or `pc`; CATALOGUE=1 adds
+ * the catalogue page (catalogue-<tel|pc>.png, the whole page) and CATALOGUE=only takes
+ * it alone. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
+ * for the table of three; a felt or a back given goes after the ambiance
+ * (classic-leopard-play-tel.png, classic-tartan-bidding-tel.png).
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -18,13 +22,28 @@ import { chromium } from 'playwright'
 const OUT = process.env.OUT_DIR ?? 'captures'
 mkdirSync(OUT, { recursive: true })
 const URL = 'http://localhost:5173/coinche/'
-const AMBIANCES = (process.env.AMBIANCES ?? 'classic').split(',').filter(Boolean)
-const SIZES = [
-  { name: 'tel', width: 390, height: 844 },
-  { name: 'pc', width: 1920, height: 1080 },
-]
-const COINCHE = ['lobby', 'bidding', 'play', 'coinche', 'deal-end', 'game-end']
-const ENCULETTE = ['lobby', 'play', 'deal-end', 'game-end']
+const list = (value, fallback) => (value ?? fallback).split(',').filter(Boolean)
+const AMBIANCES = list(process.env.AMBIANCES, 'classic')
+/** '' stands for "the decor's own": no felt, no back in the address. */
+const orOwn = (values) => (values.length ? values : [''])
+const FELTS = orOwn(list(process.env.FELTS ?? process.env.FELT, ''))
+const BACKS = orOwn(list(process.env.BACKS ?? process.env.BACK, ''))
+const keep = (all, value) => (value ? all.filter((x) => value.split(',').includes(x.name ?? x)) : all)
+const SIZES = keep(
+  [
+    { name: 'tel', width: 390, height: 844 },
+    { name: 'pc', width: 1920, height: 1080 },
+  ],
+  process.env.SIZES,
+)
+const TABLES = list(process.env.TABLES, 'coinche,enculette')
+const COINCHE = TABLES.includes('coinche')
+  ? keep(['lobby', 'bidding', 'play', 'coinche', 'deal-end', 'game-end'], process.env.MOMENTS)
+  : []
+const ENCULETTE = TABLES.includes('enculette')
+  ? keep(['lobby', 'play', 'deal-end', 'game-end'], process.env.MOMENTS)
+  : []
+const CATALOGUE = process.env.CATALOGUE
 /** Long enough for a closed trick to leave the felt and the count to show (1.1 s + 0.5 s). */
 const SETTLE_MS = 2500
 
@@ -42,14 +61,9 @@ if (
 const browser = await chromium.launch()
 const errors = []
 
-async function capture(ambiance, moment, players, size) {
-  const params = new URLSearchParams({ vitrine: ambiance, moment })
-  if (players === 3) params.set('players', '3')
-  if (process.env.FELT) params.set('felt', process.env.FELT)
-  if (process.env.BACK) params.set('back', process.env.BACK)
+async function open(params, size, where) {
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
   const page = await ctx.newPage()
-  const where = `${ambiance} ${players === 3 ? 'enculette ' : ''}${moment} ${size.name}`
   page.on('pageerror', (e) => errors.push(`${where}: ${e}`))
   page.on('console', (m) => {
     // Nothing listens to the database in the showcase; a read attempted by a screen
@@ -62,26 +76,55 @@ async function capture(ambiance, moment, players, size) {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForFunction(() => [...document.images].every((i) => i.complete))
   await page.waitForTimeout(SETTLE_MS)
+  return { ctx, page }
+}
+
+async function capture(ambiance, felt, back, moment, players, size) {
+  const params = new URLSearchParams({ vitrine: ambiance, moment })
+  if (players === 3) params.set('players', '3')
+  if (felt) params.set('felt', felt)
+  if (back) params.set('back', back)
+  const where = `${ambiance} ${felt} ${back} ${players === 3 ? 'enculette ' : ''}${moment} ${size.name}`
+  const { ctx, page } = await open(params, size, where)
   // The end of the game shows the last deal first: the result is one click away.
   if (moment === 'game-end' && players === 4) {
     await page.getByRole('button', { name: 'Voir le résultat de la partie' }).click()
     await page.waitForTimeout(400)
   }
-  const prefix = players === 3 ? `${ambiance}-enculette` : ambiance
+  const decor = [ambiance, felt, back].filter(Boolean).join('-')
+  const prefix = players === 3 ? `${decor}-enculette` : decor
   await page.screenshot({ path: `${OUT}/${prefix}-${moment}-${size.name}.png` })
   await ctx.close()
 }
 
 let n = 0
-for (const ambiance of AMBIANCES) {
+if (CATALOGUE) {
   for (const size of SIZES) {
-    for (const moment of COINCHE) {
-      await capture(ambiance, moment, 4, size)
-      n++
-    }
-    for (const moment of ENCULETTE) {
-      await capture(ambiance, moment, 3, size)
-      n++
+    const { ctx, page } = await open(
+      new URLSearchParams({ vitrine: 'catalogue' }),
+      size,
+      `catalogue ${size.name}`,
+    )
+    await page.screenshot({ path: `${OUT}/catalogue-${size.name}.png`, fullPage: true })
+    await ctx.close()
+    n++
+  }
+}
+if (CATALOGUE !== 'only') {
+  for (const ambiance of AMBIANCES) {
+    for (const felt of FELTS) {
+      for (const back of BACKS) {
+        for (const size of SIZES) {
+          for (const moment of COINCHE) {
+            await capture(ambiance, felt, back, moment, 4, size)
+            n++
+          }
+          for (const moment of ENCULETTE) {
+            await capture(ambiance, felt, back, moment, 3, size)
+            n++
+          }
+        }
+      }
     }
   }
 }

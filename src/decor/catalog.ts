@@ -11,9 +11,30 @@
  */
 
 export type AmbianceId = 'classic' | 'poker' | 'foyer' | 'grandma' | 'neon' | 'guinguette' | 'chalet'
-export type FeltId = 'green' | 'burgundy' | 'midnight' | 'black-gold' | 'football' | 'leopard' | 'starry'
+export type FeltId =
+  | 'green'
+  | 'burgundy'
+  | 'midnight'
+  | 'black-gold'
+  | 'bar-green'
+  | 'bar-burgundy'
+  | 'bar-blue'
+  | 'bar-black'
+  | 'football'
+  | 'leopard'
+  | 'starry'
+  | 'glucksmann'
+  | 'melenchon'
+  | 'antifascisti'
 export type BackId =
-  'matching' | 'red-lattice' | 'blue-lattice' | 'art-deco' | 'tartan' | 'table-name' | 'moustache'
+  | 'matching'
+  | 'red-lattice'
+  | 'blue-lattice'
+  | 'art-deco'
+  | 'table-name'
+  | 'glucksmann'
+  | 'melenchon'
+  | 'antifascisti'
 
 export interface Ambiance {
   id: AmbianceId
@@ -27,7 +48,7 @@ export interface Ambiance {
 export interface Felt {
   id: FeltId
   label: string
-  /** The fun ones, apart from the four classic cloths. */
+  /** The fun ones, apart from the plain cloths and the printed bar mats. */
   fun: boolean
 }
 
@@ -52,9 +73,16 @@ export const FELTS: readonly Felt[] = [
   { id: 'burgundy', label: 'Bordeaux', fun: false },
   { id: 'midnight', label: 'Bleu nuit', fun: false },
   { id: 'black-gold', label: 'Noir et or', fun: false },
+  { id: 'bar-green', label: 'Bar vert', fun: false },
+  { id: 'bar-burgundy', label: 'Bar bordeaux', fun: false },
+  { id: 'bar-blue', label: 'Bar bleu', fun: false },
+  { id: 'bar-black', label: 'Bar noir', fun: false },
   { id: 'football', label: 'Gazon de foot', fun: true },
   { id: 'leopard', label: 'Léopard', fun: true },
   { id: 'starry', label: 'Ciel étoilé', fun: true },
+  { id: 'glucksmann', label: 'Glucksmann', fun: true },
+  { id: 'melenchon', label: 'Mélenchon', fun: true },
+  { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
 ]
 
 export const BACKS: readonly Back[] = [
@@ -62,9 +90,10 @@ export const BACKS: readonly Back[] = [
   { id: 'red-lattice', label: 'Treillis rouge', fun: false },
   { id: 'blue-lattice', label: 'Treillis bleu', fun: false },
   { id: 'art-deco', label: 'Rosace art déco', fun: false },
-  { id: 'tartan', label: 'Écossais', fun: false },
   { id: 'table-name', label: 'Au nom de la table', fun: true },
-  { id: 'moustache', label: 'Moustache', fun: true },
+  { id: 'glucksmann', label: 'Glucksmann', fun: true },
+  { id: 'melenchon', label: 'Mélenchon', fun: true },
+  { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
 ]
 
 /** A decor as chosen by the table. */
