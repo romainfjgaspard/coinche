@@ -167,6 +167,22 @@ service cloud.firestore {
       return g.phase == 'lobby' && g.seats[g.creatorId].uid == request.auth.uid;
     }
 
+    // --- The table's decor (docs/DECOR.md): ambiance, felt and back, chosen by a seated
+    // player at any moment, in a document apart from the game, so that the game's writes,
+    // rules and transactions never see it. Ids are checked by pattern, not by list: a felt
+    // added later needs no new rules, and an id a screen does not know shows as Classic.
+    function decorId(v) {
+      return v is string && v.matches('^[a-z0-9-]{1,24}$');
+    }
+    // The five fields, nothing else; `by` is the writer's own seat, checked by the caller.
+    function validDecor(d) {
+      return d.keys().hasOnly(['ambiance', 'felt', 'back', 'by', 'at'])
+             && d.keys().hasAll(['ambiance', 'felt', 'back', 'by', 'at'])
+             && decorId(d.ambiance) && decorId(d.felt) && decorId(d.back)
+             && d.by is string
+             && d.at == request.time;
+    }
+
     // Les joueurs ajoutés : on en crée, on n'en modifie ni n'en supprime jamais —
     // leurs statistiques portent leur identifiant. Le préfixe « bot » est réservé.
     match /players/{playerId} {
@@ -248,6 +264,16 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // The game's decor: its seated players read it and choose, in their own name.
+      match /decor/{id} {
+        allow read:   if id == 'current' && isPlayer(code);
+        allow create, update: if id == 'current'
+                      && isPlayer(code)
+                      && validDecor(request.resource.data)
+                      && holdsSeat(code, request.resource.data.by);
+        allow delete: if false;
+      }
+
       // The journal: append-only, never rewritten, read by the seated devices and by anyone
       // once the game is finished. Each event takes the number the game has just allocated,
       // and a player only writes in their own name (the full shame, which follows from a
@@ -276,6 +302,21 @@ service cloud.firestore {
                     && game(request.resource.data.current).phase == 'lobby'
                     && game(request.resource.data.current).seats[game(request.resource.data.current).creatorId].uid == request.auth.uid;
       allow delete: if false;
+
+      // The table's last decor, taken up by the next game created from the table: read and
+      // written by a player seated at the table's game in progress. The table's own
+      // document keeps its rules: the decor never widens them.
+      function tableGame() {
+        return get(/databases/$(database)/documents/tables/$(name)).data.current;
+      }
+      match /decor/{id} {
+        allow read:   if id == 'current' && isPlayer(tableGame());
+        allow create, update: if id == 'current'
+                      && isPlayer(tableGame())
+                      && validDecor(request.resource.data)
+                      && holdsSeat(tableGame(), request.resource.data.by);
+        allow delete: if false;
+      }
     }
 
     // --- L'enculette (docs/ENCULETTE.md) : trois joueurs, à part de la coinche.
@@ -400,6 +441,16 @@ service cloud.firestore {
         allow read:   if request.auth != null && enc(code).phase == 'finished';
         allow create: if encDealing() && int(number) == encAfter(code).dealNumber;
         allow update, delete: if false;
+      }
+
+      // The enculette's decor, as the coinche's: its seated players, in their own name.
+      match /decor/{id} {
+        allow read:   if id == 'current' && encPlayer(code);
+        allow create, update: if id == 'current'
+                      && encPlayer(code)
+                      && validDecor(request.resource.data)
+                      && encHolds(code, request.resource.data.by);
+        allow delete: if false;
       }
 
       // Le journal : append-only. Un événement prend un numéro que la partie vient

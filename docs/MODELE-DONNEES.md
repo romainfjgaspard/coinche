@@ -33,11 +33,20 @@ parties/{code}                l'état courant (GameDoc)
   analyses/{numero}           { judged, version, by, at } : l'analyse carte par carte d'une
                               donne, calculée une fois par un joueur, lue par les quatre
                               (par tout connecté une fois la partie finie)
+  decor/current               { ambiance, felt, back, by, at } : le décor de la table, choisi
+                              par n'importe quel joueur assis, lu par les joueurs assis ;
+                              à part du document de partie (docs/DECOR.md)
 
 archives/{code}               le condensé de fin de partie, écrit une fois, jamais retouché
 
 tables/{nom}                  { current, updatedAt } : une table nommée (lien fixe « ?table=potes »)
                               et sa partie en cours ; pointée sur chaque nouvelle partie
+  decor/current               { ambiance, felt, back, by, at } : le dernier décor choisi à la
+                              table, d'où part une partie créée depuis l'accueil sur elle ;
+                              lu et écrit par un joueur assis à sa partie en cours
+
+enculettes/{code}             l'enculette (docs/ENCULETTE.md), avec son décor à part,
+  decor/current               comme celui d'une partie de coinche
 ```
 
 ### Le document de partie (`GameDoc`, `src/firebase/game.ts`)
@@ -155,6 +164,7 @@ Le dix du partenaire, ou un dix d'une autre couleur, laisse l'impasse « passée
 | `localStorage` `coinche.joueurs` | la liste de joueurs de l'accueil |
 | `localStorage` `coinche.dernierCode` | le dernier code saisi |
 | `sessionStorage` `coinche.bots` | les bots que cet onglet fait tourner |
+| `localStorage` `coinche.sons` | les deux interrupteurs de son de l'appareil, « Coups » et « Ambiance » (docs/DECOR.md) |
 
 Ces clés restent en français, contrairement au reste du code : les renommer ferait perdre à chacun sa liste de joueurs et sa partie en cours.
 
@@ -171,6 +181,8 @@ Mesuré sur l'émulateur avec `npm run test:lectures` (compteur `src/firebase/me
 | Sans rechargement, avant | 8 565 (13 donnes) | ≈ 660 |
 | Une page rechargée toutes les deux donnes, avant | 16 467 (16 donnes) | ≈ 1 030 |
 | Idem, avec le cache local et le journal nourri par l'écoute | 7 231 (15 donnes) | ≈ 480 |
+
+**Le décor de la table** ajoute une écoute par partie ouverte : une lecture à l'ouverture, une par changement de décor, et une par recopie (« Rejouer », partie créée à une table nommée, salon basculé). Sur une partie entière jouée sur l'émulateur (`npm run test:decor`), 5 à 6 lectures pour le décor sur un écran, pour 514 à 595 en tout : environ 1 %.
 
 Deux parades : le **cache local de Firestore** (`persistentLocalCache`, `src/firebase/app.ts`) — une page rechargée reprend ses écoutes là où elle les avait laissées, et le serveur n'envoie que ce qui a changé ; et le journal des écritures **nourri par l'écoute** (`primeJournal`) — après un rechargement, poser une carte ne relit plus le journal.
 

@@ -23,6 +23,7 @@ import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useFitZoom } from '../composables/useFitZoom'
 import TableSurface from './TableSurface.vue'
+import DecorButton from './DecorButton.vue'
 
 const session = useSession()
 const gameSwitch = useGameSwitch()
@@ -252,38 +253,42 @@ const myPartner = computed(() =>
             {{ o }}
           </button>
         </div>
-        <!-- Blitz : ce que c'est, dans une bulle — au survol sur PC, au toucher du « ? » sur téléphone -->
-        <label
-          class="group relative mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-white/15 px-3.5 py-2.5 transition hover:border-white/35 lg:mt-0 lg:rounded-lg lg:py-0"
-          @mouseleave="blitzHelp = false"
-        >
-          <input
-            type="checkbox"
-            class="mt-0.5 size-4 accent-[#d9a441]"
-            :checked="session.game?.blitz ?? false"
-            :disabled="session.busy"
-            @change="session.chooseOptions({ blitz: ($event.target as HTMLInputElement).checked })"
-          />
-          <span class="grow text-sm font-semibold">Blitz</span>
-          <button
-            type="button"
-            class="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/25 text-[11px] font-bold text-sage transition hover:border-white/50 hover:text-mist"
-            aria-label="Qu'est-ce que le blitz ?"
-            :aria-expanded="blitzHelp"
-            @click.prevent.stop="blitzHelp = !blitzHelp"
+        <!-- Blitz and the table's decor, side by side: the lobby grows no taller -->
+        <div class="mt-3 grid grid-cols-2 gap-2.5 lg:mt-0 lg:flex lg:gap-3">
+          <!-- What the blitz is, in a bubble: on hover on a PC, on a tap of the "?" on a phone -->
+          <label
+            class="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-white/15 px-3.5 py-2.5 transition hover:border-white/35 lg:rounded-lg lg:py-0"
+            @mouseleave="blitzHelp = false"
           >
-            ?
-          </button>
-          <span
-            role="tooltip"
-            class="absolute top-full right-0 z-20 mt-2 w-64 rounded-xl border border-white/15 bg-felt-dark px-3.5 py-2.5 text-left text-xs leading-relaxed font-normal text-mist shadow-xl lg:group-hover:block"
-            :class="blitzHelp ? 'block' : 'hidden'"
-          >
-            <b class="text-ivory">Blitz</b> : une donne qui n'est pas coinchée ne se joue pas. Le contrat est
-            réputé réussi : le preneur marque sa valeur, et on passe à la donne suivante. Seules les donnes
-            coinchées se jouent.
-          </span>
-        </label>
+            <input
+              type="checkbox"
+              class="mt-0.5 size-4 accent-[#d9a441]"
+              :checked="session.game?.blitz ?? false"
+              :disabled="session.busy"
+              @change="session.chooseOptions({ blitz: ($event.target as HTMLInputElement).checked })"
+            />
+            <span class="grow text-sm font-semibold">Blitz</span>
+            <button
+              type="button"
+              class="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/25 text-[11px] font-bold text-sage transition hover:border-white/50 hover:text-mist"
+              aria-label="Qu'est-ce que le blitz ?"
+              :aria-expanded="blitzHelp"
+              @click.prevent.stop="blitzHelp = !blitzHelp"
+            >
+              ?
+            </button>
+            <span
+              role="tooltip"
+              class="absolute top-full left-0 z-20 mt-2 w-64 lg:right-0 lg:left-auto rounded-xl border border-white/15 bg-felt-dark px-3.5 py-2.5 text-left text-xs leading-relaxed font-normal text-mist shadow-xl lg:group-hover:block"
+              :class="blitzHelp ? 'block' : 'hidden'"
+            >
+              <b class="text-ivory">Blitz</b> : une donne qui n'est pas coinchée ne se joue pas. Le contrat
+              est réputé réussi : le preneur marque sa valeur, et on passe à la donne suivante. Seules les
+              donnes coinchées se jouent.
+            </span>
+          </label>
+          <div class="lg:w-36"><DecorButton look="block" /></div>
+        </div>
       </div>
 
       <!--

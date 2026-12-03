@@ -14,6 +14,7 @@ import PlayingCard from './PlayingCard.vue'
 import CardBack from './CardBack.vue'
 import PlayerChip from './PlayerChip.vue'
 import QuitGame from './QuitGame.vue'
+import DecorButton from './DecorButton.vue'
 import CoincheButton from './CoincheButton.vue'
 import BiddingHistory from './BiddingHistory.vue'
 import LastTrickCross from './LastTrickCross.vue'
@@ -210,6 +211,7 @@ const teams = computed(() => [
               <rect x="6.4" y="1" width="2.6" height="10" rx="0.8" /></svg
             >Pause
           </button>
+          <DecorButton look="word" />
           <button
             type="button"
             class="cursor-pointer rounded-lg border border-white/20 px-3.5 py-1.5 text-sm font-semibold text-mist transition hover:border-white/40 hover:bg-white/5"

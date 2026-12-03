@@ -15,6 +15,7 @@ Chaque joueur se connecte avec un **compte anonyme** Firebase, créé à la prem
 - **Une partie en cours reste fermée.** Son journal (`games/{code}/events`) et ses analyses (`games/{code}/analyses/{n}`) ne se lisent que par les appareils assis à la partie. **Une fois la partie finie**, comme les mains de ses donnes, ils se lisent par tout appareil connecté : un joueur revoit sa partie depuis un autre appareil, un cinquième la regarde (onglet Parties des statistiques). Une partie annulée reste fermée.
 - **Les analyses** s'écrivent une fois, par un appareil assis à la partie et au nom d'un siège qu'il tient, et ne se réécrivent jamais : relire une partie finie ne donne le droit d'en écrire aucune.
 - **Les tables nommées** (`tables/{nom}`) ne pointent que sur une partie encore au salon, et seulement par son créateur : on ne détourne pas le lien d'une table vers une partie en cours.
+- **Le décor de la table** (`games/{code}/decor/current`, `enculettes/{code}/decor/current`, `tables/{nom}/decor/current`) ne se lit et ne s'écrit que par un joueur assis (à la partie, à l'enculette, ou à la partie en cours de la table nommée), en son propre nom (`by` est un siège qu'il tient), avec cinq champs et rien d'autre, des identifiants courts vérifiés par motif et l'heure du serveur ; il ne se supprime pas. Il vit à part du document de partie, dont les règles ne changent pas, et le document `tables/{nom}` garde les siennes.
 - **Les joueurs ajoutés** ne se créent qu'une fois (nom unique), jamais modifiés ; le préfixe `bot` est réservé.
 
 ## Les limites connues
@@ -26,6 +27,7 @@ Sans serveur pour rejouer chaque coup, certaines choses restent possibles à que
 - **le donneur connaît la donne** au moment où il distribue : c'est son navigateur qui mélange et écrit les quatre mains ;
 - **annuler une enchère ou une carte** suppose le vote des trois autres, mais rien n'empêche un joueur de la console d'écrire lui-même l'événement `bid_undone` ou `card_undone`, ni de remettre dans sa main une carte qu'il a reçue et déjà jouée ; de même, une analyse gardée pourrait être falsifiée par celui qui l'écrit ;
 - **reprendre sa place depuis un autre appareil** suppose seulement de connaître le code : quelqu'un qui l'a pourrait prendre le siège d'un autre (et voir sa main) une fois la partie commencée. C'est le prix d'une reprise sans compte ;
+- **le décor** peut être changé à tout moment par n'importe quel joueur assis, depuis la console comme depuis le panneau : c'est voulu (le décor ne change rien au jeu) ;
 - **remplacer un absent** donne au joueur qui le fait (et qui héberge alors le bot) l'accès à la main du remplacé.
 
 Aucune de ces limites ne permet à un inconnu d'entrer dans une partie, ni de toucher aux parties des autres. Les lever demanderait une Cloud Function qui distribue et valide chaque coup : un serveur, et un projet Firebase payant.

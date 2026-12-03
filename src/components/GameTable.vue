@@ -18,6 +18,7 @@ import type { Spot } from '../composables/useTableState'
 import { nameOf } from '../stores/roster'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
+import DecorButton from './DecorButton.vue'
 import TableSurface from './TableSurface.vue'
 import { useDecor } from '../stores/decor'
 import { useStrike } from '../stores/strike'
@@ -239,7 +240,8 @@ const playing = computed(() => session.game?.phase !== 'bidding')
     />
 
     <!-- Bandeau : donne, scores -->
-    <header class="absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-felt-dark px-3">
+    <!-- Four round icons on the right, a notch closer: the header holds at 360 px -->
+    <header class="absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-1.5 bg-felt-dark px-3">
       <QuitGame />
       <!-- Le numéro de donne passe au-dessus des scores : à gauche, la place va à « Quitter » -->
       <div class="flex grow flex-col items-center">
@@ -279,6 +281,8 @@ const playing = computed(() => session.game?.phase !== 'bidding')
           <rect x="6.4" y="1" width="2.6" height="10" rx="0.8" />
         </svg>
       </button>
+      <!-- The table's decor, as a brush: one more word does not fit at 360 px -->
+      <DecorButton look="icon" />
       <!-- Les règles en « ? » : à 360 px, un bouton de plus en toutes lettres ne tenait pas -->
       <button
         type="button"
@@ -289,12 +293,19 @@ const playing = computed(() => session.game?.phase !== 'bidding')
       >
         ?
       </button>
+      <!-- The stats as an icon too, since the decor's brush took the room of a word -->
       <button
         type="button"
-        class="shrink-0 cursor-pointer rounded-lg border border-white/15 px-2.5 py-1.5 text-sm font-semibold text-mist"
+        class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 text-mist"
+        aria-label="Stats"
+        title="Les statistiques"
         @click="emit('stats')"
       >
-        Stats
+        <svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true">
+          <rect x="2" y="8.5" width="3" height="5.5" rx="0.8" />
+          <rect x="6.5" y="2" width="3" height="12" rx="0.8" />
+          <rect x="11" y="5.5" width="3" height="8.5" rx="0.8" />
+        </svg>
       </button>
     </header>
 

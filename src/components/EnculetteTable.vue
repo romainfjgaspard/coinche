@@ -25,6 +25,7 @@ import PlayerChip from './PlayerChip.vue'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
+import DecorButton from './DecorButton.vue'
 import { useDecor } from '../stores/decor'
 import { type AmbianceScene, type Box, type TablePhase, enculetteFacts } from '../decor/tableScene'
 
@@ -369,7 +370,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
       :style="{ height: large ? px(L.header) : '56px' }"
     >
       <div
-        class="flex h-14 items-center gap-2 px-3"
+        class="flex h-14 items-center gap-1.5 px-2.5"
         :class="large ? 'h-16 gap-3 px-8' : ''"
         :style="large ? { zoom: L.t } : {}"
       >
@@ -384,7 +385,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
           <span class="text-[10px] font-medium tracking-wider whitespace-nowrap text-sage lg:text-xs"
             >ENCULETTE · DONNE {{ g.dealNumber }} · {{ g.target }}</span
           >
-          <div class="flex items-baseline gap-3">
+          <div class="flex items-baseline gap-2 lg:gap-3">
             <span v-for="p in order" :key="p" class="flex items-baseline gap-1">
               <span class="text-[11px] text-mist lg:text-sm">{{ p === me ? 'toi' : nameOf(p) }}</span>
               <span
@@ -395,12 +396,36 @@ const ambianceScene = computed<AmbianceScene>(() => {
             </span>
           </div>
         </div>
+        <!-- The table's decor: the brush on a phone, the word on a large screen -->
+        <DecorButton :look="large ? 'word' : 'icon'" />
         <button
+          v-if="large"
           type="button"
           class="shrink-0 cursor-pointer rounded-lg border border-white/15 px-2.5 py-1.5 text-sm font-semibold text-mist"
           @click="emit('sheet')"
         >
           Scores
+        </button>
+        <!-- On a phone, the score sheet as an icon, as the coinche's stats: the brush took the room of a word -->
+        <button
+          v-else
+          type="button"
+          class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 text-mist"
+          aria-label="Scores"
+          title="Feuille de scores"
+          @click="emit('sheet')"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            class="size-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <rect x="3" y="1.8" width="10" height="12.4" rx="1.4" />
+            <path d="M5.6 5.5h4.8M5.6 8h4.8M5.6 10.5h3" stroke-linecap="round" />
+          </svg>
         </button>
       </div>
     </header>

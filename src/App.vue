@@ -6,18 +6,28 @@ import GameScreen from './components/GameScreen.vue'
 import StatsScreen from './components/StatsScreen.vue'
 import RulesScreen from './components/RulesScreen.vue'
 import EnculetteScreen from './components/EnculetteScreen.vue'
+import DecorMention from './components/DecorMention.vue'
 import { useSession } from './stores/session'
 import { useEnculette } from './stores/enculette'
 import { useGameSwitch } from './stores/gameSwitch'
 import { useDecor } from './stores/decor'
+import { useTableDecor } from './stores/tableDecor'
+import { useStrike } from './stores/strike'
+import { useSound } from './stores/sound'
 import { readStatsAddress } from './composables/statsAddress'
 
 const session = useSession()
 const enc = useEnculette()
 // Started here, once: it follows a lobby switch made by another player.
 useGameSwitch()
-// Started here, once: it marks the page with the decor's ambiance (docs/DECOR.md).
+// Started here, once: it marks the page with the decor's ambiance (docs/DECOR.md), the
+// one shared by the table this screen sits at; Classic out of any game.
 useDecor()
+useTableDecor().start()
+// The coinche strikes the table, with its sound, and each ambiance has its loop; nothing
+// plays before the first gesture on the page.
+useStrike().live = true
+useSound().start()
 
 onMounted(() => {
   void session.resume()
@@ -92,4 +102,6 @@ watch(
       </button>
     </template>
   </div>
+  <!-- Who changed the table's decor, seen by the others -->
+  <DecorMention v-if="screen !== 'join'" />
 </template>

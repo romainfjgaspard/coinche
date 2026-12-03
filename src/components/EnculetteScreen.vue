@@ -13,6 +13,7 @@ import { useGameSwitch } from '../stores/gameSwitch'
 import { TARGETS } from '../firebase/enculette'
 import EnculetteTable from './EnculetteTable.vue'
 import ModalDialog from './ModalDialog.vue'
+import DecorButton from './DecorButton.vue'
 
 const enc = useEnculette()
 const gameSwitch = useGameSwitch()
@@ -206,9 +207,10 @@ function cancelAndLeave(): void {
         enc.code
       }}</span>
       <span v-if="g" class="text-[13px] text-sage">en {{ g.target }}</span>
+      <span class="ml-auto"><DecorButton look="icon" /></span>
       <button
         type="button"
-        class="ml-auto cursor-pointer rounded-xl border px-3 py-1.5 text-[13px] font-semibold transition"
+        class="cursor-pointer rounded-xl border px-3 py-1.5 text-[13px] font-semibold transition"
         :class="
           confirmQuit
             ? 'border-bad bg-bad/20 text-[#f0a293]'

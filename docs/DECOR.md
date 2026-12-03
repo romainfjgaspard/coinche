@@ -6,7 +6,7 @@ La table prend l'allure que la tablée choisit : trois réglages indépendants, 
 - **Le tapis** se pose sur la table dans les ambiances qui en ont un (Classique et Poker) ; les autres sont leur propre surface.
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, trois ambiances ont un rendu : le **Classique** (la table d'avant le décor, à l'identique), le **Poker** et le **Foyer** ; les **quatorze tapis et les huit dos** sont dessinés, plus le dos propre du Poker et celui du Foyer. Les autres ambiances existent au catalogue, leur rendu vient ensuite. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, et la frappe comme les sons ne jouent que dans la vitrine de développement.
+Aujourd'hui, trois ambiances ont un rendu : le **Classique** (la table d'avant le décor, à l'identique), le **Poker** et le **Foyer** ; les **quatorze tapis et les huit dos** sont dessinés, plus le dos propre du Poker et celui du Foyer. Les quatre autres ambiances existent au catalogue sans rendu, cachées : un décor qui en nomme une s'affiche en Classique. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). **Le décor est un réglage partagé de la table** : n'importe quel joueur assis le choisit, à tout moment, et les quatre écrans le suivent (« Le décor partagé », plus bas) ; l'accueil reste en Classique.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -30,7 +30,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 
 `resolveDecor(brut, { namedTable })` accepte n'importe quoi (un document écrit par un écran plus ancien ou plus récent, une adresse mal tapée) et rend `{ choice, ambiance, felt, back }` :
 
-- **un identifiant inconnu** (ou absent, ou d'un mauvais type) retombe sur celui du Classique, champ par champ ;
+- **un identifiant inconnu** (ou absent, ou d'un mauvais type) retombe sur celui du Classique, champ par champ ; **une ambiance pas encore dessinée** aussi (`drawn` faux au catalogue : Chez mamie, Néon arcade, Guinguette, Chalet), qu'elle vienne d'un document ou d'une adresse ;
 - **le tapis est gardé dans une ambiance sans tapis** (`choice.felt`), mais n'y pose rien (`felt` vaut `null`) : il revient quand on quitte l'ambiance ;
 - **« Au nom de la table » sans table nommée** (partie par code seul) retombe sur « Assorti à l'ambiance » ;
 - **« Assorti à l'ambiance »** devient le dos propre de l'ambiance quand le catalogue l'a (`ownBack` : le treillis rouge en Classique, `casino` au Poker, `coaster` au Foyer) ; sinon `back` reste `matching`. Les dos propres des ambiances (`AMBIANCE_BACKS`) ne se choisissent pas : un `casino` brut redevient « Assorti ».
@@ -70,9 +70,42 @@ Le téléphone ne montre que la moitié des dos adverses (ceux du partenaire sou
 
 ## Le magasin `decor` (`src/stores/decor.ts`)
 
-Il fournit le décor affiché, `shown` (le résultat de la résolution), à partir d'un décor brut, `chosen` : rien par défaut, donc le Classique. `impose(brut)` le remplace ; seule la vitrine s'en sert pour l'instant, l'écoute du réglage partagé de la table le fera plus tard. La table nommée vient de la session (`session.tableName`).
+Il fournit le décor affiché, `shown` (le résultat de la résolution), à partir d'un décor brut, `chosen` : rien par défaut, donc le Classique. `impose(brut)` le remplace : l'écoute du décor de la table le fait à chaque changement (magasin `tableDecor`, plus bas), la vitrine une fois pour sa scène. La table nommée vient de la session (`session.tableName`).
 
 Il marque la racine de la page avec l'ambiance : `<html data-ambiance="classic">`, et écrit le thème de l'ambiance (une feuille `<style id="ambiance-theme">`, tirée de `themes.ts` ; aucune en Classique). Il charge à la demande **le kit de l'ambiance** (`kit`, `src/decor/ambiances/`) : ses objets, son dos, sa surface et la forme de sa table ; `null` en Classique et tant que le kit arrive. Il est lancé une fois, dans `App.vue` (et dans la vitrine).
+
+## Le décor partagé (`src/firebase/decor.ts`, `src/stores/tableDecor.ts`)
+
+Le décor est un réglage de la table, pas de l'appareil : n'importe quel joueur assis le choisit, au salon comme en pleine donne, et les quatre écrans le suivent tout de suite. Il vit **dans un document à part**, jamais dans le document de partie : le chemin du jeu de la carte (ses écritures, ses règles, ses transactions) ne le voit pas.
+
+| Document | Ce qu'il porte | Qui le lit, qui l'écrit |
+| --- | --- | --- |
+| `games/{code}/decor/current` | le décor de la partie de coinche | un joueur assis à la partie |
+| `enculettes/{code}/decor/current` | celui de l'enculette | un joueur assis à l'enculette |
+| `tables/{nom}/decor/current` | le dernier décor choisi à une table nommée | un joueur assis à la partie en cours de la table |
+
+Cinq champs, rien d'autre : `ambiance`, `felt`, `back` (des identifiants courts, vérifiés par motif, `^[a-z0-9-]{1,24}$`, jamais par liste : un tapis ajouté plus tard ne demande pas de redéployer les règles, et un identifiant qu'un écran ne connaît pas s'y affiche en Classique), `by` (le joueur qui a choisi, dont l'écrivain doit tenir le siège) et `at` (l'heure du serveur). Les règles sont dans `firestore.rules` (`validDecor`), leurs tests dans `tests/decor-rules.test.ts`. Le document `tables/{nom}` garde ses propres règles : le décor ne les élargit pas.
+
+**Qui le reprend** (toujours une écriture à part, après celle du jeu, par `copyDecor`, au nom de celui qui recopie ; rien de choisi, rien de recopié) :
+
+- **« Rejouer »** recopie le décor de la partie finie dans la suivante (`session.replay`), après la transaction de replay ; si deux joueurs rejouent en même temps, celui qui a créé la partie recopie ; l'autre, pas encore assis à la nouvelle partie, se voit refuser la sienne, sans conséquence ;
+- **une partie créée depuis l'accueil sur une table nommée** part du décor de la table (`session.create`, après `pointTable`) ; **une partie par code seul** part du Classique ;
+- **le salon basculé** entre la coinche et l'enculette garde son décor (`gameSwitch`) ;
+- **chaque choix** écrit aussi le décor de la table nommée, si l'adresse en porte une : la prochaine partie créée à la table en part.
+
+**L'écoute** (magasin `tableDecor`, lancé par `App.vue`, jamais par la vitrine) : une écoute du document de décor de la partie où l'écran est assis, la coinche ou l'enculette, qui alimente le magasin `decor` par `impose`. Hors de toute partie (l'accueil, les stats ouvertes par un lien sans partie), aucune écoute : le Classique. Le thème suit donc toute la partie, salon, table, panneau d'enchères, fin de donne, règles et stats ouvertes depuis la table comprises. **D'une partie à la suivante sans passer par l'accueil** (« Rejouer », le salon basculé), le décor en place reste jusqu'à ce que celui de la nouvelle partie arrive : le Classique ne clignote pas entre les deux.
+
+**Le coût** : une lecture à l'ouverture de l'écoute, une par changement, et une lecture par recopie. Mesuré sur l'émulateur (`npm run test:decor`, `?mesure`) sur une partie entière jouée avec deux bots, un changement de décor au salon et un en pleine donne : 5 à 6 lectures pour le décor sur l'écran de Benel (3 ou 4 par l'écoute, 2 par les recopies), pour 514 à 595 lectures en tout selon les passages, soit environ 1 %.
+
+### Le sélecteur
+
+- **Dans le bandeau de la table** : un pinceau sur téléphone, à côté de « ? » (`DecorButton`, `look="icon"`), le mot « Décor » sur PC, à côté de Règles. Pour que le bandeau du téléphone tienne à 360 px, « Stats » y est devenu une icône (des barres), comme la pause et les règles avant lui, et les écarts se sont resserrés d'un cran (décision de Romain, 03/12/2026) ; de même « Scores » sur la table de l'enculette au téléphone. Au-delà de 999 points, le bandeau de la coinche dépasse de 10 px à 360 px, comme avant le décor.
+- **Au salon** : un bloc « Décor » à côté du blitz, qui montre l'ambiance en place (`look="block"`) ; le pinceau dans l'en-tête du salon de l'enculette et sur sa table.
+- **Le panneau** (`DecorPanel`, une `ModalDialog` au voile léger, pour voir le choix derrière) : trois rangées de vignettes, l'ambiance (Classique, Poker, Foyer : les seules dessinées), le tapis (grisé dans une ambiance qui est sa propre surface, le choix gardé), le dos (« Au nom de la table » grisé sans table nommée) ; chaque choix s'applique tout de suite, chez tous ; seul un anneau change autour de la vignette choisie, les titres tiennent sur une ligne : rien ne bouge dans le panneau. Dessous, « Sur cet appareil », les deux interrupteurs de son (« Coups », « Ambiance »), propres à l'appareil.
+- **La mention** (`DecorMention`, dans `App.vue`) : « Roux a choisi le Foyer » (ou « le tapis Léopard », « le dos Treillis bleu »), quatre secondes, en surimpression sous le bandeau, chez les autres seulement, sans capter de clic ; un choix plus récent la remplace. Ce qui est déjà là à l'arrivée d'un écran n'est pas une nouvelle : seul un changement vu après la première réponse du serveur se dit. Le calcul (`mentionOf`, `nextChoice`) est pur et testé (`src/decor/shared.ts`).
+- **Dans la vitrine**, qui n'écoute rien, un choix du panneau ne change que le décor de son écran.
+
+**Le parcours réel** (`npm run test:decor`, `tests/decor-live.mjs` ; émulateur et `npm run dev:emu`) joue une partie à une table nommée, Benel avec deux bots contre Roux : l'accueil en Classique, le choix au salon vu chez l'autre avec la mention, un changement en pleine donne sans que rien ne bouge chez l'autre, la coinche d'un bot qui frappe la table sans bouger la main ni les boutons (mesuré image par image), « Rejouer » qui garde le décor sans clignoter, la table nommée, le salon basculé en enculette, l'enculette à trois, le retour à l'accueil en Classique, une partie créée à la table qui part de son décor et une partie par code seul en Classique.
 
 ## Le thème en variables (`src/style.css`)
 
@@ -151,7 +184,7 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 Quand une coinche ou une surcoinche arrive, chaque écran la voit : un poing arrive du côté de celui qui a parlé (bot compris) et frappe la table à côté de sa place ; la surface de la table sursaute ; un tampon « COINCHE ! » s'imprime près du contrat (là où se pose la mise) ; la surcoinche frappe deux fois, plus fort, « SURCOINCHE ! ». Environ une seconde (1,1 s, 1,4 s pour la surcoinche), et rien n'attend la fin : on peut parler, surcoincher, jouer.
 
 - **Le détecteur** (`src/decor/coincheStrikes.ts`, pur, testé) compare deux états successifs du journal de la partie (`wordsState`, `newCalls`) : une coinche ou une surcoinche qu'il n'avait pas vue. Jamais au premier état vu (une partie chargée déjà coinchée), jamais pour une parole qu'un vote a retirée (le journal lu les écarte), jamais quand l'écran rattrape des paroles alors que les cartes se jouent déjà (un appareil qui se reconnecte), jamais dans une partie terminée. Aucune écriture : tout vient des paroles déjà au journal.
-- **Le branchement** : `useCoincheStrikes` (`src/composables/`) regarde l'état de la table dans `GameTable.vue` et `GameTablePc.vue` et joue la frappe du côté de celui qui a parlé ; un onglet en arrière-plan ne joue rien, et prend ce qu'il trouve à son retour pour déjà vu. Le magasin `strike` (`src/stores/strike.ts`) tient la frappe en cours (`current`), qui s'efface seule ; il ne joue rien tant que `live` est faux : seule la vitrine l'allume pour l'instant.
+- **Le branchement** : `useCoincheStrikes` (`src/composables/`) regarde l'état de la table dans `GameTable.vue` et `GameTablePc.vue` et joue la frappe du côté de celui qui a parlé ; un onglet en arrière-plan ne joue rien, et prend ce qu'il trouve à son retour pour déjà vu. Le magasin `strike` (`src/stores/strike.ts`) tient la frappe en cours (`current`), qui s'efface seule ; il ne joue rien tant que `live` est faux : l'app l'allume (`App.vue`), la vitrine aussi. Chacun des quatre écrans voit la coinche arriver par l'écoute de la partie, celle d'un bot comprise.
 - **Le dessin** : `CoincheStrike.vue` (le poing, l'onde du coup, le tampon), posé dans `TableSurface` au-dessus des objets et sous les cartes, sans capter un clic ; `TableSurface` fait sursauter **sa seule surface** (`data-table-surface`), par une transformation, jamais une mise en page : la main, les boutons, le panneau d'enchères et les bandeaux ne bougent pas d'un pixel. Sur téléphone, la surface gonfle un peu en sautant pour qu'aucun bord ne découvre le fond.
 - **Où et quand** (`src/decor/strike.ts`, pur, testé) : les instants d'impact (`impactsOf`) et la durée (`durationOf`), partagés par l'image et le son ; le point d'impact (`fistImpact`), à côté de la place de celui qui frappe (vers le milieu à côté de la mienne, vers le tapis sous celle de mon partenaire, au-dessus de celles des côtés, dont le nom est dessous) ; le bord d'où vient le poing (`approachFrom`, le plus proche) ; le centre du tampon (`stampCenter`, près du contrat, toujours entier sur la table).
 - **La réaction de l'ambiance** : les objets du kit reçoivent la frappe (`strike`) ; au Poker, les jetons sautent, pile après pile, les plus hauts plus haut ; au Foyer, les demis tanguent et leur mousse déborde, le plus proche du poing d'abord ; le Classique n'a que le sursaut et le tampon.
@@ -164,7 +197,7 @@ Un coup par ambiance, joué à chaque impact du poing (deux fois, plus fort, à 
 
 - **Le catalogue** (`sounds.ts`, pur, testé) : les fichiers de chaque ambiance (`SOUNDS` ; aucune autre ambiance n'a de son), et les deux interrupteurs de l'appareil, « Coups » (activé par défaut) et « Ambiance » (coupé par défaut), retenus dans `localStorage` (`coinche.sons`), jamais partagés avec la table (`readSoundSettings`).
 - **Le gestionnaire** (`soundManager.ts`, testé avec un faux contexte audio) : rien avant le premier geste sur la page (ni contexte audio, ni fichier chargé) ; chaque fichier chargé quand il sert pour la première fois ; la boucle à un volume bas fixé (`AMBIANCE_VOLUME`), sans curseur ; tout en pause quand l'onglet passe en arrière-plan.
-- **Le magasin** `sound` (`src/stores/sound.ts`) : les interrupteurs, et le gestionnaire, qui suit l'ambiance affichée ; rien n'est installé avant `start()`, que seule la vitrine appelle pour l'instant.
+- **Le magasin** `sound` (`src/stores/sound.ts`) : les interrupteurs, et le gestionnaire, qui suit l'ambiance affichée ; rien n'est installé avant `start()`, qu'appellent l'app (`App.vue`) et la vitrine. Les interrupteurs se règlent dans le panneau du décor, sous « Sur cet appareil ».
 
 ## La vitrine de développement (`src/showcase/`)
 
@@ -186,7 +219,7 @@ La vraie table, téléphone et PC, avec une partie figée et un décor choisi, *
 | `then` | joue un changement 1,5 s après l'ouverture : `next-card` (je joue une carte), `coinche`, `surcoinche`, `deal-end` (la dernière carte et le décompte), `fall` (la même, sur un contrat de 140 qui chute), `next-deal` (la donne suivante), `game-end` (la dernière carte de la partie) ; le moment est alors celui d'avant le changement. L'enculette ne joue que `game-end` |
 | `strike` | `coinche` ou `surcoinche` : rejoue la frappe sur la table 1,5 s après l'ouverture, sans rien changer à la partie |
 
-La vitrine allume la frappe de la coinche et les sons. **Au moment `coinche`, sur PC**, un petit panneau de la vitrine, dans le coin bas droit de la pièce, hors de la table, rejoue la frappe à la demande (« Coinche ! », « Surcoinche ! »), avec le son, et porte les deux interrupteurs « Coups » et « Ambiance », qui n'ont pas encore de place dans le jeu. Le navigateur ne joue un son qu'après un premier geste sur la page : un clic sur le panneau suffit.
+La vitrine allume la frappe de la coinche et les sons. **Au moment `coinche`, sur PC**, un petit panneau de la vitrine, dans le coin bas droit de la pièce, hors de la table, rejoue la frappe à la demande (« Coinche ! », « Surcoinche ! »), avec le son, et porte les deux interrupteurs « Coups » et « Ambiance » (ceux du panneau du décor). Le navigateur ne joue un son qu'après un premier geste sur la page : un clic sur le panneau suffit.
 
 Les parties figées (`src/showcase/scenes.ts`, testées) se construisent avec le moteur du jeu : les enchères et les cartes y sont validées comme à une vraie table, les plis et le décompte calculés. On les voit depuis le siège de Romain, avec Viv en face, à une table nommée `potes`, sous le code `VITR` (qu'aucune vraie partie ne peut porter : les codes n'ont ni I ni O). Les boutons qui écriraient en base ne mènent nulle part. Une table figée vit comme une vraie : le rappel « à toi de jouer » clignote au bout de vingt secondes.
 

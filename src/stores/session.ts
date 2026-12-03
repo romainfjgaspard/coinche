@@ -80,6 +80,7 @@ import { lastRefusal, pendingUndo, undoableBid, undoableCard, withoutUndone } fr
 import { saveAnalysis, watchAnalyses } from '../firebase/analyses'
 import { followSwitches, readEnculette } from '../firebase/enculette'
 import { pointTable, readTable, tableFromAddress } from '../firebase/tables'
+import { copyDecor } from '../firebase/decor'
 import type { JudgedCard } from '../game/cardAnalysis'
 
 const STORE_KEY = 'coinche.session'
@@ -545,6 +546,12 @@ export const useSession = defineStore('session', () => {
       if (tableName.value) {
         await pointTable(tableName.value, newCode)
         tableIdle.value = false
+        // The game starts from the table's last decor (docs/DECOR.md): a write apart, after.
+        await copyDecor(
+          { kind: 'tables', id: tableName.value },
+          { kind: 'games', id: newCode },
+          player,
+        ).catch((e) => console.warn('[decor]', e))
       }
       playerId.value = player
       code.value = newCode
@@ -1079,7 +1086,15 @@ export const useSession = defineStore('session', () => {
   /** « Rejouer » : l'organisateur crée la partie suivante, les autres y basculent seuls. */
   async function replay(): Promise<void> {
     if (!code.value || !playerId.value) return
-    const nextGame = await run(() => replayGame(code.value!, playerId.value!))
+    const me = playerId.value
+    const finished = code.value
+    const nextGame = await run(() => replayGame(finished, me))
+    // The next game keeps the decor (docs/DECOR.md): a write apart, after the replay. When
+    // two players replay at once, the one who created the game copies it.
+    if (nextGame)
+      await copyDecor({ kind: 'games', id: finished }, { kind: 'games', id: nextGame }, me).catch((e) =>
+        console.warn('[decor]', e),
+      )
     // « Rejouer » depuis une table : elle suit la nouvelle partie.
     if (nextGame && tableName.value) await run(() => pointTable(tableName.value!, nextGame))
     if (nextGame) await switchTo(nextGame)
