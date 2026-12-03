@@ -31,9 +31,7 @@ export type BackId =
   | 'red-lattice'
   | 'blue-lattice'
   | 'art-deco'
-  | 'tartan'
   | 'table-name'
-  | 'moustache'
   | 'glucksmann'
   | 'melenchon'
   | 'antifascisti'
@@ -92,9 +90,7 @@ export const BACKS: readonly Back[] = [
   { id: 'red-lattice', label: 'Treillis rouge', fun: false },
   { id: 'blue-lattice', label: 'Treillis bleu', fun: false },
   { id: 'art-deco', label: 'Rosace art déco', fun: false },
-  { id: 'tartan', label: 'Écossais', fun: false },
   { id: 'table-name', label: 'Au nom de la table', fun: true },
-  { id: 'moustache', label: 'Moustache', fun: true },
   { id: 'glucksmann', label: 'Glucksmann', fun: true },
   { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },

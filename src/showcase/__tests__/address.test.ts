@@ -3,10 +3,10 @@ import { readShowcaseAddress } from '../address'
 
 describe('readShowcaseAddress', () => {
   it('reads the ambiance, the moment, the felt and the back', () => {
-    expect(readShowcaseAddress('?vitrine=foyer&moment=coinche&felt=leopard&back=tartan')).toEqual({
+    expect(readShowcaseAddress('?vitrine=foyer&moment=coinche&felt=leopard&back=art-deco')).toEqual({
       ambiance: 'foyer',
       felt: 'leopard',
-      back: 'tartan',
+      back: 'art-deco',
       moment: 'coinche',
       players: 4,
       catalogue: false,

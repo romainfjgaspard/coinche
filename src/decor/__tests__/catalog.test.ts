@@ -5,11 +5,11 @@ const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, fourteen felts and ten backs, each id short and unique', () => {
+  it('lists seven ambiances, fourteen felts and eight backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 7],
       [FELTS, 14],
-      [BACKS, 10],
+      [BACKS, 8],
     ] as const) {
       expect(list).toHaveLength(count)
       const ids = list.map((x) => x.id)
@@ -47,9 +47,10 @@ describe('decor catalogue', () => {
   })
 
   it('lists the backs, the fun ones last, the pictures among them', () => {
+    expect(BACKS.map((b) => b.id)).not.toContain('moustache')
+    expect(BACKS.map((b) => b.id)).not.toContain('tartan')
     expect(BACKS.filter((b) => b.fun).map((b) => b.id)).toEqual([
       'table-name',
-      'moustache',
       'glucksmann',
       'melenchon',
       'antifascisti',
@@ -95,17 +96,17 @@ describe('resolveDecor', () => {
   })
 
   it('keeps each known id', () => {
-    const shown = resolveDecor({ ambiance: 'poker', felt: 'leopard', back: 'tartan' }, noTable)
+    const shown = resolveDecor({ ambiance: 'poker', felt: 'leopard', back: 'art-deco' }, noTable)
     expect(shown).toEqual({
-      choice: { ambiance: 'poker', felt: 'leopard', back: 'tartan' },
+      choice: { ambiance: 'poker', felt: 'leopard', back: 'art-deco' },
       ambiance: 'poker',
       felt: 'leopard',
-      back: 'tartan',
+      back: 'art-deco',
     })
   })
 
   it('keeps the felt in an ambiance without one, where it lays nothing', () => {
-    const shown = resolveDecor({ ambiance: 'foyer', felt: 'leopard', back: 'tartan' }, noTable)
+    const shown = resolveDecor({ ambiance: 'foyer', felt: 'leopard', back: 'art-deco' }, noTable)
     expect(shown.felt).toBeNull()
     expect(shown.choice.felt).toBe('leopard')
   })

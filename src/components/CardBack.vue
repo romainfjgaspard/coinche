@@ -38,9 +38,7 @@ const LATTICES: Partial<Record<BackId, { backgroundColor: string; backgroundImag
 /** The base colour of each back drawn in SVG, under its drawing. */
 const ART_BASE = {
   'art-deco': '#15161b',
-  tartan: '#a51d28',
   'table-name': '#f1e6cf',
-  moustache: '#e2ac35',
   glucksmann: '#262a44',
   melenchon: '#37202c',
   antifascisti: '#f6f4ef',
