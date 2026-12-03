@@ -41,6 +41,8 @@ const ART_BASE = {
   tartan: '#a51d28',
   'table-name': '#f1e6cf',
   moustache: '#e2ac35',
+  glucksmann: '#262a44',
+  melenchon: '#37202c',
 } as const
 type Art = keyof typeof ART_BASE
 

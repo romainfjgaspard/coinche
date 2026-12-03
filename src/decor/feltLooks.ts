@@ -6,6 +6,9 @@
  * gold flecks) are SVG filters (`feTurbulence`) inside a small tile, an image the browser
  * rasterizes once and repeats: never a filter recomputed over the whole screen. Pure: no
  * Vue, the same strings every time (the spots and the stars come from a seeded draw).
+ *
+ * Two felts are papered with a portrait (`public/portraits/`, credits in its `LICENCE.md`): a
+ * tile of two faces in discs, a file the browser fetches only when the felt is shown.
  */
 import type { FeltId } from './catalog'
 
@@ -19,8 +22,12 @@ export interface FeltLook {
   layers: (o: Orientation) => string
   /** CSS `background-size`, one per layer; absent, each layer's own. */
   sizes?: (o: Orientation) => string
-  /** White lines drawn over the whole surface. */
-  markings?: 'pitch'
+  /**
+   * What is printed over the whole surface: the white lines of a football pitch, or the
+   * print of a café's coinche mat (a double border, the four suits in the corners, a
+   * medallion in the middle) in its ink.
+   */
+  markings?: { kind: 'pitch' } | { kind: 'bar'; ink: string }
 }
 
 /** Today's felt: a fine weave of two gradients over the cloth. */
@@ -163,6 +170,27 @@ const GRAINS = {
   }),
 }
 
+/** The tile of a portrait felt: two faces in discs, staggered, on 220 px. */
+const PORTRAIT_TILE = 220
+/** A printed ring around each face of the tile (its centres and radius, from the file). */
+const ring = (at: number) =>
+  `radial-gradient(circle at ${at}px ${at}px, transparent 43.5px, rgba(242,230,200,.75) 44px 46.5px, transparent 47px)`
+
+/**
+ * A felt papered with a portrait: a veil over the faces, so that the cards and the words
+ * laid on the felt still read, the printed rings, the faces, and the weave on the cloth.
+ */
+function portrait(cloth: string, file: string): FeltLook {
+  const tile = `${PORTRAIT_TILE}px ${PORTRAIT_TILE}px`
+  return {
+    cloth,
+    layers: () =>
+      `linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,.22)),${ring(55)},${ring(165)},` +
+      `url("${import.meta.env.BASE_URL}${file}"),${WEAVE}`,
+    sizes: () => `auto,${tile},${tile},${tile},auto,auto`,
+  }
+}
+
 /** Light falling on the middle of the table, the edges a little darker. */
 const VIGNETTE = 'radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(0,0,0,.32) 100%)'
 
@@ -179,15 +207,21 @@ export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
     layers: () =>
       `${GRAINS.gold},linear-gradient(160deg, rgba(212,173,85,.07), transparent 35% 65%, rgba(212,173,85,.06)),${WEAVE}`,
   },
+  'bar-green': { cloth: '#1d6a41', layers: () => WEAVE, markings: { kind: 'bar', ink: '#f2dc96' } },
+  'bar-burgundy': { cloth: '#681c29', layers: () => WEAVE, markings: { kind: 'bar', ink: '#e6c378' } },
+  'bar-blue': { cloth: '#1c3b74', layers: () => WEAVE, markings: { kind: 'bar', ink: '#eef2fb' } },
+  'bar-black': { cloth: '#181817', layers: () => WEAVE, markings: { kind: 'bar', ink: '#d4ad55' } },
   football: {
     cloth: '#2c7436',
     layers: (o) => `${GRAINS.grass},${mowing(o)}`,
-    markings: 'pitch',
+    markings: { kind: 'pitch' },
   },
   leopard: {
     cloth: '#74501f',
     layers: () => `${VIGNETTE},${LEOPARD.spots},${LEOPARD.rosettes},${GRAINS.fur}`,
   },
+  glucksmann: portrait('#262a44', 'portraits/glucksmann-tile.webp'),
+  melenchon: portrait('#37202c', 'portraits/melenchon-tile.webp'),
   starry: {
     cloth: '#0c1733',
     layers: () =>

@@ -17,6 +17,7 @@ import type { FeltId } from '../decor/catalog'
 import { FELT_LOOKS, type Orientation } from '../decor/feltLooks'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useDecor } from '../stores/decor'
+import BarMatPrint from './BarMatPrint.vue'
 import FootballPitch from './FootballPitch.vue'
 
 const props = defineProps<{ shape: 'phone' | 'pc' | 'lobby' | 'swatch'; felt?: FeltId }>()
@@ -28,6 +29,12 @@ const px = (n: number) => `${Math.round(n)}px`
 /** An ambiance that is its own surface still shows the green until its surface is drawn. */
 const look = computed(() => FELT_LOOKS[props.felt ?? decor.shown.felt ?? 'green'])
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
+
+/** The print of a bar mat, its suits sized for the shape. */
+const bar = computed(() => (look.value.markings?.kind === 'bar' ? look.value.markings.ink : null))
+const suitSize = computed(() =>
+  props.shape === 'phone' ? 20 : props.shape === 'pc' ? Math.round(38 * L.value.u) : 11,
+)
 
 const cloth = computed(() => ({
   '--felt-cloth': look.value.cloth,
@@ -58,7 +65,8 @@ const pcFelt = computed(() =>
     class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
     :style="cloth"
   >
-    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" />
+    <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
+    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- A flat felt, its wooden rim, its gold edging and stitching -->
@@ -71,7 +79,8 @@ const pcFelt = computed(() =>
       class="absolute border border-dashed border-(--ambiance-stitch)"
       :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
     ></div>
-    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" />
+    <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
+    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- The lobby's small table, with its rim -->
@@ -80,11 +89,13 @@ const pcFelt = computed(() =>
     class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] border-rim shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge),0_10px_24px_rgba(0,0,0,.45)]"
     :style="cloth"
   >
-    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" small />
+    <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" small />
+    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- A piece of felt filling its box -->
   <div v-else class="absolute inset-0 rounded-xl shadow-[inset_0_10px_30px_rgba(0,0,0,.3)]" :style="cloth">
-    <FootballPitch v-if="look.markings === 'pitch'" :orientation="orientation" small />
+    <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" small />
+    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
   </div>
 </template>

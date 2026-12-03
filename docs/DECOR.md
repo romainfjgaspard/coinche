@@ -6,7 +6,7 @@ La table prend l'allure que la tablée choisit : trois réglages indépendants, 
 - **Le tapis** se pose sur la table dans les ambiances qui en ont un (Classique et Poker) ; les autres sont leur propre surface.
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **sept tapis et les sept dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
+Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **treize tapis et les neuf dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -22,8 +22,8 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 | Guinguette | `guinguette` | non | le sien, à dessiner |
 | Chalet | `chalet` | non | le sien, à dessiner |
 
-- **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or), et trois pour rire : `football` (Gazon de foot), `leopard` (Léopard), `starry` (Ciel étoilé).
-- **Dos** : `matching` (Assorti à l'ambiance, par défaut), `red-lattice` (Treillis rouge), `blue-lattice` (Treillis bleu), `art-deco` (Rosace art déco), `tartan` (Écossais), et deux pour rire : `table-name` (Au nom de la table) et `moustache` (Moustache).
+- **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or) ; quatre tapis de bar imprimés, `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` ; et cinq pour rire : `football` (Gazon de foot), `leopard` (Léopard), `starry` (Ciel étoilé), `glucksmann`, `melenchon`.
+- **Dos** : `matching` (Assorti à l'ambiance, par défaut), `red-lattice` (Treillis rouge), `blue-lattice` (Treillis bleu), `art-deco` (Rosace art déco), `tartan` (Écossais), et quatre pour rire : `table-name` (Au nom de la table), `moustache` (Moustache), `glucksmann` et `melenchon`.
 - **Le décor par défaut** (`CLASSIC_DECOR`) : Classique, Vert, Assorti.
 
 ### La résolution : d'un décor brut à un décor affichable
@@ -46,11 +46,13 @@ Chaque tapis est une toile (sa couleur, donnée à `--felt-cloth` sur la surface
 | `green` | celle de l'ambiance (`#15583f` en Classique) | le tissage fin d'aujourd'hui, à l'identique |
 | `burgundy`, `midnight` | `#5a1a25`, `#172747` | le même tissage |
 | `black-gold` | `#14130f` | le tissage, un reflet doré, des paillettes d'or (grain) |
+| `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` | `#1d6a41`, `#681c29`, `#1c3b74`, `#181817` | le tissage, et l'impression d'un tapis de coinche de café, dans l'encre du tapis (`BarMatPrint.vue`) : double filet, les quatre couleurs aux coins, un médaillon « COINCHE », « BELOTE · REBELOTE » au centre ; sans marque |
 | `football` | `#2c7436` | l'herbe (grain), les bandes de tonte, les lignes du terrain (`FootballPitch.vue`) |
 | `leopard` | `#74501f` | le pelage (grain), des rosettes et des taches sur deux tuiles de tailles différentes, un assombrissement des bords |
 | `starry` | `#0c1733` | un voile (grain), une voie lactée, trois champs d'étoiles sur des tuiles de tailles premières entre elles |
+| `glucksmann`, `melenchon` | `#262a44`, `#37202c` | un papier peint de portraits : une tuile de deux visages en médaillon (`public/portraits/*-tile.webp`, crédits dans `public/portraits/LICENCE.md`), un filet clair autour de chaque visage, un voile sombre pour que cartes et textes se lisent |
 
-Le terrain de foot suit la surface : debout sur le téléphone (`portrait`), couché sur le PC, le salon et les vignettes (`landscape`). Une ambiance sans tapis montre encore le Vert, en attendant sa surface. Les tests (`feltLooks.test.ts`) gardent le Vert identique à celui d'aujourd'hui.
+Les deux portraits sont les seules images du décor : le navigateur ne charge leur fichier (une dizaine de ko) que quand le tapis est affiché. Le médaillon du tapis de bar garde sa forme ronde, à la taille du petit côté de la surface. Le terrain de foot suit la surface : debout sur le téléphone (`portrait`), couché sur le PC, le salon et les vignettes (`landscape`). Une ambiance sans tapis montre encore le Vert, en attendant sa surface. Les tests (`feltLooks.test.ts`) gardent le Vert identique à celui d'aujourd'hui.
 
 ## Les dos (`CardBack.vue`, `CardBackArt.vue`)
 
@@ -60,6 +62,7 @@ Les deux treillis (rouge et bleu) sont tissés en CSS ; le treillis rouge est ce
 - **Écossais** : rouge, bandes vertes et marine, un filet blanc et un filet jaune.
 - **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, l'enculette), le dos assorti.
 - **Moustache** : une moustache en guidon, noire sur moutarde.
+- **Glucksmann**, **Mélenchon** : la photo entière, coupée aux proportions de la carte (`public/portraits/*-card.webp`).
 
 Le téléphone ne montre que la moitié des dos adverses (ceux du partenaire sous le bandeau, les autres hors du bord) : le nom et la moustache sont imprimés dans chaque moitié, comme sur un jeu réversible.
 

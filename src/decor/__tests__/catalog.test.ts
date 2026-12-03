@@ -5,14 +5,52 @@ const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, seven felts and seven backs, each id short and unique', () => {
-    for (const list of [AMBIANCES, FELTS, BACKS]) {
-      expect(list).toHaveLength(7)
+  it('lists seven ambiances, thirteen felts and nine backs, each id short and unique', () => {
+    for (const [list, count] of [
+      [AMBIANCES, 7],
+      [FELTS, 13],
+      [BACKS, 9],
+    ] as const) {
+      expect(list).toHaveLength(count)
       const ids = list.map((x) => x.id)
-      expect(new Set(ids).size).toBe(7)
+      expect(new Set(ids).size).toBe(count)
       for (const id of ids) expect(id).toMatch(ID)
       for (const x of list) expect(x.label.length).toBeGreaterThan(0)
     }
+  })
+
+  it('orders the felts: the four plain cloths, the four printed bar mats, the fun ones', () => {
+    expect(FELTS.map((f) => f.id)).toEqual([
+      'green',
+      'burgundy',
+      'midnight',
+      'black-gold',
+      'bar-green',
+      'bar-burgundy',
+      'bar-blue',
+      'bar-black',
+      'football',
+      'leopard',
+      'starry',
+      'glucksmann',
+      'melenchon',
+    ])
+    expect(FELTS.filter((f) => f.fun).map((f) => f.id)).toEqual([
+      'football',
+      'leopard',
+      'starry',
+      'glucksmann',
+      'melenchon',
+    ])
+  })
+
+  it('lists the backs, the fun ones last, the two portraits among them', () => {
+    expect(BACKS.filter((b) => b.fun).map((b) => b.id)).toEqual([
+      'table-name',
+      'moustache',
+      'glucksmann',
+      'melenchon',
+    ])
   })
 
   it('lays a felt in Classic and Poker only', () => {

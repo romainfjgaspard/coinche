@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The backs of the catalogue drawn in SVG (docs/DECOR.md): the art deco rosette, the
- * tartan, the table's name, the moustache. Drawn on a 100 × 144 card, scaled to the size
+ * tartan, the table's name, the moustache, and two portraits (a whole photo,
+ * `public/portraits/`). Drawn on a 100 × 144 card, scaled to the size
  * of the back; bold shapes and thick lines, so that they still read on the phone's
  * smallest backs (30 px wide). The phone shows only half of the opponents' backs (the
  * partner's under the header, the others off the edge): the name and the moustache are
@@ -10,7 +11,7 @@
  */
 import { computed } from 'vue'
 
-type Art = 'art-deco' | 'tartan' | 'table-name' | 'moustache'
+type Art = 'art-deco' | 'tartan' | 'table-name' | 'moustache' | 'glucksmann' | 'melenchon'
 
 const props = defineProps<{ art: Art; rotated: boolean; nameLines?: string[] | null }>()
 
@@ -61,6 +62,16 @@ const name = computed(() => {
 const MOUSTACHE =
   'M0 -3 C4 -8 12 -9 18 -7 C24 -5 29 -7 32 -11 C33.5 -13 33 -15.5 31 -16 ' +
   'C34 -18 38.5 -15 38 -10 C37.5 -5 33 -1 25 1.5 C18 3.5 9 5 4 3 C2 2.2 1 1.4 0 1 Z'
+
+/** The portraits: a photo cut to the proportions of a card. */
+const PORTRAITS = {
+  glucksmann: 'portraits/glucksmann-card.webp',
+  melenchon: 'portraits/melenchon-card.webp',
+} as const
+const portrait = computed(() =>
+  props.art === 'glucksmann' || props.art === 'melenchon' ? PORTRAITS[props.art] : null,
+)
+const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`
 
 const viewBox = computed(() => (props.rotated ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`))
 const turn = computed(() => (props.rotated ? `translate(${H} 0) rotate(90)` : undefined))
@@ -158,6 +169,15 @@ const turn = computed(() => (props.rotated ? `translate(${H} 0) rotate(90)` : un
           {{ line.text }}
         </text>
       </template>
+
+      <!-- A portrait: the whole photo, cut to the card -->
+      <image
+        v-else-if="portrait"
+        :href="asset(portrait)"
+        :width="W"
+        :height="H"
+        preserveAspectRatio="xMidYMid slice"
+      />
 
       <!-- Moustache: a black handlebar moustache on mustard, in each half -->
       <template v-else>

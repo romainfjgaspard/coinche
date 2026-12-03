@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { FELTS } from '../catalog'
 import { FELT_LOOKS, WEAVE, grain, seeded } from '../feltLooks'
 
+/** The layers of a CSS background list: its commas outside any parentheses, plus one. */
+function count(css: string): number {
+  let depth = 0
+  let layers = 1
+  for (const c of css) {
+    if (c === '(') depth++
+    else if (c === ')') depth--
+    else if (c === ',' && depth === 0) layers++
+  }
+  return layers
+}
+
 describe('felt looks', () => {
   it("keeps today's green: the fine weave over the ambiance's own cloth, nothing more", () => {
     const green = FELT_LOOKS.green
@@ -22,9 +34,21 @@ describe('felt looks', () => {
   })
 
   it('draws the pitch on the football felt only, its mowed stripes across its length', () => {
-    expect(FELTS.filter((f) => FELT_LOOKS[f.id].markings).map((f) => f.id)).toEqual(['football'])
+    const pitches = FELTS.filter((f) => FELT_LOOKS[f.id].markings?.kind === 'pitch')
+    expect(pitches.map((f) => f.id)).toEqual(['football'])
     expect(FELT_LOOKS.football.layers('portrait')).toContain('repeating-linear-gradient(180deg')
     expect(FELT_LOOKS.football.layers('landscape')).toContain('repeating-linear-gradient(90deg')
+  })
+
+  it('prints the bar mats, each in an ink of its own, over the fine weave', () => {
+    const bars = FELTS.filter((f) => FELT_LOOKS[f.id].markings?.kind === 'bar')
+    expect(bars.map((f) => f.id)).toEqual(['bar-green', 'bar-burgundy', 'bar-blue', 'bar-black'])
+    const inks = bars.map((f) => {
+      const m = FELT_LOOKS[f.id].markings
+      return m?.kind === 'bar' ? m.ink : null
+    })
+    for (const ink of inks) expect(ink).toMatch(/^#[0-9a-f]{6}$/)
+    for (const f of bars) expect(FELT_LOOKS[f.id].layers('portrait')).toBe(WEAVE)
   })
 
   it('makes a grain a stitched tile, so that it repeats without a seam', () => {
@@ -42,5 +66,17 @@ describe('felt looks', () => {
     expect(Array.from({ length: 5 }, () => b())).toEqual(draws)
     for (const x of draws) expect(x >= 0 && x < 1).toBe(true)
     expect(FELT_LOOKS.leopard.layers('portrait')).toBe(FELT_LOOKS.leopard.layers('portrait'))
+  })
+
+  it('papers the two portrait felts with their own picture, loaded only when they are shown', () => {
+    for (const [id, file] of [
+      ['glucksmann', 'portraits/glucksmann-tile.webp'],
+      ['melenchon', 'portraits/melenchon-tile.webp'],
+    ] as const) {
+      const layers = FELT_LOOKS[id].layers('portrait')
+      expect(layers).toContain(`url("/${file}")`)
+      // One size for each layer: a size list shorter than the layers would repeat itself.
+      expect(count(FELT_LOOKS[id].sizes!('portrait'))).toBe(count(layers))
+    }
   })
 })
