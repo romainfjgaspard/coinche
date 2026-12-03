@@ -8,7 +8,8 @@
  * Vue, the same strings every time (the spots and the stars come from a seeded draw).
  *
  * Two felts are papered with a portrait (`public/portraits/`, credits in its `LICENCE.md`): a
- * tile of two faces in discs, a file the browser fetches only when the felt is shown.
+ * tile of two faces in discs, a file the browser fetches only when the felt is shown. A
+ * third lays a poster once, whole and centred, on a cloth of its own black.
  */
 import type { FeltId } from './catalog'
 
@@ -22,6 +23,9 @@ export interface FeltLook {
   layers: (o: Orientation) => string
   /** CSS `background-size`, one per layer; absent, each layer's own. */
   sizes?: (o: Orientation) => string
+  /** CSS `background-repeat` and `background-position`, one per layer; absent, repeated from the corner. */
+  repeat?: string
+  position?: string
   /**
    * What is printed over the whole surface: the white lines of a football pitch, or the
    * print of a café's coinche mat (a double border, the four suits in the corners, a
@@ -222,6 +226,13 @@ export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
   },
   glucksmann: portrait('#262a44', 'portraits/glucksmann-tile.webp'),
   melenchon: portrait('#37202c', 'portraits/melenchon-tile.webp'),
+  antifascisti: {
+    cloth: '#000000',
+    layers: () => `${WEAVE},url("${import.meta.env.BASE_URL}portraits/antifascisti-felt.webp")`,
+    sizes: (o) => (o === 'portrait' ? 'auto,auto,92% auto' : 'auto,auto,auto 62%'),
+    repeat: 'repeat,repeat,no-repeat',
+    position: '0 0,0 0,center',
+  },
   starry: {
     cloth: '#0c1733',
     layers: () =>

@@ -79,4 +79,17 @@ describe('felt looks', () => {
       expect(count(FELT_LOOKS[id].sizes!('portrait'))).toBe(count(layers))
     }
   })
+
+  it('lays the poster felt once, whole and centred, under the weave of every felt', () => {
+    const look = FELT_LOOKS.antifascisti
+    const layers = look.layers('portrait')
+    expect(layers.startsWith(WEAVE)).toBe(true)
+    expect(layers).toContain('url("/portraits/antifascisti-felt.webp")')
+    for (const list of [look.sizes!('portrait'), look.repeat!, look.position!])
+      expect(count(list)).toBe(count(layers))
+    // Across the phone; on the PC, low enough to clear the blocks beside the trick.
+    expect(look.sizes!('portrait').endsWith('92% auto')).toBe(true)
+    expect(look.sizes!('landscape').endsWith('auto 62%')).toBe(true)
+    expect(look.repeat!.endsWith('no-repeat')).toBe(true)
+  })
 })

@@ -6,7 +6,7 @@ La table prend l'allure que la tablée choisit : trois réglages indépendants, 
 - **Le tapis** se pose sur la table dans les ambiances qui en ont un (Classique et Poker) ; les autres sont leur propre surface.
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **treize tapis et les dix dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
+Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **quatorze tapis et les dix dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -22,7 +22,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 | Guinguette | `guinguette` | non | le sien, à dessiner |
 | Chalet | `chalet` | non | le sien, à dessiner |
 
-- **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or) ; quatre tapis de bar imprimés, `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` ; et cinq pour rire : `football` (Gazon de foot), `leopard` (Léopard), `starry` (Ciel étoilé), `glucksmann`, `melenchon`.
+- **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or) ; quatre tapis de bar imprimés, `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` ; et cinq pour rire : `football` (Gazon de foot), `leopard` (Léopard), `starry` (Ciel étoilé), `glucksmann`, `melenchon`, `antifascisti`.
 - **Dos** : `matching` (Assorti à l'ambiance, par défaut), `red-lattice` (Treillis rouge), `blue-lattice` (Treillis bleu), `art-deco` (Rosace art déco), `tartan` (Écossais), et quatre pour rire : `table-name` (Au nom de la table), `moustache` (Moustache), `glucksmann`, `melenchon` et `antifascisti`.
 - **Le décor par défaut** (`CLASSIC_DECOR`) : Classique, Vert, Assorti.
 
@@ -52,7 +52,7 @@ Chaque tapis est une toile (sa couleur, donnée à `--felt-cloth` sur la surface
 | `starry` | `#0c1733` | un voile (grain), une voie lactée, trois champs d'étoiles sur des tuiles de tailles premières entre elles |
 | `glucksmann`, `melenchon` | `#262a44`, `#37202c` | un papier peint de portraits : une tuile de deux visages en médaillon (`public/portraits/*-tile.webp`, crédits dans `public/portraits/LICENCE.md`), un filet clair autour de chaque visage, un voile sombre pour que cartes et textes se lisent |
 
-Les deux portraits sont les seules images du décor : le navigateur ne charge leur fichier (une dizaine de ko) que quand le tapis est affiché. Le médaillon du tapis de bar garde sa forme ronde, à la taille du petit côté de la surface. Le terrain de foot suit la surface : debout sur le téléphone (`portrait`), couché sur le PC, le salon et les vignettes (`landscape`). Une ambiance sans tapis montre encore le Vert, en attendant sa surface. Les tests (`feltLooks.test.ts`) gardent le Vert identique à celui d'aujourd'hui.
+Le tapis `antifascisti` pose une seule fois, entière et centrée (92 % de la largeur sur téléphone, 62 % de la hauteur ailleurs, pour dégager les blocs à côté du pli), une affiche sur une toile du même noir (`#000000`), sous le tissage : le texte reste entier sur téléphone comme sur PC. Les portraits et les affiches sont les seules images du décor : le navigateur ne charge leur fichier (une dizaine de ko) que quand le tapis est affiché. Le médaillon du tapis de bar garde sa forme ronde, à la taille du petit côté de la surface. Le terrain de foot suit la surface : debout sur le téléphone (`portrait`), couché sur le PC, le salon et les vignettes (`landscape`). Une ambiance sans tapis montre encore le Vert, en attendant sa surface. Les tests (`feltLooks.test.ts`) gardent le Vert identique à celui d'aujourd'hui.
 
 ## Les dos (`CardBack.vue`, `CardBackArt.vue`)
 

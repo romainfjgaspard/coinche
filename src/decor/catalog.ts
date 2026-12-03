@@ -25,6 +25,7 @@ export type FeltId =
   | 'starry'
   | 'glucksmann'
   | 'melenchon'
+  | 'antifascisti'
 export type BackId =
   | 'matching'
   | 'red-lattice'
@@ -83,6 +84,7 @@ export const FELTS: readonly Felt[] = [
   { id: 'starry', label: 'Ciel étoilé', fun: true },
   { id: 'glucksmann', label: 'Glucksmann', fun: true },
   { id: 'melenchon', label: 'Mélenchon', fun: true },
+  { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
 ]
 
 export const BACKS: readonly Back[] = [

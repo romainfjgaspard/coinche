@@ -5,10 +5,10 @@ const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, thirteen felts and ten backs, each id short and unique', () => {
+  it('lists seven ambiances, fourteen felts and ten backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 7],
-      [FELTS, 13],
+      [FELTS, 14],
       [BACKS, 10],
     ] as const) {
       expect(list).toHaveLength(count)
@@ -34,6 +34,7 @@ describe('decor catalogue', () => {
       'starry',
       'glucksmann',
       'melenchon',
+      'antifascisti',
     ])
     expect(FELTS.filter((f) => f.fun).map((f) => f.id)).toEqual([
       'football',
@@ -41,6 +42,7 @@ describe('decor catalogue', () => {
       'starry',
       'glucksmann',
       'melenchon',
+      'antifascisti',
     ])
   })
 

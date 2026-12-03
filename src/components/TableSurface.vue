@@ -41,6 +41,8 @@ const cloth = computed(() => ({
   backgroundColor: 'var(--felt-cloth)',
   backgroundImage: look.value.layers(orientation.value),
   backgroundSize: look.value.sizes?.(orientation.value),
+  backgroundRepeat: look.value.repeat,
+  backgroundPosition: look.value.position,
 }))
 
 const pcFelt = computed(() =>
