@@ -7,27 +7,30 @@
 import { computed } from 'vue'
 import type { ReviewedDeal } from '../game/review'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
-import { type PlayerId, type Seating, partnerOf, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
+import { type PlayerId, teamOfPlayer } from '../game/players'
 import type { Card } from '../game/cards'
 import CardText from './CardText.vue'
 import { nameOf } from '../stores/roster'
 import { SAMPLES, useCardAnalysis } from '../composables/useCardAnalysis'
-import { useSession } from '../stores/session'
+import { injectGameView } from '../composables/useGameView'
 
-const props = defineProps<{ deal: ReviewedDeal; seating: Seating; me: PlayerId | null; us: 0 | 1 }>()
+const props = defineProps<{ deal: ReviewedDeal }>()
 const { judged: computedHere, pendingAction, done, total, error, launch } = useCardAnalysis()
-const session = useSession()
+const game = injectGameView()
+/** Only a device that sat at the game may run an analysis and keep it. */
+const canAnalyze = game.analyses.canAnalyze
+const kept = computed(() => game.analyses.byDeal.value.has(props.deal.number))
 
 /**
  * L'analyse de cette donne : celle gardée en base si quelqu'un l'a déjà faite — moi ou
  * un autre —, sinon celle qu'on vient de calculer ici.
  */
 const judged = computed<JudgedCard[] | null>(
-  () => session.analyses.get(props.deal.number) ?? computedHere.value,
+  () => game.analyses.byDeal.value.get(props.deal.number) ?? computedHere.value,
 )
 async function analyze(): Promise<void> {
-  const result = await launch(props.deal, props.seating)
-  if (result) await session.storeAnalysis(props.deal.number, result)
+  const result = await launch(props.deal, game.seating.value)
+  if (result) await game.analyses.store(props.deal.number, result)
 }
 
 const QUALITIES: Record<Quality, { label: string; color: string; symbol: string }> = {
@@ -41,15 +44,10 @@ const QUALITIES: Record<Quality, { label: string; color: string; symbol: string 
 const QUALITY_ORDER: Quality[] = ['best', 'good', 'inaccuracy', 'mistake', 'blunder']
 
 const nameColor = (p: PlayerId): string =>
-  teamOfPlayer(p, props.seating) === props.us ? 'text-gold' : 'text-them'
+  teamOfPlayer(p, game.seating.value) === game.us.value ? 'text-gold' : 'text-them'
 
 /** Moi, mon partenaire, puis les deux autres. */
-const players = computed<PlayerId[]>(() => {
-  const s = props.seating
-  const me = props.me && s.includes(props.me) ? props.me : s[0]
-  const i = seatOf(me, s)
-  return [me, partnerOf(me, s), playerAtSeat(i + 1, s), playerAtSeat(i + 3, s)]
-})
+const players = computed<PlayerId[]>(() => game.players.value)
 
 /** Par joueur : combien de cartes dans chaque catégorie, et la part de bonnes cartes. */
 const balance = computed(() => {
@@ -104,8 +102,11 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
       Le critère, c'est ce qui compte au score — les chances que le contrat passe.
     </p>
 
+    <p v-if="!judged && !canAnalyze" class="mt-3 text-xs text-dusk">
+      Pas encore analysée. L'analyse se lance depuis un appareil qui était à la partie.
+    </p>
     <button
-      v-if="!judged && !pendingAction"
+      v-else-if="!judged && !pendingAction"
       type="button"
       class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-sm font-bold text-felt transition hover:brightness-110"
       @click="analyze"
@@ -127,7 +128,7 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
     <p v-if="error" class="mt-3 text-sm text-red-card">{{ error }}</p>
 
     <template v-if="judged">
-      <p v-if="session.analyses.has(deal.number)" class="mt-2 text-[11px] text-sage">
+      <p v-if="kept" class="mt-2 text-[11px] text-sage">
         Analyse gardée pour les quatre joueurs : inutile de la relancer.
       </p>
       <!-- Le bilan de chacun -->

@@ -6,9 +6,9 @@
 import { computed, onBeforeUnmount, ref, toRaw } from 'vue'
 import type { Analysis } from '../game/analysis'
 import type { ReviewedDeal } from '../game/review'
-import { type PlayerId, partnerOf, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
+import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { useSession } from '../stores/session'
+import { injectGameView } from '../composables/useGameView'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
 import PlayingCard from './PlayingCard.vue'
@@ -19,7 +19,8 @@ import ModalDialog from './ModalDialog.vue'
 
 const props = defineProps<{ deal: ReviewedDeal }>()
 const emit = defineEmits<{ close: [] }>()
-const session = useSession()
+/** The game of the deal: the one shown by the statistics, or the game in progress. */
+const game = injectGameView()
 const large = useLargeScreen()
 const L = useTableLayout()
 
@@ -44,7 +45,9 @@ function analyze(): void {
     computation.value = false
   }
   // Des objets simples : le fil ne reçoit pas les proxys réactifs.
-  worker.postMessage(JSON.parse(JSON.stringify({ deal: toRaw(props.deal), seating: toRaw(session.seating) })))
+  worker.postMessage(
+    JSON.parse(JSON.stringify({ deal: toRaw(props.deal), seating: toRaw(game.seating.value) })),
+  )
 }
 onBeforeUnmount(() => worker?.terminate())
 function open(id: 'hands' | 'tricks' | 'analysis'): void {
@@ -55,20 +58,14 @@ const unit = computed(() => (analysis.value?.target === 'tricks' ? 'tricks' : 'p
 const takerTeam = computed(() => {
   const t = props.deal.contract?.taker
   if (!t) return ''
-  const s = session.seating
-  return `${nameOf(t)} et ${nameOf(partnerOf(t, s))}`
+  return `${nameOf(t)} et ${nameOf(partnerOf(t, game.seating.value))}`
 })
 
 /** Nous d'abord (moi, mon partenaire), puis eux, dans l'ordre de la table. */
-const order = computed<PlayerId[]>(() => {
-  const s = session.seating
-  const me = session.playerId && s.includes(session.playerId) ? session.playerId : s[0]
-  const i = seatOf(me, s)
-  return [me, partnerOf(me, s), playerAtSeat(i + 1, s), playerAtSeat(i + 3, s)]
-})
-const us = computed(() => session.myTeam)
+const order = computed<PlayerId[]>(() => game.players.value)
+const us = game.us
 const nameColor = (p: PlayerId): string =>
-  teamOfPlayer(p, session.seating) === us.value ? 'text-gold' : 'text-them'
+  teamOfPlayer(p, game.seating.value) === us.value ? 'text-gold' : 'text-them'
 
 /**
  * Sur téléphone, la main prend toute la largeur de la fenêtre (le nom passe au-dessus) :
@@ -220,7 +217,7 @@ const trump = (card: string): boolean => {
             Calcul à cartes ouvertes : chacun voit les quatre mains et joue parfaitement. Une indication, pas
             un reproche — en vrai, personne ne voit les cartes des autres.
           </p>
-          <CardAnalysis :deal="deal" :seating="session.seating" :me="session.playerId" :us="session.myTeam" />
+          <CardAnalysis :deal="deal" />
         </template>
       </div>
     </div>

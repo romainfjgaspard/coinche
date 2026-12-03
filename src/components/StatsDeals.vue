@@ -4,18 +4,19 @@
  * complètes (qui a dit quoi, tour par tour) et « Revoir la donne ».
  */
 import { computed, ref } from 'vue'
-import type { GameEvent } from '../game/events'
-import { type PlayerId, type Seating, nextPlayer, teamOfPlayer } from '../game/players'
+import { type PlayerId, nextPlayer, teamOfPlayer } from '../game/players'
 import type { BiddingEntry } from '../game/bidding'
 import { SUIT_GLYPH } from '../game/display'
 import { type ReviewedDeal, reviewDeal } from '../game/review'
 import { nameOf } from '../stores/roster'
 import DealReview from './DealReview.vue'
 import GameAnalysis from './GameAnalysis.vue'
-import { useSession } from '../stores/session'
+import { injectGameView } from '../composables/useGameView'
 
-const props = defineProps<{ events: GameEvent[]; seating: Seating; us: 0 | 1 }>()
-const session = useSession()
+const game = injectGameView()
+const events = game.events
+const seating = game.seating
+const us = game.us
 
 interface Row {
   number: number
@@ -57,7 +58,7 @@ const RESULT: Record<string, string> = {
 const rows = computed<Row[]>(() => {
   const out: Row[] = []
   let currentOne: Row | null = null
-  for (const e of props.events) {
+  for (const e of events.value) {
     if (e.type === 'deal_started') {
       currentOne = {
         number: e.dealNumber,
@@ -97,25 +98,25 @@ const rows = computed<Row[]>(() => {
 const openKey = ref<number | null>(null)
 const review = ref<ReviewedDeal | null>(null)
 function openReview(n: number): void {
-  review.value = reviewDeal(props.events, n, props.seating)
+  review.value = reviewDeal(events.value, n, seating.value)
 }
 /** L'ordre de parole de la donne : celui qui suit le donneur, puis le tour de table. */
 const order = (dealer: PlayerId): PlayerId[] => {
-  const first = nextPlayer(dealer, props.seating)
+  const first = nextPlayer(dealer, seating.value)
   return [
     first,
-    nextPlayer(first, props.seating),
-    nextPlayer(nextPlayer(first, props.seating), props.seating),
+    nextPlayer(first, seating.value),
+    nextPlayer(nextPlayer(first, seating.value), seating.value),
     dealer,
   ]
 }
 const color = (p: PlayerId): string =>
-  teamOfPlayer(p, props.seating) === props.us ? 'text-gold' : 'text-them'
+  teamOfPlayer(p, seating.value) === us.value ? 'text-gold' : 'text-them'
 </script>
 
 <template>
   <div>
-    <GameAnalysis :events="events" :seating="seating" :me="session.playerId" :us="us" />
+    <GameAnalysis />
     <section>
       <h2 class="mt-5 mb-2 text-[15px] font-semibold lg:text-[15px]">Donne par donne</h2>
       <p v-if="!rows.length" class="py-3 text-center text-[15px] lg:text-sm text-sage">

@@ -384,6 +384,63 @@
           "target": "stay"
         }
       ]
+    },
+    {
+      "name": "finished-game",
+      "start": "?stats=toutes/parties",
+      "anchors": [
+        "button:text-is(\"Accueil\")",
+        "[data-testid=\"retour-parties\"]",
+        "button:text-is(\"Score\")",
+        "button:text-is(\"Donnes\")"
+      ],
+      "steps": [
+        {
+          "click": "[data-evening]",
+          "grows": true
+        },
+        {
+          "name": "open the first game of the evening",
+          "click": "[data-game]",
+          "target": "any",
+          "anchors": "any",
+          "maxShift": 1
+        },
+        {
+          "click": "button:text-is(\"Enchères\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Jeu\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Donnes\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Score\")",
+          "target": "stay"
+        },
+        {
+          "name": "back to all the games",
+          "click": "[data-testid=\"retour-parties\"]",
+          "target": "any",
+          "anchors": "any",
+          "maxShift": 1
+        },
+        {
+          "name": "the evening is still unfolded: its game opens again",
+          "click": "[data-game]",
+          "target": "any",
+          "anchors": "any",
+          "maxShift": 1
+        },
+        {
+          "click": "button:text-is(\"Jeu\")",
+          "target": "stay"
+        }
+      ]
     }
   ]
 }

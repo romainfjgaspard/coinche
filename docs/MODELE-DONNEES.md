@@ -24,13 +24,15 @@ joueurs/{playerId}            { nom, creeLe }, création seule
 
 parties/{code}                l'état courant (GameDoc)
   evenements/{id}             le journal : un document par événement, id aléatoire,
-                              ordre porté par le champ `seq`. Append-only.
+                              ordre porté par le champ `seq`. Append-only. Lisible par les
+                              joueurs assis, et par tout connecté une fois la partie finie
   mains/{playerId}            { cards } : la main courante, lisible par le seul occupant
                               du siège ; elle s'allège dans la même transaction que la carte posée
   donne/{numero}              { hands, cut, at } : les quatre mains distribuées, scellées
                               jusqu'à la fin de la partie, puis lisibles pour l'analyse
   analyses/{numero}           { judged, version, by, at } : l'analyse carte par carte d'une
                               donne, calculée une fois par un joueur, lue par les quatre
+                              (par tout connecté une fois la partie finie)
 
 archives/{code}               le condensé de fin de partie, écrit une fois, jamais retouché
 
@@ -101,7 +103,7 @@ Chaque événement porte `seq` (ordre), `at` (horodatage) et, pour une décision
 
 **1. Une copie des règles dans `game_created`.** Le jour où une règle change, les parties d'avant restent interprétables.
 
-**2. Les mains ne circulent jamais dans le journal.** Le journal est lisible par les quatre joueurs : y mettre les mains, c'était montrer à chacun le jeu des autres. Les mains distribuées vivent dans `deals/{number}`, scellé jusqu'à la fin de la partie. La main d'un joueur à n'importe quel moment se reconstitue en retirant les cartes qu'il a déjà posées.
+**2. Les mains ne circulent jamais dans le journal.** Le journal est lisible par les quatre joueurs pendant la partie (et par tout connecté une fois la partie finie, pour la revoir depuis l'onglet Parties des statistiques) : y mettre les mains, c'était montrer à chacun le jeu des autres. Les mains distribuées vivent dans `deals/{number}`, scellé jusqu'à la fin de la partie. La main d'un joueur à n'importe quel moment se reconstitue en retirant les cartes qu'il a déjà posées.
 
 **3. Le temps de réflexion partout.** Gratuit à capter, et l'hésitation est une donnée.
 

@@ -177,7 +177,7 @@ export const HELP = {
   soirees: {
     principle: 'Les parties enchaînées le même soir.',
     calcul:
-      'Les parties lancées avec « Rejouer » forment une soirée ; pour chacune, les victoires de chaque duo et la durée de chaque partie. Une soirée dépliée montre chaque partie, le duo gagnant en vert, le perdant en rouge.',
+      'Les parties lancées avec « Rejouer » forment une soirée ; pour chacune, les victoires de chaque duo et la durée de chaque partie. Une soirée dépliée montre chaque partie, le duo gagnant en vert, le perdant en rouge ; un clic sur une partie l’ouvre comme la partie en cours (score, enchères, jeu, donnes), vue de ton équipe si tu y as joué.',
   },
   momentum: {
     principle: 'Qui a pris l’ascendant, et quand.',
