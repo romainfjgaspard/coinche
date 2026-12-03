@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { currentBidder, outcome } from '../../game/bidding'
+import { currentPlayer, isDealOver, playableFor } from '../../game/play'
+import { biddingFromEvents, playFromEvents } from '../../game/replay'
+import {
+  currentPlayer as encCurrentPlayer,
+  isDealOver as encDealOver,
+  newDeal,
+  applyPlayed,
+} from '../../enculette/engine'
+import { ENCULETTE_MOMENTS, MOMENTS } from '../address'
+import { coincheScene, enculetteScene } from '../scenes'
+
+const replayed = (moment: (typeof MOMENTS)[number]) => {
+  const s = coincheScene(moment)
+  const bidding = biddingFromEvents(s.events, s.game.dealer, s.game.seating!)
+  const play = playFromEvents(s.events, s.game.dealer, s.game.seating!)
+  return { s, bidding, play }
+}
+
+describe('coinche scenes', () => {
+  it('seat four players, me among them, in every moment', () => {
+    for (const m of MOMENTS) {
+      const s = coincheScene(m)
+      expect(Object.keys(s.game.seats)).toHaveLength(4)
+      expect(s.game.seating).toContain(s.playerId)
+      expect(s.game.seats[s.playerId]).toBeDefined()
+    }
+  })
+
+  it('shows the lobby before the first deal', () => {
+    const { s } = replayed('lobby')
+    expect(s.game.phase).toBe('lobby')
+    expect(s.game.dealNumber).toBe(0)
+    expect(s.hand).toEqual([])
+  })
+
+  it('waits for my bid during the bidding', () => {
+    const { s, bidding } = replayed('bidding')
+    expect(s.game.phase).toBe('bidding')
+    expect(currentBidder(bidding)).toBe(s.playerId)
+    expect(s.hand).toHaveLength(8)
+  })
+
+  it('waits for my answer to a coinche on my contract', () => {
+    const { s, bidding } = replayed('coinche')
+    expect(s.game.phase).toBe('bidding')
+    expect(bidding.entries.some((e) => e.kind === 'coinche')).toBe(true)
+    expect(currentBidder(bidding)).toBe(s.playerId)
+  })
+
+  it('leaves a trick half laid, my turn to play a card from my hand', () => {
+    const { s, play } = replayed('play')
+    expect(s.game.phase).toBe('playing')
+    expect(play!.completed.length).toBeGreaterThan(0)
+    expect(play!.current).toHaveLength(2)
+    expect(currentPlayer(play!)).toBe(s.playerId)
+    expect(playableFor(play!, s.playerId, s.hand).length).toBeGreaterThan(0)
+    const played = [...play!.completed.flatMap((t) => t.plays), ...play!.current].map((p) => p.card)
+    expect(s.hand.some((c) => played.includes(c))).toBe(false)
+    expect(s.hand.length + play!.completed.length).toBe(8)
+  })
+
+  it('ends the deal with its count, added to the score', () => {
+    const { s, play } = replayed('deal-end')
+    expect(s.game.phase).toBe('scoring')
+    expect(isDealOver(play!)).toBe(true)
+    const done = s.events.at(-1)!
+    expect(done.type).toBe('deal_done')
+    if (done.type !== 'deal_done') return
+    const before = replayed('play').s.game.scores
+    expect(s.game.scores).toEqual([before[0] + done.scores[0], before[1] + done.scores[1]])
+  })
+
+  it('ends the game past its target, my team winning', () => {
+    const { s, bidding } = replayed('game-end')
+    expect(s.game.phase).toBe('finished')
+    expect(outcome(bidding).status).toBe('contract')
+    const over = s.events.at(-1)!
+    expect(over.type).toBe('game_over')
+    if (over.type !== 'game_over') return
+    expect(over.scores).toEqual(s.game.scores)
+    expect(Math.max(...over.scores)).toBeGreaterThan(s.game.target!)
+    expect(over.winner).toBe(0)
+  })
+
+  it('numbers the journal in order', () => {
+    for (const m of MOMENTS) {
+      const s = coincheScene(m)
+      expect(s.events.map((e) => e.seq)).toEqual(s.events.map((_, i) => i + 1))
+      expect(s.game.eventSeq).toBe(s.events.length)
+    }
+  })
+})
+
+describe('enculette scenes', () => {
+  const dealOf = (moment: (typeof ENCULETTE_MOMENTS)[number]) => {
+    const s = enculetteScene(moment)
+    const deal = s.game.plays.reduce(
+      (d, p) => applyPlayed(d, p.player, p.card),
+      newDeal(s.game.seating!, s.game.dealer!),
+    )
+    return { s, deal }
+  }
+
+  it('seats three players, me among them', () => {
+    for (const m of ENCULETTE_MOMENTS) {
+      const s = enculetteScene(m)
+      expect(s.game.seating).toHaveLength(3)
+      expect(s.game.seating).toContain(s.playerId)
+    }
+  })
+
+  it('shows the lobby before the first deal', () => {
+    const s = enculetteScene('lobby')
+    expect(s.game.phase).toBe('lobby')
+    expect(s.game.dealNumber).toBe(0)
+  })
+
+  it('leaves a trick half laid, my turn to play', () => {
+    const { s, deal } = dealOf('play')
+    expect(s.game.phase).toBe('playing')
+    expect(deal.current.length).toBeGreaterThan(0)
+    expect(encCurrentPlayer(deal)).toBe(s.playerId)
+    expect(s.hand.length + deal.completed.length).toBe(8)
+  })
+
+  it('ends the deal and then the game on the score sheet', () => {
+    const end = dealOf('deal-end')
+    expect(end.s.game.phase).toBe('scoring')
+    expect(encDealOver(end.deal)).toBe(true)
+    expect(end.s.game.history.at(-1)!.dealNumber).toBe(end.s.game.dealNumber)
+    const over = enculetteScene('game-end')
+    expect(over.game.phase).toBe('finished')
+    expect(Math.max(...Object.values(over.game.totals))).toBeGreaterThan(over.game.target)
+    expect(over.game.winners.length).toBeGreaterThan(0)
+  })
+})

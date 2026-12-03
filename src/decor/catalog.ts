@@ -1,0 +1,121 @@
+/**
+ * The decor of a table: three settings that combine freely (docs/DECOR.md).
+ *
+ * - the ambiance sets the whole theme of the game, and the surface of the table;
+ * - the felt is laid on the table in the ambiances that have one (Classic and Poker);
+ * - the back is printed on every card seen from behind.
+ *
+ * Pure: the catalogue, and how a decor read from anywhere (an address, a document written
+ * by an older or newer screen) becomes a decor that can be shown. Ids are short and stable,
+ * `^[a-z0-9-]{1,24}$`, because they are stored; labels are what players read.
+ */
+
+export type AmbianceId = 'classic' | 'poker' | 'foyer' | 'grandma' | 'neon' | 'guinguette' | 'chalet'
+export type FeltId = 'green' | 'burgundy' | 'midnight' | 'black-gold' | 'football' | 'leopard' | 'starry'
+export type BackId =
+  'matching' | 'red-lattice' | 'blue-lattice' | 'art-deco' | 'tartan' | 'table-name' | 'moustache'
+
+export interface Ambiance {
+  id: AmbianceId
+  label: string
+  /** Classic and Poker lay the chosen felt; the others are their own surface. */
+  hasFelt: boolean
+  /** The back "matching the ambiance" when the catalogue has it; null: the ambiance draws its own. */
+  ownBack: BackId | null
+}
+
+export interface Felt {
+  id: FeltId
+  label: string
+  /** The fun ones, apart from the four classic cloths. */
+  fun: boolean
+}
+
+export interface Back {
+  id: BackId
+  label: string
+  fun: boolean
+}
+
+export const AMBIANCES: readonly Ambiance[] = [
+  { id: 'classic', label: 'Classique', hasFelt: true, ownBack: 'red-lattice' },
+  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: null },
+  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: null },
+  { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null },
+  { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null },
+  { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null },
+  { id: 'chalet', label: 'Chalet', hasFelt: false, ownBack: null },
+]
+
+export const FELTS: readonly Felt[] = [
+  { id: 'green', label: 'Vert', fun: false },
+  { id: 'burgundy', label: 'Bordeaux', fun: false },
+  { id: 'midnight', label: 'Bleu nuit', fun: false },
+  { id: 'black-gold', label: 'Noir et or', fun: false },
+  { id: 'football', label: 'Gazon de foot', fun: true },
+  { id: 'leopard', label: 'Léopard', fun: true },
+  { id: 'starry', label: 'Ciel étoilé', fun: true },
+]
+
+export const BACKS: readonly Back[] = [
+  { id: 'matching', label: "Assorti à l'ambiance", fun: false },
+  { id: 'red-lattice', label: 'Treillis rouge', fun: false },
+  { id: 'blue-lattice', label: 'Treillis bleu', fun: false },
+  { id: 'art-deco', label: 'Rosace art déco', fun: false },
+  { id: 'tartan', label: 'Écossais', fun: false },
+  { id: 'table-name', label: 'Au nom de la table', fun: true },
+  { id: 'moustache', label: 'Moustache', fun: true },
+]
+
+/** A decor as chosen by the table. */
+export interface Decor {
+  ambiance: AmbianceId
+  felt: FeltId
+  back: BackId
+}
+
+/** Today's table: Classic, the green felt, the back matching the ambiance (the red lattice). */
+export const CLASSIC_DECOR: Readonly<Decor> = { ambiance: 'classic', felt: 'green', back: 'matching' }
+
+/** What the screen draws. */
+export interface ShownDecor {
+  /** The choice, cleaned: each unknown id replaced, the felt kept even where it lays nothing. */
+  choice: Decor
+  ambiance: AmbianceId
+  /** The felt laid on the table; null in an ambiance that is its own surface. */
+  felt: FeltId | null
+  /** The back of the cards; `matching` left when the ambiance draws its own back. */
+  back: BackId
+}
+
+/** What the decor depends on outside itself. */
+export interface DecorContext {
+  /** The game is played at a named table (`?table=potes`), whose name a back can print. */
+  namedTable: boolean
+}
+
+export const ambianceOf = (id: AmbianceId): Ambiance => AMBIANCES.find((a) => a.id === id)!
+
+const known = <T extends string>(list: readonly { id: T }[], value: unknown): T | null =>
+  list.find((x) => x.id === value)?.id ?? null
+
+/**
+ * A decor read from anywhere, made showable: an unknown id (a screen older than the
+ * catalogue, a typo in an address) falls back to Classic's; the felt is kept in an
+ * ambiance without one, so that it comes back on leaving it; the back printing the
+ * table's name falls back to the matching one when the game has no named table.
+ */
+export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
+  const fields = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const ambiance = known(AMBIANCES, fields.ambiance) ?? CLASSIC_DECOR.ambiance
+  const felt = known(FELTS, fields.felt) ?? CLASSIC_DECOR.felt
+  const wanted = known(BACKS, fields.back) ?? CLASSIC_DECOR.back
+  const back = wanted === 'table-name' && !context.namedTable ? CLASSIC_DECOR.back : wanted
+  const a = ambianceOf(ambiance)
+  return {
+    choice: { ambiance, felt, back },
+    ambiance,
+    felt: a.hasFelt ? felt : null,
+    back: back === 'matching' ? (a.ownBack ?? 'matching') : back,
+  }
+}
