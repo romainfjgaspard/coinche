@@ -6,13 +6,14 @@
  * shapes and thick lines, so that they still read on the phone's smallest backs (30 px
  * wide). The phone shows only half of the opponents' backs (the partner's under the
  * header, the others off the edge): the name is printed in each half, like a two-way
- * deck. Turned a quarter when the card lies on its side.
+ * deck. Lying in a side seat's stack, turned a quarter, its top towards the centre.
  */
 import { computed } from 'vue'
+import { sideBackTurn, type SideSeat } from '../decor/sideBackTurn'
 
 type Art = 'art-deco' | 'table-name' | 'glucksmann' | 'melenchon' | 'antifascisti'
 
-const props = defineProps<{ art: Art; rotated: boolean; nameLines?: string[] | null }>()
+const props = defineProps<{ art: Art; seat?: SideSeat; nameLines?: string[] | null }>()
 
 const W = 100
 const H = 144
@@ -56,8 +57,8 @@ const PICTURES: Partial<Record<Art, string>> = {
 const picture = computed(() => PICTURES[props.art] ?? null)
 const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`
 
-const viewBox = computed(() => (props.rotated ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`))
-const turn = computed(() => (props.rotated ? `translate(${H} 0) rotate(90)` : undefined))
+const viewBox = computed(() => (props.seat ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`))
+const turn = computed(() => (props.seat ? sideBackTurn(props.seat, W, H) : undefined))
 </script>
 
 <template>

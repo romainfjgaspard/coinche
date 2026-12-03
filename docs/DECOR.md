@@ -56,7 +56,7 @@ Le tapis `antifascisti` pose une seule fois, entière et centrée (92 % de la la
 
 ## Les dos (`CardBack.vue`, `CardBackArt.vue`)
 
-Les deux treillis (rouge et bleu) sont tissés en CSS ; le treillis rouge est celui d'aujourd'hui, à l'identique. Les autres sont dessinés en SVG sur une carte de 100 × 144, mise à la taille du dos, en formes pleines et traits épais, pour se lire sur les plus petits dos (ceux des adversaires sur téléphone, 30 px de large). Couchée sur le côté, la carte tourne d'un quart.
+Les deux treillis (rouge et bleu) sont tissés en CSS ; le treillis rouge est celui d'aujourd'hui, à l'identique. Les autres sont dessinés en SVG sur une carte de 100 × 144, mise à la taille du dos, en formes pleines et traits épais, pour se lire sur les plus petits dos (ceux des adversaires sur téléphone, 30 px de large). Couchée dans la pile d'un joueur de côté, la carte tourne d'un quart, le haut vers le centre de la table : une image regarde le milieu des deux côtés (`sideBackTurn.ts`).
 
 - **Rosette art déco** : noir et or, un soleil entre deux éventails.
 - **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, l'enculette), le dos assorti.

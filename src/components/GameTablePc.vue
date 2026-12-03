@@ -285,7 +285,7 @@ const teams = computed(() => [
           v-for="i in remaining(around[side])"
           :key="i"
           :width="L.backW"
-          rotated
+          :seat="side"
           :style="{ marginTop: i === 1 ? '0' : px(L.backStep - L.backW) }"
         />
       </div>

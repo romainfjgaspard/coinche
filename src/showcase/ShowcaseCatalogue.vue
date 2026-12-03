@@ -45,7 +45,7 @@ const NAMES = [
       <li v-for="back in BACKS" :key="back.id" :data-back="back.id">
         <div class="flex items-end gap-3">
           <CardBack :back="back.id" :width="PHONE_BACK" />
-          <CardBack :back="back.id" :width="PHONE_BACK" rotated />
+          <CardBack :back="back.id" :width="PHONE_BACK" seat="right" />
           <CardBack :back="back.id" :width="72" />
         </div>
         <p class="mt-2 text-sm">
@@ -60,7 +60,7 @@ const NAMES = [
       <li v-for="n in NAMES" :key="n.label">
         <div class="flex items-end gap-3">
           <CardBack back="table-name" :table-name="n.name" :width="PHONE_BACK" />
-          <CardBack back="table-name" :table-name="n.name" :width="PHONE_BACK" rotated />
+          <CardBack back="table-name" :table-name="n.name" :width="PHONE_BACK" seat="right" />
           <CardBack back="table-name" :table-name="n.name" :width="72" />
         </div>
         <p class="mt-2 text-sm">Au nom de la table</p>
