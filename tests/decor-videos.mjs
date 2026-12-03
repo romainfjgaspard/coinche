@@ -1,14 +1,17 @@
 /**
  * Short videos of what moves on an ambiance's table (docs/DECOR.md), recorded from the
- * decor showcase playing a change out (`&then=`): the pot sliding to the side that
- * scored, the chips laid again at the coinche and the surcoinche, the demis going down
- * between two deals. One WebM per clip and size, named <ambiance>-<change>-<tel|pc>.webm.
+ * decor showcase playing a change out (`&then=`): the coinche and the surcoinche striking
+ * the table in each ambiance (the table's own detector sees them arrive), the pot sliding
+ * to the side that scored, the demis going down between two deals, the taker's demi
+ * downed when the contract falls, the losers' round at the end of the game (at the
+ * enculette too). One WebM per clip and size, named <clip>-<tel|pc>.webm.
  *
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
  *
- * OUT_DIR sets the folder (captures by default); CLIPS narrows the clips (poker-deal-end,
- * poker-coinche, poker-surcoinche, foyer-next-deal, comma separated); SIZES `tel` or `pc`.
+ * OUT_DIR sets the folder (captures by default); CLIPS narrows the clips (comma
+ * separated, names below); SIZES `tel` or `pc`; REDUCED=1 records them as a device asking
+ * for less motion would see them, each file name ending in -reduit.
  */
 import { mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,10 +28,24 @@ const SIZES = keep(
   ],
   process.env.SIZES,
 )
+/** <ambiance>-<change>, or <ambiance>-enculette-<change> at the table of three. */
 const CLIPS = keep(
-  ['poker-deal-end', 'poker-coinche', 'poker-surcoinche', 'foyer-next-deal'],
+  [
+    'classic-coinche',
+    'classic-surcoinche',
+    'poker-coinche',
+    'poker-surcoinche',
+    'foyer-coinche',
+    'foyer-surcoinche',
+    'poker-deal-end',
+    'foyer-next-deal',
+    'foyer-fall',
+    'foyer-game-end',
+    'foyer-enculette-game-end',
+  ],
   process.env.CLIPS,
 )
+const REDUCED = process.env.REDUCED === '1'
 /** The showcase changes the scene after 1.5 s; the slowest move lasts 1.4 s. */
 const LENGTH_MS = 4200
 
@@ -46,16 +63,23 @@ if (
 const browser = await chromium.launch()
 for (const clip of CLIPS) {
   const [ambiance, ...rest] = clip.split('-')
-  const then = rest.join('-')
+  const three = rest[0] === 'enculette'
+  const then = rest.slice(three ? 1 : 0).join('-')
   for (const size of SIZES) {
     const viewport = { width: size.width, height: size.height }
-    const ctx = await browser.newContext({ viewport, recordVideo: { dir: OUT, size: viewport } })
+    const ctx = await browser.newContext({
+      viewport,
+      recordVideo: { dir: OUT, size: viewport },
+      reducedMotion: REDUCED ? 'reduce' : 'no-preference',
+    })
     const page = await ctx.newPage()
-    await page.goto(`${URL}?vitrine=${ambiance}&then=${then}`, { waitUntil: 'load' })
+    await page.goto(`${URL}?vitrine=${ambiance}&then=${then}${three ? '&players=3' : ''}`, {
+      waitUntil: 'load',
+    })
     await page.waitForTimeout(LENGTH_MS)
     const video = page.video()
     await ctx.close()
-    const file = join(OUT, `${clip}-${size.name}.webm`)
+    const file = join(OUT, `${clip}-${size.name}${REDUCED ? '-reduit' : ''}.webm`)
     renameSync(await video.path(), file)
     console.log(file)
   }

@@ -1,0 +1,14 @@
+# Sons de la table
+
+Les sons de la table (le coup de la coinche et la boucle de chaque ambiance) sont tirés d'enregistrements de [Freesound](https://freesound.org), tous sous licence **Creative Commons 0** (domaine public, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) : ni attribution ni condition. La licence a été vérifiée sur la page de chaque enregistrement le 03/12/2026. Les auteurs sont cités ici par courtoisie.
+
+Chaque fichier est coupé dans l'aperçu MP3 de son enregistrement, mis en mono, ramené à un niveau commun et compressé en MP3 (moins de 100 ko). Les coups mêlent deux enregistrements ; les boucles reprennent seize secondes, dont les deux dernières sont fondues dans les deux premières pour boucler sans saut.
+
+| Fichier | Ce qu'on entend | Enregistrement d'origine (auteur, page) | Licence |
+| --- | --- | --- | --- |
+| `classic-hit.mp3` | un poing sur la table | « Fist punch on table.wav », Greaseball, [666593](https://freesound.org/people/Greaseball/sounds/666593/) (de 1,10 s à 1,95 s) | CC0 |
+| `poker-hit.mp3` | le poing, et les jetons qui retombent | le poing ci-dessus, et « PokerChipsDropping.wav », Joma86, [532866](https://freesound.org/people/Joma86/sounds/532866/) (de 0,04 s à 0,95 s) | CC0 |
+| `foyer-hit.mp3` | le poing, et les demis qui trinquent | le poing ci-dessus, et « Pint Glasses Full Clinking.wav », PlumForestPodcast, [530228](https://freesound.org/people/PlumForestPodcast/sounds/530228/) (de 1,42 s à 2,40 s) | CC0 |
+| `classic-loop.mp3` | un murmure de salle | « Crowd Murmuring », DigestContent, [444900](https://freesound.org/people/DigestContent/sounds/444900/) (de 4 s à 22 s) | CC0 |
+| `poker-loop.mp3` | une salle de casino | « G16-05-Casino Ambience.wav », craigsmith, [438129](https://freesound.org/people/craigsmith/sounds/438129/) (de 1 s à 19 s) | CC0 |
+| `foyer-loop.mp3` | un bar, sans musique | « Ambience_Bar_No_Music.wav », Dokuta_Gerovv, [661686](https://freesound.org/people/Dokuta_Gerovv/sounds/661686/) (de 5 s à 23 s) | CC0 |

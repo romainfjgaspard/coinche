@@ -64,7 +64,7 @@ const HANDS: Record<PlayerId, Card[]> = {
   roux: ['7s', 'Qd', 'Jd', '9d', '8d', 'Qc', 'Jc', '7c'],
 }
 /** Each player's first bid: mine, then around the table. */
-const BIDS: Record<'bidding' | 'coinche' | 'contract', BiddingEntry[]> = {
+const BIDS: Record<'bidding' | 'coinche' | 'contract' | 'tooHigh', BiddingEntry[]> = {
   bidding: [
     { kind: 'contract', player: 'romain', value: 80, suit: 'h' },
     { kind: 'contract', player: 'benel', value: 90, suit: 's' },
@@ -83,7 +83,17 @@ const BIDS: Record<'bidding' | 'coinche' | 'contract', BiddingEntry[]> = {
     { kind: 'pass', player: 'viv' },
     { kind: 'pass', player: 'roux' },
   ],
+  /** The same cards, a contract they cannot make: 140 asked, 130 taken. */
+  tooHigh: [
+    { kind: 'contract', player: 'romain', value: 140, suit: 'h' },
+    { kind: 'pass', player: 'benel' },
+    { kind: 'pass', player: 'viv' },
+    { kind: 'pass', player: 'roux' },
+  ],
 }
+/** Who strikes the table, seen from my seat: Roux coinches my contract, I surcoinche it. */
+export const STRIKERS = { coinche: 'right', surcoinche: 'me' } as const
+
 /**
  * The whole deal, trick by trick from its leader: Romain's 80 hearts made, 130 to 32.
  * The play of the card stops after ten cards, half of the third trick laid, my turn.
@@ -241,6 +251,7 @@ function dealScene(
     | { counted: true; over?: boolean }
     | { surcoinche: true }
     | { nextDeal: true },
+  contractBids: BiddingEntry[] = BIDS.contract,
 ): CoincheScene {
   const journal = new Journal()
   created(journal)
@@ -262,7 +273,7 @@ function dealScene(
     return scene({ ...base, phase: 'playing' }, HANDS[ME])
   }
 
-  const contract = speak(journal, BIDS.contract)
+  const contract = speak(journal, contractBids)
   if (contract.status !== 'contract' || !contract.trump) throw new Error('The showcase deal has no contract')
   const trump = contract.trump
   if ('cards' in step) {
@@ -317,8 +328,15 @@ export function transitionScenes(then: Transition): [CoincheScene, CoincheScene]
       return [coincheScene('coinche'), dealScene(MID_GAME, { surcoinche: true })]
     case 'deal-end':
       return [dealScene(MID_GAME, { cards: CARDS.length - 1 }), coincheScene('deal-end')]
+    case 'fall':
+      return [
+        dealScene(MID_GAME, { cards: CARDS.length - 1 }, BIDS.tooHigh),
+        dealScene(MID_GAME, { counted: true }, BIDS.tooHigh),
+      ]
     case 'next-deal':
       return [coincheScene('deal-end'), dealScene(MID_GAME, { nextDeal: true })]
+    case 'game-end':
+      return [dealScene(LAST_DEAL, { cards: CARDS.length - 1 }), coincheScene('game-end')]
   }
 }
 
@@ -390,6 +408,25 @@ function layEnc(given: Card[], total: number) {
     plays.push({ player, card })
   }
   return { state, hands, plays }
+}
+
+/** The scene before the end of the enculette's game, its last card still in hand, and the end. */
+export function enculetteTransition(then: 'game-end'): [EnculetteScene, EnculetteScene] {
+  const after = enculetteScene(then)
+  const past = after.game.history.slice(0, -1)
+  const { hands, plays } = layEnc(OPENING3, 23)
+  const before: EnculetteScene = {
+    ...after,
+    game: encDoc({
+      dealNumber: past.length + 1,
+      history: past,
+      totals: sum(past),
+      phase: 'playing',
+      plays,
+    }),
+    hand: hands[ME],
+  }
+  return [before, after]
 }
 
 export function enculetteScene(moment: Moment): EnculetteScene {

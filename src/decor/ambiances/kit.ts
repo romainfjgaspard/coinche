@@ -8,7 +8,10 @@ import type { Component } from 'vue'
 import type { FeltLook } from '../feltLooks'
 
 export interface AmbianceKit {
-  /** The objects laid on the table, over the surface and under the cards (props: `shape`, `scene`). */
+  /**
+   * The objects laid on the table, over the surface and under the cards (props: `shape`,
+   * `scene`, and `strike` while the coinche strikes the table, for them to react).
+   */
   Objects: Component
   /** The ambiance's own back, drawn on a card of 100 × 144 (props: `seat`). */
   Back: Component

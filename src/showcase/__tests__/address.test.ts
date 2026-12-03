@@ -11,6 +11,7 @@ describe('readShowcaseAddress', () => {
       players: 4,
       catalogue: false,
       then: null,
+      strike: null,
     })
   })
 
@@ -23,6 +24,7 @@ describe('readShowcaseAddress', () => {
       players: 4,
       catalogue: false,
       then: null,
+      strike: null,
     })
   })
 
@@ -47,5 +49,22 @@ describe('readShowcaseAddress', () => {
     expect(readShowcaseAddress('?vitrine=foyer&then=next-deal').then).toBe('next-deal')
     expect(readShowcaseAddress('?vitrine=poker&then=dessert').then).toBeNull()
     expect(readShowcaseAddress('?vitrine=poker&then=deal-end&players=3').then).toBeNull()
+  })
+
+  it('reads the changes the foyer reacts to: a contract that falls, the end of the game', () => {
+    expect(readShowcaseAddress('?vitrine=foyer&then=fall').then).toBe('fall')
+    expect(readShowcaseAddress('?vitrine=foyer&then=game-end').then).toBe('game-end')
+  })
+
+  it('plays the end of the game at the enculette too, and no other change', () => {
+    expect(readShowcaseAddress('?vitrine=foyer&then=game-end&players=3').then).toBe('game-end')
+    expect(readShowcaseAddress('?vitrine=foyer&then=coinche&players=3').then).toBeNull()
+  })
+
+  it('reads a strike to play again (strike=), at the coinche table only', () => {
+    expect(readShowcaseAddress('?vitrine=foyer&moment=coinche&strike=coinche').strike).toBe('coinche')
+    expect(readShowcaseAddress('?vitrine=foyer&moment=coinche&strike=surcoinche').strike).toBe('surcoinche')
+    expect(readShowcaseAddress('?vitrine=foyer&strike=bam').strike).toBeNull()
+    expect(readShowcaseAddress('?vitrine=foyer&strike=coinche&players=3').strike).toBeNull()
   })
 })

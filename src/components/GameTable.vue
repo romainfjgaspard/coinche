@@ -20,6 +20,8 @@ import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
 import { useDecor } from '../stores/decor'
+import { useStrike } from '../stores/strike'
+import { useCoincheStrikes } from '../composables/useCoincheStrikes'
 import type { AmbianceScene, Box } from '../decor/tableScene'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
@@ -46,8 +48,12 @@ const {
   lastBid,
   beloteOf,
   ambianceFacts,
+  spotOf,
 } = useTableState()
 const decor = useDecor()
+/** The coinche strikes the table when one arrives (docs/DECOR.md). */
+const strike = useStrike()
+useCoincheStrikes(spotOf)
 
 /** Dos des cartes des autres joueurs : à moitié sortis de l'écran, comme tenus hors champ. */
 const BACK = 30
@@ -226,7 +232,11 @@ const playing = computed(() => session.game?.phase !== 'bidding')
 
 <template>
   <div class="relative h-full overflow-hidden bg-table text-ivory">
-    <TableSurface shape="phone" :scene="decor.kit ? ambianceScene : undefined" />
+    <TableSurface
+      shape="phone"
+      :scene="decor.kit || strike.current ? ambianceScene : undefined"
+      :strike="strike.current"
+    />
 
     <!-- Bandeau : donne, scores -->
     <header class="absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-2 bg-felt-dark px-3">

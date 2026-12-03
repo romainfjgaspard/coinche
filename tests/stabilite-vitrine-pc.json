@@ -134,6 +134,66 @@
           "target": "stay"
         }
       ]
+    },
+    {
+      "name": "coinche-strike",
+      "start": "?vitrine=classic&moment=coinche",
+      "anchors": [
+        "[data-testid=\"main\"]",
+        "header",
+        "button:text-is(\"Laisser jouer ×2\")",
+        "button:text-is(\"Surcoincher ×4\")"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Coinche !\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Surcoinche !\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "poker-coinche-strike",
+      "start": "?vitrine=poker&moment=coinche",
+      "anchors": [
+        "[data-testid=\"main\"]",
+        "header",
+        "button:text-is(\"Laisser jouer ×2\")",
+        "button:text-is(\"Surcoincher ×4\")"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Coinche !\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Surcoinche !\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "foyer-coinche-strike",
+      "start": "?vitrine=foyer&moment=coinche",
+      "anchors": [
+        "[data-testid=\"main\"]",
+        "header",
+        "button:text-is(\"Laisser jouer ×2\")",
+        "button:text-is(\"Surcoincher ×4\")"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Coinche !\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Surcoinche !\")",
+          "target": "stay"
+        }
+      ]
     }
   ]
 }

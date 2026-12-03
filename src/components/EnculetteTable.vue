@@ -292,6 +292,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
     me: me.value,
     totals: g.totals,
     names: Object.fromEntries([me.value, ...enc.others].map((p) => [p, p === me.value ? 'toi' : nameOf(p)])),
+    winners: g.winners,
   })
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
   if (large.value) {

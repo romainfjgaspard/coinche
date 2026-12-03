@@ -21,6 +21,7 @@ const base = {
   me: 'viv',
   bidding: made80,
   dealScores: null,
+  winner: null,
 }
 
 describe('coincheFacts', () => {
@@ -57,6 +58,13 @@ describe('coincheFacts', () => {
     expect(coincheFacts(down).dealWinner).toBe(0)
     expect(coincheFacts({ ...down, me: 'benel' }).dealWinner).toBe(1)
   })
+
+  it('names the side that won the game, once it is over', () => {
+    expect(coincheFacts(base).winners).toEqual([])
+    const over = { ...base, phase: 'finished' as const, winner: 0 as const }
+    expect(coincheFacts(over).winners).toEqual([0])
+    expect(coincheFacts({ ...over, me: 'benel' }).winners).toEqual([1])
+  })
 })
 
 describe('enculetteFacts', () => {
@@ -67,6 +75,7 @@ describe('enculetteFacts', () => {
     me: 'benel',
     totals: { romain: 120, benel: 102, viv: 102 },
     names: { romain: 'Romain', benel: 'Benel', viv: 'Viv' } as Record<string, string>,
+    winners: [] as string[],
   }
 
   it('seats me and the two others on my left and my right', () => {
@@ -87,6 +96,11 @@ describe('enculetteFacts', () => {
     expect(facts.stake).toBeNull()
     expect(facts.dealWinner).toBeNull()
     expect(facts.players).toBe(3)
+  })
+
+  it('names the players who won the game, by their side', () => {
+    expect(enculetteFacts(enc).winners).toEqual([])
+    expect(enculetteFacts({ ...enc, phase: 'finished', winners: ['viv', 'benel'] }).winners).toEqual([0, 1])
   })
 })
 

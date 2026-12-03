@@ -1,0 +1,49 @@
+/**
+ * The sounds of the table (docs/DECOR.md): for each ambiance drawn, the strike of the
+ * coinche on the table with the ambiance's own noise (the chips, the glasses), and a quiet
+ * loop of the room. Short files in the public domain (CC0), listed with their sources in
+ * `public/sounds/LICENCE.md`. Pure.
+ *
+ * Two switches of this device, never shared with the table: the strikes, on by default,
+ * and the ambiance's loop, off by default; kept in `localStorage`.
+ */
+import type { AmbianceId } from '../decor/catalog'
+
+export interface AmbianceSounds {
+  /** The strike on the table, played at each impact of the fist. */
+  hit: string
+  /** The loop of the room. */
+  loop: string | null
+}
+
+/** The files, in `public/sounds/`. */
+export const SOUNDS: Partial<Record<AmbianceId, AmbianceSounds>> = {
+  classic: { hit: 'classic-hit.mp3', loop: 'classic-loop.mp3' },
+  poker: { hit: 'poker-hit.mp3', loop: 'poker-loop.mp3' },
+  foyer: { hit: 'foyer-hit.mp3', loop: 'foyer-loop.mp3' },
+}
+
+export interface SoundSettings {
+  /** The strike of the coinche. */
+  hits: boolean
+  /** The loop of the ambiance. */
+  ambiance: boolean
+}
+
+export const SOUND_SETTINGS_KEY = 'coinche.sons'
+export const DEFAULT_SOUND_SETTINGS: SoundSettings = { hits: true, ambiance: false }
+
+/** The switches as stored on this device; their defaults when nothing readable is stored. */
+export function readSoundSettings(raw: string | null): SoundSettings {
+  let stored: unknown = null
+  try {
+    stored = raw === null ? null : JSON.parse(raw)
+  } catch {
+    stored = null
+  }
+  const value = (key: keyof SoundSettings): boolean => {
+    const v = stored && typeof stored === 'object' ? (stored as Record<string, unknown>)[key] : undefined
+    return typeof v === 'boolean' ? v : DEFAULT_SOUND_SETTINGS[key]
+  }
+  return { hits: value('hits'), ambiance: value('ambiance') }
+}
