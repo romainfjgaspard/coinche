@@ -6,7 +6,7 @@ La table prend l'allure que la tablée choisit : trois réglages indépendants, 
 - **Le tapis** se pose sur la table dans les ambiances qui en ont un (Classique et Poker) ; les autres sont leur propre surface.
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **treize tapis et les neuf dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
+Aujourd'hui, le **Classique** a un rendu (c'est la table d'avant le décor, à l'identique), et les **treize tapis et les dix dos** sont dessinés ; les autres ambiances existent au catalogue, leur rendu vient ensuite. Rien ne permet encore de choisir un décor en ligne : le décor affiché est toujours le Classique, sauf dans la vitrine de développement.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -23,7 +23,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 | Chalet | `chalet` | non | le sien, à dessiner |
 
 - **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or) ; quatre tapis de bar imprimés, `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` ; et cinq pour rire : `football` (Gazon de foot), `leopard` (Léopard), `starry` (Ciel étoilé), `glucksmann`, `melenchon`.
-- **Dos** : `matching` (Assorti à l'ambiance, par défaut), `red-lattice` (Treillis rouge), `blue-lattice` (Treillis bleu), `art-deco` (Rosace art déco), `tartan` (Écossais), et quatre pour rire : `table-name` (Au nom de la table), `moustache` (Moustache), `glucksmann` et `melenchon`.
+- **Dos** : `matching` (Assorti à l'ambiance, par défaut), `red-lattice` (Treillis rouge), `blue-lattice` (Treillis bleu), `art-deco` (Rosace art déco), `tartan` (Écossais), et quatre pour rire : `table-name` (Au nom de la table), `moustache` (Moustache), `glucksmann`, `melenchon` et `antifascisti`.
 - **Le décor par défaut** (`CLASSIC_DECOR`) : Classique, Vert, Assorti.
 
 ### La résolution : d'un décor brut à un décor affichable
@@ -62,7 +62,7 @@ Les deux treillis (rouge et bleu) sont tissés en CSS ; le treillis rouge est ce
 - **Écossais** : rouge, bandes vertes et marine, un filet blanc et un filet jaune.
 - **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, l'enculette), le dos assorti.
 - **Moustache** : une moustache en guidon, noire sur moutarde.
-- **Glucksmann**, **Mélenchon** : la photo entière, coupée aux proportions de la carte (`public/portraits/*-card.webp`).
+- **Glucksmann**, **Mélenchon**, **Siamo tutti antifascisti** : la photo ou l'affiche entière, coupée aux proportions de la carte (`public/portraits/*-card.webp`, crédits dans `public/portraits/LICENCE.md`).
 
 Le téléphone ne montre que la moitié des dos adverses (ceux du partenaire sous le bandeau, les autres hors du bord) : le nom et la moustache sont imprimés dans chaque moitié, comme sur un jeu réversible.
 

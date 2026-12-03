@@ -5,11 +5,11 @@ const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, thirteen felts and nine backs, each id short and unique', () => {
+  it('lists seven ambiances, thirteen felts and ten backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 7],
       [FELTS, 13],
-      [BACKS, 9],
+      [BACKS, 10],
     ] as const) {
       expect(list).toHaveLength(count)
       const ids = list.map((x) => x.id)
@@ -44,12 +44,13 @@ describe('decor catalogue', () => {
     ])
   })
 
-  it('lists the backs, the fun ones last, the two portraits among them', () => {
+  it('lists the backs, the fun ones last, the pictures among them', () => {
     expect(BACKS.filter((b) => b.fun).map((b) => b.id)).toEqual([
       'table-name',
       'moustache',
       'glucksmann',
       'melenchon',
+      'antifascisti',
     ])
   })
 

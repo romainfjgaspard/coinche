@@ -43,6 +43,7 @@ const ART_BASE = {
   moustache: '#e2ac35',
   glucksmann: '#262a44',
   melenchon: '#37202c',
+  antifascisti: '#f6f4ef',
 } as const
 type Art = keyof typeof ART_BASE
 

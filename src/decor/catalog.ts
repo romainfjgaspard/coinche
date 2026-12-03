@@ -35,6 +35,7 @@ export type BackId =
   | 'moustache'
   | 'glucksmann'
   | 'melenchon'
+  | 'antifascisti'
 
 export interface Ambiance {
   id: AmbianceId
@@ -94,6 +95,7 @@ export const BACKS: readonly Back[] = [
   { id: 'moustache', label: 'Moustache', fun: true },
   { id: 'glucksmann', label: 'Glucksmann', fun: true },
   { id: 'melenchon', label: 'Mélenchon', fun: true },
+  { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
 ]
 
 /** A decor as chosen by the table. */
