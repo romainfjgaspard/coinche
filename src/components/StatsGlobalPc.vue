@@ -22,7 +22,7 @@ import StatsPanache from './StatsPanache.vue'
 import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { pairKey, duoStats, playersOf, playerStats } from '../game/statsGlobal'
+import { pairKey, duoStats, playersOf, playerStats, untalliedTens } from '../game/statsGlobal'
 import type { Archive } from '../game/archive'
 
 const props = defineProps<{ archives: Archive[]; view: string }>()
@@ -95,7 +95,7 @@ const playerRows = computed(() =>
       <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
       <StatsLevel :archives="archives" />
 
-      <StatsDetails :players="players" />
+      <StatsDetails :players="players" :untallied-tens="untalliedTens(archives)" />
 
       <StatsPanache :players="players" :archives="archives" with-titles />
     </template>

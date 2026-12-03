@@ -113,33 +113,37 @@ Déposée par le client qui pose la dernière carte, une seule fois. Elle porte 
 - `bots` : les sièges tenus ou aidés par un bot (d'où le filtre « avec bot / sans bot » des statistiques) ;
 - `evening`, `target` (seulement s'il diffère de 1000), `blitz` ;
 - `players` : par joueur, prises, réussies, chutes, points marqués et offerts, coinches, belotes annoncées et oubliées, étoiles, impasses, et le détail de chaque prise avec la force de la main (barème dans `src/game/strength.ts`) ;
-- ajoutés au fil du temps, donc absents des archives plus anciennes : `coinchesWon` et `thinkTime` (24/09), `calls`, `roles` (plus écrit, voir plus bas), `gaps`, `times` (25/09), `tricks` par joueur et `tricksPlayed` pour la partie (29/10 : plis ramassés, plis joués), `startedAt` et `endedAt` (première donne, fin de partie), `dealLog` (chaque donne jouée : heure, donneur, toutes les paroles, contrat, résultat, coinche de désespoir) et `desperateCoinches` par joueur (16/11).
+- ajoutés au fil du temps, donc absents des archives plus anciennes : `coinchesWon` et `thinkTime` (24/09), `calls`, `roles` (plus écrit, voir plus bas), `gaps`, `times` (25/09), `tricks` par joueur et `tricksPlayed` pour la partie (29/10 : plis ramassés, plis joués), `startedAt` et `endedAt` (première donne, fin de partie), `dealLog` (chaque donne jouée : heure, donneur, toutes les paroles, contrat, résultat, coinche de désespoir) et `desperateCoinches` par joueur (16/11), `finessesTenTaken` par joueur (02/12 : les impasses où un adversaire a laissé tomber le dix de la couleur sous l'as).
 
 **`roles` n'est plus écrit ni lu** (depuis le 02/12/2026) : lanceur, suiveur ou seul y étaient comptés sans l'issue du contrat. Les statistiques calculent maintenant les rôles à la lecture depuis `dealLog` (`statsBids.ts`), avec la réussite des contrats ; le champ reste optionnel dans le type pour les archives déjà déposées qui le portent, sans recalcul nécessaire. Une archive sans `dealLog` n'a donc plus de rôles : les statistiques la laissent de côté et le disent.
 
 Le résumé des donnes se construit par `dealLogOf(events, seating, target)`, la fonction que `buildArchive` appelle : la partie en cours l'appelle aussi sur son journal, si bien qu'une statistique lue dans `dealLog` se calcule une seule fois, pour une partie en cours comme pour une archive.
 
-Quelques champs du type ne sont **jamais écrits** : les statistiques les calculent à la lecture. `floor` (le minimum de chaque prise) et `support` (le soutien du partenaire) viennent de `dealLog` (`withDealLog`) ; `teamShameStars` (les étoiles de chaque équipe, une par capot non annoncé) est posé par `groupBots` avant de regrouper les bots d'un même niveau, qui mélangerait sinon les étoiles des deux équipes ; `rawSeating` (le placement d'avant ce regroupement) aussi, parce que `dealLog` nomme chaque bot par son siège et que seul ce placement dit dans quelle équipe il jouait.
+**`finessesWon` n'est plus écrit ni lu** (depuis le 02/12/2026) : il comptait les impasses dont l'as ramassait un pli contenant n'importe quel dix, celui du partenaire ou d'une autre couleur compris. Les impasses se comptent maintenant en `finesses` (tentées), `finessesFailed` (ratées : l'as ne ramène pas son pli, la même définition qu'avant) et `finessesTenTaken` (dont dix piqués) ; les passées valent tentées − ratées, juste sur toutes les archives. Une archive d'avant, sans `finessesTenTaken`, garde ses autres chiffres ; les statistiques comptent les dix piqués sur les seules archives qui les portent, et disent combien n'en ont pas. Le recalcul des archives (plus bas) les ajoute.
+
+Quelques champs du type ne sont **jamais écrits** : les statistiques les calculent à la lecture. `floor` (le minimum de chaque prise), `situation` (à l'ouverture ou en soutien, la règle des rôles) et `support` (le soutien du partenaire) viennent de `dealLog` (`withDealLog`) ; `teamShameStars` (les étoiles de chaque équipe, une par capot non annoncé) est posé par `groupBots` avant de regrouper les bots d'un même niveau, qui mélangerait sinon les étoiles des deux équipes ; `rawSeating` (le placement d'avant ce regroupement) aussi, parce que `dealLog` nomme chaque bot par son siège et que seul ce placement dit dans quelle équipe il jouait.
 
 Une **coinche de désespoir** est posée quand le preneur gagnait la partie en faisant son contrat (score avant la donne + contrat > objectif) : elle ne coûtait rien. Elle est comptée dans `desperateCoinches`, plus dans `coinches` ni `coinchesWon`.
 
 ### Recalculer les archives
 
-L'archive n'est qu'un condensé du journal, qui garde tout. Quand elle apprend à compter quelque chose de nouveau, `npm run archives:recalcul` (`scripts/archives.rebuild.ts`, avec `firebase-admin`) la reconstruit pour toutes les parties avec le code de l'app, en gardant ce que le journal ne contient pas (placement, bots, objectif, blitz, soirée, date de fin). Par défaut il n'écrit rien et affiche les changements ; une archive dont le journal ne redonne pas le score, le vainqueur et le nombre de donnes est laissée de côté. `ECRIRE=coinche-e708b` écrit, après une copie de toutes les archives dans `archives-sauvegarde-<date>.json` (ignoré par git). Il se lance depuis Google Cloud Shell, connecté au compte du projet : pas de clé à gérer.
+L'archive n'est qu'un condensé du journal, qui garde tout. Quand elle apprend à compter quelque chose de nouveau, `npm run archives:recalcul` (`scripts/archives.rebuild.ts`, avec `firebase-admin`) la reconstruit pour toutes les parties avec le code de l'app, en gardant ce que le journal ne contient pas (placement, bots, objectif, blitz, soirée, date de fin). Par défaut il n'écrit rien et affiche les changements ; une archive dont le journal ne redonne pas le score, le vainqueur et le nombre de donnes est laissée de côté. `ECRIRE=coinche-e708b` écrit, après une copie de toutes les archives dans `archives-sauvegarde-<date>.json` (ignoré par git). Il se lance depuis Google Cloud Shell, connecté au compte du projet : pas de clé à gérer. Sur l'émulateur, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche` en plus, et `ECRIRE=demo-coinche` pour écrire (voir l'en-tête du script).
+
+Le recalcul du 02/12/2026 (impasses) remplace `finessesWon` par `finessesTenTaken` dans chaque joueur, sans rien changer d'autre : essayé sur l'émulateur, 8 parties semées, 32 lignes `- finessesWon` et 32 lignes `+ finessesTenTaken`, puis une seconde simulation sans aucun changement.
 
 Les **parties non finies** (commencées, jamais terminées) ne sont pas archivées. Les statistiques les listent à part, en lisant seulement leur document de partie.
 
 ## L'impasse, telle qu'on la compte
 
-Une **impasse** est tentée quand un joueur garde l'as de la couleur entamée alors que **personne n'a coupé** avant lui dans ce pli : il fournit une autre carte de la couleur et espère sortir son as plus tard, sur un dix.
+Une **impasse** est tentée quand un joueur garde l'as de la couleur entamée alors que **personne n'a coupé** avant lui dans ce pli : il fournit une autre carte de la couleur et espère sortir son as plus tard, en piquant le dix adverse. Son issue se lit au pli où l'as tombe :
 
-| Ce qui arrive à l'as | Issue |
-|---|---|
-| Il se fait couper, le pli part à l'adversaire | **ratée** |
-| Il ramasse le pli, et un dix est tombé dedans | **réussie** |
-| Il ramasse le pli, mais sans dix | sans suite |
+| Ce qui arrive à l'as, dans le pli où il tombe | Issue | Compteur de l'archive |
+|---|---|---|
+| Il ne ramène pas le pli : coupé, ou parti en défausse | **ratée** | `finessesFailed` |
+| Il ramène le pli | **passée** | tentées − ratées |
+| Il ramène le pli, et un adversaire y a joué le dix de la couleur | **passée, dont dix piqué** | `finessesTenTaken` |
 
-Le calcul (`src/game/finesses.ts`) ne lit que le journal : on sait qu'un joueur tenait l'as **parce qu'il finit par le jouer**. L'entameur n'en fait jamais, et l'atout entamé ne compte pas.
+Le dix du partenaire, ou un dix d'une autre couleur, laisse l'impasse « passée ». Le calcul (`src/game/finesses.ts`) ne lit que le journal : on sait qu'un joueur tenait l'as **parce qu'il finit par le jouer**. L'entameur n'en fait jamais, et l'atout entamé ne compte pas. Dans un pli, les quatre jouent à tour de rôle autour de la table : un adversaire est à un nombre impair de cartes du joueur.
 
 ## Stockage dans le navigateur
 

@@ -16,7 +16,6 @@ const empty = (): PlayerArchive => ({
   belotesForgotten: 0,
   shameStars: 0,
   finesses: 0,
-  finessesWon: 0,
   finessesFailed: 0,
   detail: [],
 })
@@ -217,6 +216,7 @@ describe('le minimum à annoncer, pour le panache', () => {
   it('mesure le panache au-delà du minimum, capots à part', () => {
     const a = game(SEATING, [
       deal(1, {
+        taker: 'romain',
         bids: [
           bid('romain', 80, 'h'),
           bid('benel', 130, 's'),
@@ -230,6 +230,60 @@ describe('le minimum à annoncer, pour le panache', () => {
       { deal: 1, value: 150, strength: 12, isMade: true, capot: false },
       { deal: 2, value: 250, strength: 18, isMade: true, capot: true },
     ]
-    expect(takesWithStrength(groupBots([a]))).toEqual([{ player: 'romain', strength: 12, value: 10 }])
+    expect(takesWithStrength(groupBots([a]))).toEqual([
+      { player: 'romain', strength: 12, value: 10, made: true, situation: 'opening' },
+    ])
+  })
+
+  it('in support, counts only what the taker adds above his partner', () => {
+    const a = game(SEATING, [
+      // Viv opens hearts, Benel bids spades, Romain raises hearts: in support.
+      deal(1, {
+        taker: 'romain',
+        bids: [bid('viv', 80, 'h'), bid('benel', 100, 's'), bid('romain', 120, 'h')],
+      }),
+      // Viv says hearts twice, the second time over Benel: her last word in hearts counts.
+      deal(2, {
+        taker: 'romain',
+        bids: [bid('viv', 80, 'h'), bid('benel', 90, 's'), bid('viv', 100, 'h'), bid('romain', 120, 'h')],
+      }),
+      // Viv's diamonds are another colour: only her 80 in hearts raises the floor.
+      deal(3, {
+        taker: 'romain',
+        bids: [
+          bid('viv', 80, 'h'),
+          pass('benel'),
+          pass('romain'),
+          pass('roux'),
+          bid('viv', 100, 'd'),
+          pass('benel'),
+          bid('romain', 110, 'h'),
+        ],
+      }),
+      // Nobody of his team said hearts before Romain: at the opening, the floor is unchanged.
+      deal(4, { taker: 'romain', bids: [bid('viv', 90, 'd'), pass('benel'), bid('romain', 100, 'h')] }),
+    ])
+    // The higher of 80, the opponents' 100 + 10 and the partner's 80 + 10.
+    expect(floorOf(a, 1, 'romain')).toBe(110)
+    expect(floorOf(a, 2, 'romain')).toBe(110)
+    expect(floorOf(a, 3, 'romain')).toBe(90)
+    expect(floorOf(a, 4, 'romain')).toBe(80)
+  })
+
+  it('tells the situation of each take, and leaves aside a game without its deal log', () => {
+    const a = game(SEATING, [
+      deal(1, { taker: 'romain', bids: [bid('viv', 80, 'h'), pass('benel'), bid('romain', 100, 'h')] }),
+      deal(2, { taker: 'romain', bids: [bid('romain', 90, 's')] }),
+    ])
+    a.players.romain.detail = [
+      { deal: 1, value: 100, strength: 12, isMade: false, capot: false },
+      { deal: 2, value: 90, strength: 9, isMade: true, capot: false },
+    ]
+    expect(takesWithStrength(groupBots([a]))).toEqual([
+      { player: 'romain', strength: 12, value: 10, made: false, situation: 'support' },
+      { player: 'romain', strength: 9, value: 10, made: true, situation: 'opening' },
+    ])
+    const unlogged = { ...a, dealLog: undefined }
+    expect(takesWithStrength(groupBots([unlogged]))).toEqual([])
   })
 })

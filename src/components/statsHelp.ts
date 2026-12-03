@@ -21,6 +21,15 @@ export function unloggedNote(n: number): string {
   return `${n} ${n > 1 ? 'parties' : 'partie'} sans le résumé des donnes (jouées avant le 16/11/2026 et pas encore recalculées) ${n > 1 ? 'n’y sont' : 'n’y est'} pas.`
 }
 
+/**
+ * The line under the detail cards when some games do not count the tens taken under a
+ * finesse: laid before 02/12/2026 and not rebuilt since. Empty when there is none.
+ */
+export function untalliedTensNote(n: number): string {
+  if (!n) return ''
+  return `${n} ${n > 1 ? 'parties' : 'partie'} d’avant le 02/12/2026, pas encore ${n > 1 ? 'recalculées, n’ont' : 'recalculée, n’a'} pas le compte des dix piqués : leur part se lit sur les impasses des autres parties.`
+}
+
 /** How to read a distribution grid and its colour switch. */
 const GRID_READING =
   'Toucher ou survoler une case dit sa part, son nombre et, par palier, la réussite. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : chaque colonne fait 100 %, ce qui montre qui « tient » un palier.'
@@ -67,7 +76,9 @@ export const HELP = {
     principle:
       'Ce qui se compte joueur par joueur, hors du tableau : belotes, impasses, étoiles de la honte et temps de réflexion.',
     calcul:
-      'Belote annoncée : roi et dame d’atout déclarés. Belote oubliée : tenus par le camp du preneur sans être annoncés (une belote en défense ne compte pas). Impasse : garder l’as de la couleur entamée quand personne n’a coupé, en fournissant une autre carte ; réussie si l’as ramasse ensuite un dix, ratée s’il se fait couper. Étoile de la honte : un capot fait sans l’avoir annoncé ; elle va aux deux joueurs de l’équipe. Temps pour annoncer, temps pour jouer : la moyenne de ses temps de réflexion, de l’instant où c’est à lui jusqu’à sa décision, pauses exclues.',
+      'Belote annoncée : roi et dame d’atout déclarés. Belote oubliée : tenus par le camp du preneur sans être annoncés (une belote en défense ne compte pas). Impasse : garder l’as de la couleur entamée quand personne n’a coupé, en fournissant une autre carte. Passée si l’as ramène le pli où il tombe ; dont dix piqué si, dans ce pli, un adversaire a joué le dix de la couleur ; ratée si l’as est coupé ou part en défausse. Passées et dix piqués en % des impasses tentées. Étoile de la honte : un capot fait sans l’avoir annoncé ; elle va aux deux joueurs de l’équipe. Temps pour annoncer, temps pour jouer : la moyenne de ses temps de réflexion, de l’instant où c’est à lui jusqu’à sa décision, pauses exclues.',
+    reading:
+      'Les dix piqués ne se comptent que depuis le 02/12/2026 : une partie d’avant, pas encore recalculée, n’a que ses impasses tentées, passées et ratées. Leur part se lit alors sur les impasses des parties qui les comptent (« 20 % (4 sur 20) »), et le bloc dit combien de parties manquent.',
   },
   tiersDuo: {
     principle: 'Jusqu’où chaque duo ose monter, et avec quel succès, palier par palier.',
@@ -100,10 +111,16 @@ export const HELP = {
   },
   panache: {
     principle:
-      'Le tempérament aux enchères : à main égale, annonce-t-il plus haut ou plus bas que les autres ? On ne compte que ce qu’il annonce de lui-même : monter à 150 parce que l’adversaire a dit 140 n’a rien d’audacieux.',
-    calcul:
-      'Pour chaque contrat chiffré qu’il a pris, on mesure la force de sa main (un barème : atouts, valet et neuf d’atout, as extérieurs, coupes franches) et ce qu’il a annoncé au-delà du minimum (80, ou 10 de plus que la plus haute annonce adverse). On compare à la médiane de ce que les autres annoncent au-delà du minimum avec une main de même force (bande de 3 points). Le panache est la moyenne de ces écarts. Capots et générales à part.',
-    reading: 'Positif : plus audacieux que le groupe. Négatif : plus prudent.',
+      'Le tempérament aux enchères : à main égale, annonce-t-il plus haut ou plus bas que les autres ? On ne compte que ce qu’il annonce de lui-même : monter à 150 parce que l’adversaire a dit 140 n’a rien d’audacieux, et monter sur son partenaire ne mesure que ce qu’on ajoute à sa parole. D’où deux panaches.',
+    calcul: [
+      'Chaque contrat chiffré pris est rangé dans une situation, comme les rôles : à l’ouverture, il a lancé la couleur du contrat (son partenaire ne l’avait pas dite avant sa première annonce dans cette couleur) ; en soutien, son partenaire l’avait dite avant lui.',
+      'Le minimum : 80, ou 10 de plus que la plus haute annonce adverse ; en soutien, aussi 10 de plus que la dernière annonce du partenaire dans la couleur. On mesure ce qu’il a annoncé au-delà, et la force de sa main (un barème : atouts, valet et neuf d’atout, as extérieurs, coupes franches).',
+      'Chaque prise est comparée à la médiane de ce que les autres annoncent au-delà du minimum, dans la même situation, avec une main de même force (bande de 3 points). Le panache est la moyenne de ces écarts ; une barre demande 10 prises comparées. Capots et générales à part ; une partie sans le résumé des donnes aussi.',
+    ],
+    example:
+      'Viv ouvre à 80 cœur, Benel dit 100 pique, Romain monte à 120 cœur : en soutien, son minimum est 110 (le 100 de Benel + 10 ; le 80 de Viv + 10 donne moins). Il a donc annoncé 10 au-delà.',
+    reading:
+      'Positif : plus audacieux que le groupe. Négatif : plus prudent. Les titres (le panache, le kamikaze, le comptable) et la prise du siècle se lisent à l’ouverture, la main seule.',
   },
   repartition: {
     principle:
@@ -173,9 +190,14 @@ export const HELP = {
       'Prises, réussies et enchère moyenne de chacun. Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
   },
   impasses: {
-    principle: 'Garder l’as de la couleur entamée pour le sortir plus tard sur un dix.',
-    calcul:
-      'Une impasse est tentée quand un joueur fournit une autre carte de la couleur entamée alors qu’il tient l’as et que personne n’a coupé. Réussie si l’as ramasse ensuite un dix, ratée s’il se fait couper, sans suite s’il ramasse un pli sans dix. L’entameur n’en fait jamais, et l’atout entamé ne compte pas.',
+    principle:
+      'Garder l’as de la couleur entamée pour le sortir plus tard, en espérant piquer le dix adverse.',
+    calcul: [
+      'Tentée : un joueur fournit une autre carte de la couleur entamée alors qu’il tient l’as et que personne n’a coupé. L’entameur n’en fait jamais, et l’atout entamé ne compte pas.',
+      'L’issue se lit au pli où l’as tombe. Passée : l’as ramène ce pli. Dont dix piqué : dans ce pli, un adversaire a joué le dix de la couleur (le dix du partenaire, ou celui d’une autre couleur, laisse l’impasse passée). Ratée : l’as est coupé, ou part en défausse.',
+    ],
+    example:
+      'Viv garde l’as de pique sur le roi entamé par Benel. Deux plis plus tard, elle le joue et Roux, son adversaire, fournit le dix : passée, dix piqué. Si c’était Romain, son partenaire, qui avait fourni le dix : passée seulement.',
   },
 } satisfies Record<string, Help>
 

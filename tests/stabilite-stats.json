@@ -10,72 +10,153 @@
       "name": "sub-tabs",
       "start": "?stats=toutes/duos",
       "steps": [
-        { "click": "button:text-is(\"Joueurs\")", "target": "stay" },
-        { "click": "button:text-is(\"Enchères\")", "target": "stay" },
-        { "click": "button:text-is(\"Temps\")", "target": "stay" },
-        { "click": "button:text-is(\"Parties\")", "target": "stay" },
-        { "click": "button:text-is(\"Duos\")", "target": "stay" }
+        {
+          "click": "button:text-is(\"Joueurs\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Enchères\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Temps\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Parties\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Duos\")",
+          "target": "stay"
+        }
       ]
     },
     {
       "name": "duos-bubble-and-star-sort",
       "start": "?stats=toutes/duos",
       "steps": [
-        { "click": "button[aria-label=\"Duo par duo : principe et calcul\"]", "grows": true },
-        { "click": "th[title^=\"étoiles de la honte\"]", "target": "stay", "maxShift": 1 },
-        { "click": "th[title^=\"étoiles de la honte\"]", "target": "stay", "maxShift": 1 },
-        { "click": "button[aria-label=\"Duo par duo : principe et calcul\"]", "grows": true },
         {
-          "click": "button[aria-label=\"Jusqu'où chaque duo peut monter : principe et calcul\"]",
+          "click": "button[aria-label=\"Duo par duo : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "th[title^=\"étoiles de la honte\"]",
+          "target": "stay",
+          "maxShift": 1
+        },
+        {
+          "click": "th[title^=\"étoiles de la honte\"]",
+          "target": "stay",
+          "maxShift": 1
+        },
+        {
+          "click": "button[aria-label=\"Duo par duo : principe et calcul\"]",
           "grows": true
         },
         {
           "click": "button[aria-label=\"Jusqu'où chaque duo peut monter : principe et calcul\"]",
           "grows": true
         },
-        { "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]", "grows": true }
+        {
+          "click": "button[aria-label=\"Jusqu'où chaque duo peut monter : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]",
+          "grows": true
+        }
       ]
     },
     {
       "name": "players-bubbles-and-star-sort",
       "start": "?stats=toutes/joueurs",
       "steps": [
-        { "click": "th[title^=\"étoiles de la honte\"]", "target": "stay", "maxShift": 1 },
-        { "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]", "grows": true },
         {
-          "click": "button[aria-label=\"Belotes, impasses, étoiles et réflexion : principe et calcul\"]",
+          "click": "th[title^=\"étoiles de la honte\"]",
+          "target": "stay",
+          "maxShift": 1
+        },
+        {
+          "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
           "grows": true
         },
         {
           "click": "button[aria-label=\"Belotes, impasses, étoiles et réflexion : principe et calcul\"]",
           "grows": true
         },
-        { "click": "button[aria-label=\"Le panache : principe et calcul\"]", "grows": true }
+        {
+          "click": "button[aria-label=\"Belotes, impasses, étoiles et réflexion : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Le panache : principe et calcul\"]",
+          "grows": true
+        }
       ]
     },
     {
       "name": "bidding-and-times-bubbles",
       "start": "?stats=toutes/encheres",
       "steps": [
-        { "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Écart à l'annonce : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Écart à l'annonce : principe et calcul\"]", "grows": true },
-        { "click": "button:text-is(\"Temps\")", "target": "stay" },
-        { "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]", "grows": true }
+        {
+          "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Écart à l'annonce : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Écart à l'annonce : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button:text-is(\"Temps\")",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]",
+          "grows": true
+        }
       ]
     },
     {
       "name": "evenings",
       "start": "?stats=toutes/parties",
       "steps": [
-        { "click": "button[aria-label=\"Les soirées : principe et calcul\"]", "grows": true },
-        { "click": "button[aria-label=\"Les soirées : principe et calcul\"]", "grows": true },
+        {
+          "click": "button[aria-label=\"Les soirées : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Les soirées : principe et calcul\"]",
+          "grows": true
+        },
         {
           "click": "button.w-full[aria-expanded=\"false\"]",
           "sameAs": "button.w-full[aria-expanded=\"true\"]",
@@ -282,6 +363,24 @@
         },
         {
           "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"le temps passé\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "panache-tooltips",
+      "start": "?stats=toutes/joueurs",
+      "steps": [
+        {
+          "click": "div[aria-label^=\"Romain, en soutien\"]",
+          "target": "stay"
+        },
+        {
+          "click": "div[aria-label^=\"Benel, en soutien\"]",
+          "target": "stay"
+        },
+        {
+          "click": "div[aria-label^=\"Viv, à l’ouverture\"]",
           "target": "stay"
         }
       ]

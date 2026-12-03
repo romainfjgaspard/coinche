@@ -147,3 +147,47 @@ describe('le résumé des donnes et les coinches de désespoir', () => {
     for (const p of Object.values(a.players)) expect(p.roles).toBeUndefined()
   })
 })
+
+describe('the finesses of the archive', () => {
+  // Benel deals, Romain leads; hearts are trumps. Viv keeps the ace of spades on the first
+  // trick and drops it on the second, over the ten of Roux, an opponent.
+  const ev2 = (type: string, extra: Record<string, unknown>): GameEvent =>
+    ({ type, seq: 0, at: 0, ...extra }) as GameEvent
+  const play = (player: string, card: Card, trickNumber: number) =>
+    ev2('card_played', { player, card, trickNumber })
+  const tricks: Array<Array<[string, Card]>> = [
+    [
+      ['romain', 'Ks'],
+      ['benel', '7s'],
+      ['viv', '9s'],
+      ['roux', '8s'],
+    ],
+    [
+      ['romain', 'Qs'],
+      ['benel', 'Js'],
+      ['viv', 'As'],
+      ['roux', '10s'],
+    ],
+  ]
+  const events: GameEvent[] = [
+    ev2('game_created', { seating: DEFAULT_SEATING }),
+    ev2('deal_started', { dealNumber: 1, dealer: 'benel' }),
+    ev2('contract_set', {
+      taker: 'romain',
+      value: 80,
+      trump: 'h',
+      declaration: 'h',
+      multiplier: 1,
+      capot: false,
+      generale: false,
+    }),
+    ...tricks.flatMap((t, i) => t.map(([p, c]) => play(p, c, i + 1))),
+  ]
+
+  it('counts the finesses tried, failed and the tens taken, and no longer the old « won »', () => {
+    const a = buildArchive('IMPS', events, DEFAULT_SEATING, {})
+    expect(a.players.viv).toMatchObject({ finesses: 1, finessesFailed: 0, finessesTenTaken: 1 })
+    expect(a.players.romain).toMatchObject({ finesses: 0, finessesFailed: 0, finessesTenTaken: 0 })
+    for (const p of Object.values(a.players)) expect(p.finessesWon).toBeUndefined()
+  })
+})

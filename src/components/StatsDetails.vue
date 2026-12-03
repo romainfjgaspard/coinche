@@ -8,8 +8,14 @@ import { duration } from '../game/display'
 import type { PlayerStats } from '../game/statsGlobal'
 import { nameOf } from '../stores/roster'
 import StatsTitle from './StatsTitle.vue'
+import { untalliedTensNote } from './statsHelp'
 
-const props = defineProps<{ players: PlayerStats[]; phone?: boolean }>()
+const props = defineProps<{
+  players: PlayerStats[]
+  /** Games that do not count the tens taken under a finesse (`untalliedTens`) */
+  untalliedTens?: number
+  phone?: boolean
+}>()
 
 const GOLD = '#d9a441'
 const GOOD = '#52a884'
@@ -18,36 +24,43 @@ const LIGHT = '#cfe0d8'
 
 const rate = (a: number, b: number): number => (b === 0 ? 0 : Math.round((a / b) * 100))
 
+/** A share of the finesses tried, with its count: « 68 % (17) », or « 20 % (4 sur 20) » on part of them. */
+const shareOf = (n: number, of: number, all: number): string =>
+  of === 0 ? '—' : `${rate(n, of)} % (${of === all ? n : `${n} sur ${of}`})`
+
 const cards = computed(() =>
-  props.players.map((j) => {
-    const success = j.finesses ? rate(j.finessesWon, j.finesses) : null
-    return {
-      id: j.player,
-      name: nameOf(j.player),
-      rows: [
-        { what: 'Belotes annoncées', value: String(j.belotesDeclared), color: LIGHT },
-        {
-          what: 'Belotes oubliées',
-          value: String(j.belotesForgotten),
-          color: j.belotesForgotten ? BAD : LIGHT,
-        },
-        { what: 'Impasses tentées', value: String(j.finesses), color: LIGHT },
-        {
-          what: 'Impasses réussies',
-          value: success === null ? '—' : `${success} %`,
-          color: success === null ? LIGHT : success >= 55 ? GOOD : success < 45 ? BAD : LIGHT,
-        },
-        { what: 'Étoiles de la honte', value: String(j.shameStars), color: GOLD },
-        // Thinking times are measured since 24/09/2026: older games have none.
-        {
-          what: 'Temps pour annoncer',
-          value: j.bidTime === null ? '—' : duration(j.bidTime),
-          color: LIGHT,
-        },
-        { what: 'Temps pour jouer', value: j.cardTime === null ? '—' : duration(j.cardTime), color: LIGHT },
-      ],
-    }
-  }),
+  props.players.map((j) => ({
+    id: j.player,
+    name: nameOf(j.player),
+    rows: [
+      { what: 'Belotes annoncées', value: String(j.belotesDeclared), color: LIGHT },
+      {
+        what: 'Belotes oubliées',
+        value: String(j.belotesForgotten),
+        color: j.belotesForgotten ? BAD : LIGHT,
+      },
+      { what: 'Impasses tentées', value: String(j.finesses), color: LIGHT },
+      {
+        what: 'Impasses passées',
+        value: shareOf(j.finessesPassed, j.finesses, j.finesses),
+        color: j.finessesPassed ? GOOD : LIGHT,
+      },
+      {
+        what: 'dont dix piqués',
+        value: shareOf(j.finessesTenTaken, j.finessesTenOf, j.finesses),
+        color: j.finessesTenTaken ? GOOD : LIGHT,
+      },
+      { what: 'Impasses ratées', value: String(j.finessesFailed), color: j.finessesFailed ? BAD : LIGHT },
+      { what: 'Étoiles de la honte', value: String(j.shameStars), color: GOLD },
+      // Thinking times are measured since 24/09/2026: older games have none.
+      {
+        what: 'Temps pour annoncer',
+        value: j.bidTime === null ? '—' : duration(j.bidTime),
+        color: LIGHT,
+      },
+      { what: 'Temps pour jouer', value: j.cardTime === null ? '—' : duration(j.cardTime), color: LIGHT },
+    ],
+  })),
 )
 </script>
 
@@ -83,5 +96,8 @@ const cards = computed(() =>
         </div>
       </div>
     </div>
+    <p v-if="untalliedTens" class="mt-2 text-[13px] text-sage lg:text-xs">
+      {{ untalliedTensNote(untalliedTens) }}
+    </p>
   </section>
 </template>

@@ -1,22 +1,26 @@
 /**
- * Recalcul des archives depuis le journal de chaque partie.
+ * Rebuilds the archives from the journal of each game.
  *
- * Une archive n'est qu'un condensé du journal (`games/{code}/events`), qui garde tout. Quand
- * l'archive apprend à compter quelque chose de nouveau (les plis, le résumé des donnes, les
- * coinches de désespoir…), ce script reconstruit toutes les archives avec le code de l'app,
- * pour que les anciennes parties en profitent aussi. Ce qui ne vient pas du journal est
- * gardé tel quel : placement, bots, objectif, blitz, soirée, date de fin.
+ * An archive is only a summary of the journal (`games/{code}/events`), which keeps
+ * everything. When the archive learns to count something new (the tricks, the deal
+ * summary, the desperate coinches, the tens taken under a finesse…), this script rebuilds
+ * every archive with the code of the app, so that the older games benefit too. What does
+ * not come from the journal is kept as it is: seating, bots, target, blitz, evening, end
+ * date.
  *
- * Par défaut, **rien n'est écrit** : le script affiche ce qui changerait, archive par
- * archive. Une archive dont le score, le vainqueur ou le nombre de donnes ne se retrouvent
- * pas dans le journal est laissée de côté. Avant d'écrire, il enregistre une copie de toutes
- * les archives dans `archives-sauvegarde-<date>.json`.
+ * By default **nothing is written**: the script shows what would change, archive by
+ * archive. An archive whose score, winner or number of deals the journal does not give
+ * back is left aside. Before writing, it saves a copy of every archive in
+ * `archives-sauvegarde-<date>.json` (ignored by git), in the folder it runs from.
  *
- * Vraie base, depuis Google Cloud Shell (connecté au compte du projet, aucune clé) :
+ * Real database, from Google Cloud Shell (signed in to the project's account, no key):
  *   git clone https://github.com/romainfjgaspard/coinche && cd coinche && npm ci
  *   npm run archives:recalcul                                   # simulation
- *   ECRIRE=coinche-e708b npm run archives:recalcul              # écriture
- * Émulateur : FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche, en plus.
+ *   ECRIRE=coinche-e708b npm run archives:recalcul              # writing
+ * Emulator (npm run emu, then npm run seed:stats for real games with their journals):
+ *   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche npm run archives:recalcul
+ *   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche ECRIRE=demo-coinche npm run archives:recalcul
+ * ECRIRE must name the project being written, so that a write never lands on the wrong one.
  */
 import { writeFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
@@ -192,7 +196,10 @@ describe('recalcul des archives', () => {
         `\n${archives.length} archives : ${next.length} ${WRITE ? 'à réécrire' : 'changeraient'}, ${skipped} laissée(s) de côté.`,
       )
       if (!WRITE) {
-        if (next.length) console.log(`Pour écrire : ECRIRE=${PROJECT} npm run archives:recalcul`)
+        const emulator = EMULATOR
+          ? `FIRESTORE_EMULATOR_HOST=${process.env.FIRESTORE_EMULATOR_HOST} PROJECT=${PROJECT} `
+          : ''
+        if (next.length) console.log(`Pour écrire : ${emulator}ECRIRE=${PROJECT} npm run archives:recalcul`)
         return
       }
       const backup = `archives-sauvegarde-${new Date().toISOString().replace(/[:.]/g, '-')}.json`

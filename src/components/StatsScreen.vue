@@ -27,6 +27,7 @@ import StatsBidding from './StatsBidding.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsDeals from './StatsDeals.vue'
+import StatsGameFinesses from './StatsGameFinesses.vue'
 import { useSession } from '../stores/session'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
@@ -248,27 +249,6 @@ const takes = computed(() =>
     })
     .sort((a, b) => b.balance - a.balance),
 )
-
-/**
- * Les impasses : garder l'as de la couleur entamée alors que personne n'a coupé.
- * Coupé derrière, c'est raté ; s'il ramasse un dix, c'est réussi.
- */
-const finesses = computed(() =>
-  session.seating
-    .map((p) => {
-      const t = session.finesseCounts.get(p)
-      return {
-        id: p,
-        name: nameOf(p),
-        tried: t?.tried ?? 0,
-        made: t?.made ?? 0,
-        failed: t?.failed ?? 0,
-      }
-    })
-    .sort((a, b) => b.tried - a.tried),
-)
-
-const noFinesse = computed(() => finesses.value.every((i) => i.tried === 0))
 
 /** Le temps de réflexion : moyenne pour annoncer, pour jouer, et la plus longue hésitation. */
 const thinkRows = computed(() =>
@@ -639,32 +619,7 @@ const playedTricks = computed(() => {
             </p>
           </section>
 
-          <section v-if="gameView === 'playing'">
-            <StatsTitle class="mt-6 mb-1 text-[15px] font-semibold" title="Les impasses" help="impasses" />
-            <p v-if="noFinesse" class="text-[15px] text-sage">Personne n'a encore gardé un as. Ça viendra.</p>
-            <template v-else>
-              <div
-                v-for="i in finesses"
-                :key="i.id"
-                class="flex items-center gap-2.5 border-b border-white/8 py-2"
-              >
-                <span class="w-16 text-[15px] font-semibold">{{ i.name }}</span>
-                <span class="w-6 text-[15px] tabular-nums text-mist">{{ i.tried }}</span>
-                <span class="grow text-[14px]">
-                  <span v-if="i.made" class="text-good">{{ i.made }} réussie{{ i.made > 1 ? 's' : '' }}</span>
-                  <span v-if="i.made && i.failed" class="text-dusk"> · </span>
-                  <span v-if="i.failed" class="text-bad"
-                    >{{ i.failed }} ratée{{ i.failed > 1 ? 's' : '' }}</span
-                  >
-                  <span v-if="!i.made && !i.failed" class="text-dusk">sans suite</span>
-                </span>
-              </div>
-              <p class="mt-2 text-[13px] leading-relaxed text-dusk">
-                Impasse = garder l'as de la couleur entamée alors que personne n'a coupé. L'as coupé derrière,
-                c'est raté ; s'il ramasse un dix, c'est réussi.
-              </p>
-            </template>
-          </section>
+          <StatsGameFinesses v-if="gameView === 'playing'" phone />
 
           <template v-if="gameView === 'playing'">
             <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />

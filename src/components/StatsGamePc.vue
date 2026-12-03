@@ -9,6 +9,7 @@ import StatsTitle from './StatsTitle.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsDeals from './StatsDeals.vue'
+import StatsGameFinesses from './StatsGameFinesses.vue'
 /**
  * Statistiques de la partie en cours, sur grand écran — la maquette validée
  * « Stats — partie en cours — ordinateur ». Dessinée pour 1920 px de large ; le parent
@@ -483,38 +484,42 @@ const gameTimes = computed(() => timesByPlayer(session.events))
 
     <template v-else-if="view === 'playing'">
       <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
-      <section>
-        <h2 class="mt-6 mb-2 text-[15px] font-semibold">Temps de réflexion</h2>
-        <p v-if="noTimes" class="text-sm text-sage">Pas encore mesuré sur cette partie.</p>
-        <table v-else class="w-full border-collapse text-[13px]">
-          <thead>
-            <tr class="text-[11px] tracking-[.06em] text-sage">
-              <th class="pb-2 text-left font-semibold">JOUEUR</th>
-              <th class="pb-2 text-right font-semibold">POUR ANNONCER</th>
-              <th class="pb-2 text-right font-semibold">POUR JOUER</th>
-              <th class="pb-2 text-right font-semibold">PLUS LONGUE HÉSITATION</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="t in thinkRows" :key="t.id" class="border-t border-white/7">
-              <td class="py-2 font-semibold">{{ t.name }}</td>
-              <td class="py-2 text-right tabular-nums text-mist">
-                {{ t.bid === null ? '—' : duration(t.bid) }}
-              </td>
-              <td class="py-2 text-right tabular-nums text-mist">
-                {{ t.card === null ? '—' : duration(t.card) }}
-              </td>
-              <td class="py-2 text-right tabular-nums text-mist">
-                {{ t.max === null ? '—' : duration(t.max) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="mt-2 text-[11px] leading-relaxed text-dusk">
-          Moyennes, mesurées sur l'écran de chacun depuis que c'est à lui. La coinche, prise hors tour, n'en a
-          pas.
-        </p>
-      </section>
+      <!-- One column for the thinking times and the finesses, beside the gaps -->
+      <div>
+        <section>
+          <h2 class="mt-6 mb-2 text-[15px] font-semibold">Temps de réflexion</h2>
+          <p v-if="noTimes" class="text-sm text-sage">Pas encore mesuré sur cette partie.</p>
+          <table v-else class="w-full border-collapse text-[13px]">
+            <thead>
+              <tr class="text-[11px] tracking-[.06em] text-sage">
+                <th class="pb-2 text-left font-semibold">JOUEUR</th>
+                <th class="pb-2 text-right font-semibold">POUR ANNONCER</th>
+                <th class="pb-2 text-right font-semibold">POUR JOUER</th>
+                <th class="pb-2 text-right font-semibold">PLUS LONGUE HÉSITATION</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="t in thinkRows" :key="t.id" class="border-t border-white/7">
+                <td class="py-2 font-semibold">{{ t.name }}</td>
+                <td class="py-2 text-right tabular-nums text-mist">
+                  {{ t.bid === null ? '—' : duration(t.bid) }}
+                </td>
+                <td class="py-2 text-right tabular-nums text-mist">
+                  {{ t.card === null ? '—' : duration(t.card) }}
+                </td>
+                <td class="py-2 text-right tabular-nums text-mist">
+                  {{ t.max === null ? '—' : duration(t.max) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="mt-2 text-[11px] leading-relaxed text-dusk">
+            Moyennes, mesurées sur l'écran de chacun depuis que c'est à lui. La coinche, prise hors tour, n'en
+            a pas.
+          </p>
+        </section>
+        <StatsGameFinesses />
+      </div>
       <div class="col-span-2">
         <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" />
       </div>
