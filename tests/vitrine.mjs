@@ -3,7 +3,8 @@
  * (lobby, bidding, play, coinche, end of deal, end of game) and of the enculette (lobby,
  * play, end of deal, end of game), on a phone (390 × 844) and on a PC (1920 × 1080).
  *
- * No emulator needed: the showcase fills its stores itself. Starts the dev server in
+ * No emulator needed: the showcase fills its stores itself. Every picture of the decor is
+ * loaded before a capture. Starts the dev server in
  * emulator mode (the only one the showcase opens in) when none answers on port 5173. Deterministic: two runs on the same code give the same files,
  * so `sha256sum` of two folders proves a change leaves the rendering untouched.
  *
@@ -21,7 +22,7 @@
  * every animation of the page is stopped, the strike's at that time, the others at their
  * start, so that the capture is the same file every time. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
  * for the table of three; a felt, an edge or a back given goes after the ambiance
- * (classic-leopard-play-tel.png, classic-green-oak-play-pc.png).
+ * (classic-burgundy-play-tel.png, classic-green-oak-play-pc.png).
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -76,6 +77,51 @@ if (
 const browser = await chromium.launch()
 const errors = []
 
+/** Waits for two frames of the page to be drawn. */
+const twoFrames = (page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+
+/**
+ * Waits for every picture of the page: the <img> elements, and the pictures of the decor
+ * drawn as CSS backgrounds or SVG <image> (felts, edges, backs, chips, the foyer's objects),
+ * each decoded once more from the cache, so that no capture catches one still blank. Then
+ * repaints the whole page: Blink knows a picture to be opaque only once it is decoded, and
+ * paints the colour under it or not accordingly, which shows on the antialiased pixels of a
+ * rounded edge (the rail, the felt's corners); painted again with every picture known, two
+ * runs give the same files.
+ */
+async function picturesLoaded(page) {
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete))
+  await page.evaluate(async () => {
+    const urls = new Set()
+    for (const el of document.querySelectorAll('*'))
+      for (const m of getComputedStyle(el).backgroundImage.matchAll(/url\("([^"]+)"\)/g))
+        if (!m[1].startsWith('data:')) urls.add(m[1])
+    for (const img of document.querySelectorAll('image')) {
+      const href = img.getAttribute('href')
+      if (href && !href.startsWith('data:')) urls.add(href)
+    }
+    await Promise.all(
+      [...urls].map((url) => {
+        const img = new Image()
+        img.src = url
+        return img.decode().catch(() => {})
+      }),
+    )
+  })
+  await twoFrames(page)
+  // Any change of outline invalidates the paint of every box; removed, the page is as before.
+  await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.id = 'repaint-all'
+    style.textContent = '*{outline:0 solid transparent!important}'
+    document.head.appendChild(style)
+  })
+  await twoFrames(page)
+  await page.evaluate(() => document.getElementById('repaint-all').remove())
+  await twoFrames(page)
+}
+
 async function open(params, size, where) {
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
   const page = await ctx.newPage()
@@ -95,7 +141,7 @@ async function open(params, size, where) {
   // Not `networkidle`: the database client keeps a connection open.
   await page.goto(`${URL}?${params}`, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
-  await page.waitForFunction(() => [...document.images].every((i) => i.complete))
+  await picturesLoaded(page)
   await page.waitForTimeout(SETTLE_MS)
   return { ctx, page }
 }
@@ -123,7 +169,7 @@ async function capture(ambiance, look, moment, players, size) {
   if (PANEL) {
     await page.locator('[data-decor-open]').first().click()
     await page.locator('[role="dialog"]').waitFor()
-    await page.waitForFunction(() => [...document.images].every((i) => i.complete))
+    await picturesLoaded(page)
     await page.waitForTimeout(400)
     await page.screenshot({ path: `${OUT}/${prefix}-${moment}-panel-${size.name}.png` })
     await ctx.close()
@@ -142,7 +188,7 @@ async function captureStrike(ambiance, look, kind, size) {
   page.on('pageerror', (e) => errors.push(`${where}: ${e}`))
   await page.goto(`${URL}?${params}`, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
-  await page.waitForFunction(() => [...document.images].every((i) => i.complete))
+  await picturesLoaded(page)
   await page.waitForFunction(() => document.getAnimations().some((a) => a.id === 'strike-stamp'))
   await page.evaluate((ms) => {
     for (const a of document.getAnimations()) {

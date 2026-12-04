@@ -24,9 +24,9 @@ describe('tableNameLines', () => {
     ])
   })
 
-  it('prints nothing without a named table: the back falls back to the matching one', () => {
-    expect(tableNameLines(null)).toBeNull()
-    expect(tableNameLines('')).toBeNull()
-    expect(tableNameLines('---')).toBeNull()
+  it('prints COINCHE without a named table: a game opened by its code alone', () => {
+    expect(tableNameLines(null)).toEqual(['COINCHE'])
+    expect(tableNameLines('')).toEqual(['COINCHE'])
+    expect(tableNameLines('---')).toEqual(['COINCHE'])
   })
 })

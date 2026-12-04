@@ -26,17 +26,17 @@ describe('decor store', () => {
 
   it('shows an imposed decor, and its ambiance on the root', async () => {
     const decor = useDecor()
-    decor.impose({ ambiance: 'foyer', felt: 'leopard', back: 'tartan' })
+    decor.impose({ ambiance: 'foyer', felt: 'burgundy', back: 'tartan' })
     expect(decor.shown.ambiance).toBe('foyer')
     expect(decor.shown.felt).toBeNull()
     await nextTick()
     expect(document.documentElement.dataset.ambiance).toBe('foyer')
   })
 
-  it('prints the table name on the backs only at a named table', () => {
+  it('keeps the back printing the table name with or without a named table', () => {
     const decor = useDecor()
     decor.impose({ back: 'table-name' })
-    expect(decor.shown.back).toBe('red-lattice')
+    expect(decor.shown.back).toBe('table-name')
     useSession().tableName = 'potes'
     expect(decor.shown.back).toBe('table-name')
   })

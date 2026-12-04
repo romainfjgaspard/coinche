@@ -2,7 +2,8 @@
 /**
  * The rail around the felt (docs/DECOR.md), drawn as `edgeLooks.ts` says: four sides mitred
  * at the corners like a frame, each painted with its tiles running along it, then the
- * relief over the whole rail (its bevel) and at the felt's border (its lip).
+ * relief over the whole rail (its bevel) and at the felt's border (its lip); a pictured
+ * brass frame lies between the rail and the felt.
  *
  * It fills the box it is given, rounded like the table's outer edge (`radius`); the felt
  * covers its middle, `--rim` in from its edge (set by the surface), with its own corners
@@ -63,6 +64,19 @@ const sides = computed(() => {
     <div class="absolute inset-x-0 bottom-0" :style="sides.bottom"></div>
     <div class="absolute inset-y-0 left-0" :style="sides.left"></div>
     <div class="absolute inset-y-0 right-0" :style="sides.right"></div>
+    <!-- A band of metal around the felt (brass), its outer side seamed in the wood -->
+    <div
+      v-if="look.frame"
+      data-edge-frame
+      class="absolute"
+      :style="{
+        inset: `calc(var(--rim) - ${look.frame.width})`,
+        borderRadius: `calc(${innerRadius} + ${look.frame.width})`,
+        backgroundImage: look.frame.image,
+        backgroundSize: look.frame.size,
+        boxShadow: '0 0 0 1px rgba(20,12,4,.85),inset 0 1px 0 rgba(255,246,214,.55)',
+      }"
+    ></div>
     <div
       class="absolute"
       :style="{ inset: 'var(--rim)', borderRadius: innerRadius, boxShadow: look.lip }"

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EDGES } from '../catalog'
 import { DRAWN_EDGES, EDGE_LOOKS, type Run } from '../edgeLooks'
+import { RAIL_PICTURES } from '../pictures'
 
 /** The layers of a CSS list: its commas outside any parentheses, plus one. */
 function count(css: string): number {
@@ -28,45 +29,19 @@ describe('edge looks', () => {
     expect(Object.keys(EDGE_LOOKS).sort()).toEqual([...DRAWN_EDGES].sort())
   })
 
-  it("keeps today's colours under the textures: the walnut rim of Classic, the black rail of Poker", () => {
-    expect(EDGE_LOOKS.walnut.base).toBe('#33241a')
-    expect(EDGE_LOOKS['black-leather'].base).toBe('#141012')
+  it('lays each texture over its own colour, shown until it is loaded', () => {
     const bases = DRAWN_EDGES.map((id) => EDGE_LOOKS[id].base)
     for (const base of bases) expect(base).toMatch(/^#[0-9a-f]{6}$/)
     expect(new Set(bases).size).toBe(bases.length)
   })
 
-  it('gives each side small drawn tiles, one size per layer, sized to the thickness of the rail', () => {
-    for (const id of DRAWN_EDGES) {
-      const look = EDGE_LOOKS[id]
-      for (const run of RUNS) {
-        const layers = look.layers(run)
-        expect(layers).toContain('data:image/svg+xml')
-        expect(layers).not.toMatch(/\.(webp|png|jpe?g)/)
-        expect(count(look.sizes(run))).toBe(count(layers))
-        expect(look.sizes(run)).toContain('var(--rim)')
-      }
-    }
-  })
-
-  it('runs the grain of the woods along each side: across the top and bottom, down the sides', () => {
-    for (const id of ['walnut', 'oak', 'brass'] as const) {
-      const [ax, ay] = frequencies(EDGE_LOOKS[id].layers('x'))
-      expect(ax).toBeLessThan(ay)
-      const [bx, by] = frequencies(EDGE_LOOKS[id].layers('y'))
-      expect(bx).toBeGreaterThan(by)
-    }
-  })
-
-  it('quilts the leathers: diamonds, their creases, a button at each crossing', () => {
-    for (const id of ['black-leather', 'burgundy-leather'] as const) {
-      for (const run of RUNS) {
-        const svg = decodeURIComponent(EDGE_LOOKS[id].layers(run))
-        expect(svg).toContain('<polygon')
-        expect(svg).toContain('<circle')
-        expect(svg).toContain('radialGradient')
-      }
-    }
+  it("runs the grain of the brass edge's drawn wood along each side: across the top and bottom, down the sides", () => {
+    const [ax, ay] = frequencies(EDGE_LOOKS.brass.layers('x'))
+    expect(ax).toBeLessThan(ay)
+    const [bx, by] = frequencies(EDGE_LOOKS.brass.layers('y'))
+    expect(bx).toBeGreaterThan(by)
+    for (const run of RUNS)
+      expect(count(EDGE_LOOKS.brass.sizes(run))).toBe(count(EDGE_LOOKS.brass.layers(run)))
   })
 
   it('gives every edge its relief: light on the outer arête, a shadow where it steps down to the felt', () => {
@@ -79,12 +54,35 @@ describe('edge looks', () => {
     }
   })
 
-  it('frames the felt in brass: a thin gold line on the inner edge of a dark wood', () => {
-    expect(EDGE_LOOKS.brass.lip).toMatch(/#[def][0-9a-f]{5}/)
-    expect(EDGE_LOOKS.brass.base).not.toBe(EDGE_LOOKS.walnut.base)
-  })
-
   it('gives the same strings every time: the grain is drawn once, the same on every screen', () => {
     for (const id of DRAWN_EDGES) expect(EDGE_LOOKS[id].layers('x')).toBe(EDGE_LOOKS[id].layers('x'))
+  })
+
+  it('shows a pictured rail by its picture along each side, turned for the sides', () => {
+    for (const id of ['walnut', 'oak', 'black-leather', 'burgundy-leather'] as const) {
+      const look = EDGE_LOOKS[id]
+      const picture = RAIL_PICTURES[id]
+      expect(look.base).toBe(picture.base)
+      expect(look.layers('x')).toBe(`url("/${picture.x}")`)
+      expect(look.layers('y')).toBe(`url("/${picture.y}")`)
+      for (const run of RUNS) expect(count(look.sizes(run))).toBe(1)
+      expect(look.sizes('x')).toBe(`calc(var(--rim) * ${picture.tile}) calc(var(--rim) * ${picture.tile})`)
+      expect(look.frame).toBeUndefined()
+    }
+    // A leather tile is four diamonds: one row of them runs along the rail.
+    expect(RAIL_PICTURES['black-leather'].tile).toBe(4)
+  })
+
+  it('pads the leathers and varnishes the woods', () => {
+    expect(EDGE_LOOKS['black-leather'].bevel).toBe(EDGE_LOOKS['burgundy-leather'].bevel)
+    expect(EDGE_LOOKS.walnut.bevel).toBe(EDGE_LOOKS.oak.bevel)
+    expect(EDGE_LOOKS.walnut.bevel).not.toBe(EDGE_LOOKS['black-leather'].bevel)
+  })
+
+  it('frames the felt of the brass edge in pictured brass, around its drawn dark wood', () => {
+    const look = EDGE_LOOKS.brass
+    expect(look.layers('x')).toContain('data:image/svg+xml')
+    expect(look.frame?.image).toBe('url("/decor/edges/brass.webp")')
+    expect(look.lip).toBe(EDGE_LOOKS.walnut.lip)
   })
 })

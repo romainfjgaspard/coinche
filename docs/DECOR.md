@@ -8,7 +8,7 @@ La table prend l'allure que la tablée choisit : cinq réglages indépendants, q
 - **Le jeu de cartes** dessine les faces des 32 cartes : le Classique (dessiné par l'app, le portrait français pour les figures) ou le Présidentiel (32 images).
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, trois ambiances ont un rendu : le **Classique** (la table d'avant le décor, à l'identique), le **Poker** et le **Foyer** ; les **quinze tapis, les six bords et les neuf dos** sont dessinés, plus le dos propre du Poker et celui du Foyer ; **deux jeux de cartes**, le Classique et le Présidentiel. Les quatre autres ambiances existent au catalogue sans rendu, cachées : un décor qui en nomme une s'affiche en Classique. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). **Le décor est un réglage partagé de la table** : n'importe quel joueur assis le choisit, à tout moment, et les quatre écrans le suivent (« Le décor partagé », plus bas) ; l'accueil reste en Classique.
+Aujourd'hui, trois ambiances ont un rendu : le **Classique**, le **Poker** et le **Foyer** ; les **douze tapis, les six bords et les neuf dos** existent, plus le dos propre du Poker et celui du Foyer, **dessinés par l'app ou en images retouchées avec ChatGPT** (« Les images », plus bas) ; **deux jeux de cartes**, le Classique et le Présidentiel. Les quatre autres ambiances existent au catalogue sans rendu, cachées : un décor qui en nomme une s'affiche en Classique. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). **Le décor est un réglage partagé de la table** : n'importe quel joueur assis le choisit, à tout moment, et les quatre écrans le suivent (« Le décor partagé », plus bas) ; l'accueil reste en Classique.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -24,7 +24,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 | Guinguette | `guinguette` | non | aucun | le sien, à dessiner |
 | Chalet | `chalet` | non | aucun | le sien, à dessiner |
 
-- **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or) ; quatre tapis de bar imprimés, `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` ; et six pour rire : `football` (Gazon de foot), `leopard` (Léopard), `starry` (Ciel étoilé), `glucksmann`, `melenchon`, `antifascisti` (Siamo tutti antifascisti) et `antifa-poster` (Affiche antifasciste).
+- **Tapis** : `green` (Vert, par défaut), `burgundy` (Bordeaux), `midnight` (Bleu nuit), `black-gold` (Noir et or) ; quatre tapis de bar imprimés, `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` ; et quatre pour rire : `glucksmann`, `melenchon`, `antifascisti` (Siamo tutti antifascisti) et `antifa-poster` (Affiche antifasciste). Gazon de foot, Léopard et Ciel étoilé (`football`, `leopard`, `starry`) ont quitté le catalogue le 04/12/2026 : un décor enregistré qui en nomme un se lit avec le Vert, comme tout identifiant inconnu.
 - **Bords** : `walnut` (Bois verni, du noyer), `oak` (Bois clair, du chêne), `black-leather` (Cuir noir matelassé), `burgundy-leather` (Cuir bordeaux matelassé), `brass` (Laiton : un fin cadre doré sur un bois sombre), `none` (Sans bord : le tapis jusqu'au bout, coins arrondis).
 - **Jeux de cartes** : `classic` (Classique, par défaut) et `presidentiel` (Présidentiel, avec son dos propre, `marianne`).
 - **Dos** : `matching` (Assorti, par défaut), `red-lattice` (Treillis rouge), `blue-lattice` (Treillis bleu), `art-deco` (Rosace art déco), et cinq pour rire : `table-name` (Au nom de la table), `glucksmann`, `melenchon`, `antifascisti` et `marianne` (le dos du jeu Présidentiel, choisissable avec n'importe quel jeu).
@@ -38,57 +38,51 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 - **le tapis est gardé dans une ambiance sans tapis** (`choice.felt`), mais n'y pose rien (`felt` vaut `null`) : il revient quand on quitte l'ambiance ;
 - **un bord absent ou inconnu** reste « pas de bord choisi » (`choice.edge` vaut `null`) : chaque ambiance à tapis montre alors le sien (`ownEdge` : le noyer au Classique, le cuir noir au Poker) ; **un bord choisi** vaut pour le Classique et le Poker ; dans une ambiance sans tapis, le bord est gardé (`choice.edge`) mais n'y pose rien (`edge` vaut `null`) : le Foyer garde sa table ;
 - **un jeu inconnu, ou absent** (un décor écrit avant les jeux) est le jeu Classique ;
-- **« Au nom de la table » sans table nommée** (partie par code seul) retombe sur « Assorti » ;
+- **« Au nom de la table » sans table nommée** (partie par code seul) écrit « COINCHE » dans son cartouche ;
 - **« Assorti »** devient le dos propre du jeu s'il en a un (`marianne` pour le Présidentiel : le jeu prime sur l'ambiance), sinon le dos propre de l'ambiance quand le catalogue l'a (`ownBack` : le treillis rouge en Classique, `casino` au Poker, `coaster` au Foyer) ; sinon `back` reste `matching`. Les dos propres des ambiances (`AMBIANCE_BACKS`) ne se choisissent pas : un `casino` brut redevient « Assorti ».
 
 Les tests sont dans `src/decor/__tests__/catalog.test.ts`.
 
 ## Les tapis (`src/decor/feltLooks.ts`)
 
-Chaque tapis est une toile (sa couleur, donnée à `--felt-cloth` sur la surface) et des calques posés dessus, en fonds CSS : illustration à plat, ombres douces, grain léger. Les grains (gazon, pelage, voile du ciel, paillettes d'or) sont des filtres SVG (`feTurbulence`, raccordés par `stitchTiles`) dans une petite tuile, une image que le navigateur rastérise une fois et répète : jamais un filtre recalculé sur tout l'écran. Les taches et les étoiles sont tirées au sort avec une graine fixe : les mêmes sur chaque écran.
+Chaque tapis est une toile (sa couleur, donnée à `--felt-cloth` sur la surface) et des calques posés dessus, en fonds CSS. Les quatre tapis unis sont leur image (`FELT_LOOKS`, « Les images ») : une tuile de feutre de 320 px répétée sur la couleur moyenne de l'image. Les autres sont dessinés par l'app, en fonds CSS et en SVG, jamais un filtre recalculé sur tout l'écran.
 
 | Tapis | Toile | Par-dessus |
 | --- | --- | --- |
-| `green` | celle de l'ambiance (`#15583f` en Classique) | le tissage fin d'aujourd'hui, à l'identique |
-| `burgundy`, `midnight` | `#5a1a25`, `#172747` | le même tissage |
-| `black-gold` | `#14130f` | le tissage, un reflet doré, des paillettes d'or (grain) |
-| `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` | `#1d6a41`, `#681c29`, `#1c3b74`, `#181817` | le tissage, et l'impression d'un tapis de coinche de café, dans l'encre du tapis (`BarMatPrint.vue`) : double filet, les quatre couleurs aux coins, un médaillon « COINCHE », « BELOTE · REBELOTE » au centre ; sans marque |
-| `football` | `#2c7436` | l'herbe (grain), les bandes de tonte, les lignes du terrain (`FootballPitch.vue`) |
-| `leopard` | `#74501f` | le pelage (grain), des rosettes et des taches sur deux tuiles de tailles différentes, un assombrissement des bords |
-| `starry` | `#0c1733` | un voile (grain), une voie lactée, trois champs d'étoiles sur des tuiles de tailles premières entre elles |
+| `green`, `burgundy`, `midnight`, `black-gold` | `#005d26`, `#49130f`, `#0d203c`, `#0c130a` (la couleur moyenne de l'image) | l'image du feutre (`public/decor/felts/`) |
+| `bar-green`, `bar-burgundy`, `bar-blue`, `bar-black` | `#1d6a41`, `#681c29`, `#1c3b74`, `#181817` | le tissage, et l'impression d'un tapis de coinche de café, dans l'encre du tapis (`BarMatPrint.vue`) : double filet et les quatre couleurs aux coins, dessinés ; au centre le médaillon « COINCHE », « BELOTE · REBELOTE », une image (`public/decor/felts/*-medallion.webp`, portée par le tapis dans `markings`) ; sans marque |
 | `glucksmann`, `melenchon` | `#262a44`, `#37202c` | un papier peint de portraits : une tuile de deux visages en médaillon (`public/portraits/*-tile.webp`, crédits dans `public/portraits/LICENCE.md`), un filet clair autour de chaque visage, un voile sombre pour que cartes et textes se lisent |
 
-Le tapis `antifascisti` est dessiné par l'app (`slogan`, SVG) : un poing levé, un trait, « Siamo tutti », « ANTIFASCISTI ! » en lettres de machine à écrire (la police à chasse fixe du système), un trait, en blanc cassé sur une toile noire, posé une seule fois au centre (80 % de la largeur sur téléphone, où le second mot se coupe en « ANTIFA- / SCISTI ! », 56 % de la hauteur ailleurs, pour dégager les blocs à côté du pli). Le tapis `antifa-poster` pose l'affiche du dos « Siamo tutti antifascisti » (le poing qui serre le serpent) comme une feuille au centre (62 % de la largeur sur téléphone, 84 % de la hauteur ailleurs), sur le bleu profond de la photo d'où elle vient (`#0d4257`) : la feuille est blanche, mais les noms et les annonces autour de la table restent sur du sombre. Les portraits et les affiches sont les seules images du décor : le navigateur ne charge leur fichier (une dizaine de ko) que quand le tapis est affiché. Le médaillon du tapis de bar garde sa forme ronde, à la taille du petit côté de la surface. Sur la table du PC, dont les blocs (contrat, dernier pli, plis) se posent près des coins du tapis, le double filet longe le bord, arrondi comme lui, à la place de la couture pointillée, et les quatre couleurs se posent sur le filet des petits côtés : rien d'imprimé ne passe sous un bloc. Le terrain de foot suit la surface : debout sur le téléphone (`portrait`), couché sur le PC, le salon et les vignettes (`landscape`). Une ambiance sans tapis pose sa propre surface (le vieux bois du Foyer), ou le Vert en attendant la sienne. Les tests (`feltLooks.test.ts`) gardent le Vert identique à celui d'aujourd'hui.
+Le tapis `antifascisti` est dessiné par l'app (`slogan`, SVG) : un poing levé, un trait, « Siamo tutti », « ANTIFASCISTI ! » en lettres de machine à écrire (la police à chasse fixe du système), un trait, en blanc cassé sur une toile noire, posé une seule fois au centre (80 % de la largeur sur téléphone, où le second mot se coupe en « ANTIFA- / SCISTI ! », 56 % de la hauteur ailleurs, pour dégager les blocs à côté du pli). Le tapis `antifa-poster` pose l'affiche du dos « Siamo tutti antifascisti » (le poing qui serre le serpent) comme une feuille au centre (62 % de la largeur sur téléphone, 84 % de la hauteur ailleurs), sur le bleu profond de la photo d'où elle vient (`#0d4257`) : la feuille est blanche, mais les noms et les annonces autour de la table restent sur du sombre. Le navigateur ne charge le fichier d'un portrait ou d'une affiche (une dizaine de ko) que quand le tapis est affiché. Le médaillon du tapis de bar garde sa forme ronde, à la taille du petit côté de la surface. Sur la table du PC, dont les blocs (contrat, dernier pli, plis) se posent près des coins du tapis, le double filet longe le bord, arrondi comme lui, à la place de la couture pointillée, et les quatre couleurs se posent sur le filet des petits côtés : rien d'imprimé ne passe sous un bloc. Une ambiance sans tapis pose sa propre surface (le vieux bois du Foyer), ou le Vert en attendant la sienne.
 
 ## Les bords (`src/decor/edgeLooks.ts`, `TableEdge.vue`)
 
-Le bord est le rail qui court autour du tapis, dessiné par l'app. `TableEdge` le pose en quatre côtés coupés en onglet dans les coins, comme un cadre (la coupe passe à 45° dans l'arrondi), chacun peint de petites tuiles SVG qui courent le long du côté, une épaisseur de rail de haut (`--rim`, donnée par la surface), rastérisées une fois et répétées : jamais un filtre recalculé sur l'écran. Chaque côté a la couleur du rail sous ses tuiles, pour cacher celui qu'il chevauche à l'onglet.
+Le bord est le rail qui court autour du tapis. `TableEdge` le pose en quatre côtés coupés en onglet dans les coins, comme un cadre (la coupe passe à 45° dans l'arrondi), chacun peint de tuiles qui courent le long du côté (`--rim`, l'épaisseur du rail, est donnée par la surface). Les rails sont des images (`EDGE_LOOKS`, « Les images ») : leur tuile pour le haut et le bas, et la même tournée d'un quart pour les côtés : le fil court le long de chaque côté ; une tuile de bois fait huit rails de côté, une tuile de cuir quatre, si bien qu'un rang de losanges, boutons aux croisements, court le long du rail. Le bois sombre du Laiton est dessiné : de petites tuiles SVG d'une épaisseur de rail, un bruit fractal étiré le long du côté, rastérisées une fois et répétées, jamais un filtre recalculé sur l'écran. Chaque côté a la couleur du rail sous ses tuiles, pour cacher celui qu'il chevauche à l'onglet.
 
-| Bord | Couleur | Texture |
-| --- | --- | --- |
-| `walnut` | `#33241a` (le rebord d'aujourd'hui) | un bruit fractal étiré le long du côté : des veinures sombres sur un fil plus clair |
-| `oak` | `#a07a4b` | le même fil, en clair |
-| `black-leather` | `#141012` (le rail du Poker d'aujourd'hui) | le capitonnage : un rang de losanges rembourrés (plus clairs au cœur), leurs plis, un bouton à chaque croisement, sur un grain de cuir fin |
-| `burgundy-leather` | `#5c1823` | le même capitonnage |
-| `brass` | `#1e140e` | un bois sombre, et un fin cadre de laiton contre le tapis |
+| Bord | Ce qui se voit |
+| --- | --- |
+| `walnut` | le noyer foncé, veiné, en image (`#431f0c` dessous) |
+| `oak` | le chêne clair, en image (`#cc8d4c`) |
+| `black-leather` | le cuir noir capitonné, en image (`#1f1f1f`), sa dominante verte retirée à la conversion |
+| `burgundy-leather` | le cuir bordeaux capitonné, en image (`#44131d`) |
+| `brass` | le cadre de laiton brossé en image, une bande de 0,3 rail contre le tapis (`data-edge-frame`), sur un bois sombre dessiné (`#1e140e`) |
 
-**Le relief** : sur tout le rail, des ombres intérieures qui suivent ses coins arrondis (`bevel`) : la lumière sur l'arête extérieure, le vernis qui l'attrape (les bois), le rail qui s'arrondit vers ses bords (plus profond pour les cuirs rembourrés) ; à la frontière du tapis, la marche qui descend vers lui (`lip`, des ombres portées par le bord du tapis, vers l'extérieur, sur le rail) ; le laiton y ajoute son cadre doré (une ligne claire, le corps du métal, un joint sombre dans le bois). Le liseré doré et la couture restent sur le tapis.
+**Le relief** : sur tout le rail, des ombres intérieures qui suivent ses coins arrondis (`bevel`) : la lumière sur l'arête extérieure, le vernis qui l'attrape (les bois), le rail qui s'arrondit vers ses bords (plus profond pour les cuirs rembourrés) ; à la frontière du tapis, la marche qui descend vers lui (`lip`, des ombres portées par le bord du tapis, vers l'extérieur, sur le rail) ; le laiton y ajoute son cadre doré, une bande de laiton brossé en image. Le liseré doré et la couture restent sur le tapis.
 
-**L'épaisseur** : sur PC, celle d'aujourd'hui (`L.rim`, 16 u) ; le rail est peint sur une bordure transparente de cette épaisseur : le tapis, ce qui y est imprimé et les blocs posés près de ses coins ne bougent pas, quel que soit le bord. Sur téléphone, où le tapis allait bord à bord, un rail fin de 12 px encadre le tapis, arrondi de 12 px à l'intérieur ; le tapis, peint depuis le coin de la surface comme avant, garde son motif à la même place, et ce qui y est imprimé (terrain de foot, tapis de bar, ovale du casino) reste dedans. Sur l'aperçu du salon, 7 px.
+**L'épaisseur** : sur PC, celle d'aujourd'hui (`L.rim`, 16 u) ; le rail est peint sur une bordure transparente de cette épaisseur : le tapis, ce qui y est imprimé et les blocs posés près de ses coins ne bougent pas, quel que soit le bord. Sur téléphone, où le tapis allait bord à bord, un rail fin de 12 px encadre le tapis, arrondi de 12 px à l'intérieur ; le tapis, peint depuis le coin de la surface comme avant, garde son motif à la même place, et ce qui y est imprimé (tapis de bar, ovale du casino) reste dedans. Sur l'aperçu du salon, 7 px.
 
 **Sans bord** (`none`) : le tapis va jusqu'au bout de la table, coins arrondis, son liseré au bord ; sur téléphone, la surface d'avant le bord. **Le Foyer**, qui n'a pas de bord, garde le rebord uni d'aujourd'hui (`--color-rim`). Les tests sont dans `src/decor/__tests__/edgeLooks.test.ts`.
 
 ## Les dos (`CardBack.vue`, `CardBackArt.vue`)
 
-Les deux treillis (rouge et bleu) sont tissés en CSS ; le treillis rouge est celui d'aujourd'hui, à l'identique. Les autres sont dessinés en SVG sur une carte de 100 × 144, mise à la taille du dos, en formes pleines et traits épais, pour se lire sur les plus petits dos (ceux des adversaires sur téléphone, 30 px de large). Couchée dans la pile d'un joueur de côté, la carte tourne d'un quart, le haut vers le centre de la table : une image regarde le milieu des deux côtés (`sideBackTurn.ts`).
+**Les deux treillis** (rouge, le dos par défaut, et bleu) sont dessinés : tissés en CSS, des filets crème sur un fond plein, qui se lisent de loin sur les plus petits dos (ceux des adversaires sur téléphone, 30 px de large). Leur version retouchée par ChatGPT, un treillis fin sur crème, se lisait à cette taille comme une carte rose presque unie : écartée au tour 7.
 
-- **Rosette art déco** : noir et or, un soleil entre deux éventails.
-- **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, l'enculette), le dos assorti.
-- **Casino** (le dos propre du Poker, dans son kit) : rouge profond, bord crème, un semis de losanges, un ovale aux quatre couleurs.
-- **Sous-bock** (le dos propre du Foyer, dans son kit) : carton crème, bord rouge, un disque rouge à la chope, dans les deux sens.
+**Tous les autres dos sont des images**, montrées par `CardBackArt` sur une carte de 100 × 144 mise à la taille du dos, sur leur couleur moyenne tant que l'image n'est pas là :
+
+- les dos retouchés par ChatGPT (« Les images »), déjà coupés à la carte : la **rosace art déco** ; **« Au nom de la table »**, le nom écrit par l'app en or dans le cartouche de l'image, une seule fois, au milieu (le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus, `tableNameLines`, `src/decor/tableNameBack.ts`, testé ; sans nom, une partie par code seul, la plupart, « COINCHE ») ; le **casino**, dos propre du Poker, et le **sous-bock**, dos propre du Foyer ;
 - **Glucksmann**, **Mélenchon**, **Siamo tutti antifascisti**, **Marianne** : la photo, l'affiche ou le dessin entier, coupée aux proportions de la carte (`public/portraits/*-card.webp`, crédits dans `public/portraits/LICENCE.md`).
 
-Le téléphone ne montre que la moitié des dos adverses (ceux du partenaire sous le bandeau, les autres hors du bord) : le nom est imprimé dans chaque moitié, comme sur un jeu réversible.
+Couchée dans la pile d'un joueur de côté, la carte tourne d'un quart, le haut vers le centre de la table : une image regarde le milieu des deux côtés (`sideBackTurn.ts`).
 
 `CardBack` prend le dos du décor affiché, ou celui qu'on lui donne (`back`, et `tableName` pour le nom imprimé) : la vitrine s'en sert pour ses vignettes, le sélecteur s'en servira. `TableSurface` prend de même un `felt`, et sa forme `swatch` remplit sa boîte.
 
@@ -107,11 +101,40 @@ Le jeu **Classique** est dessiné par l'app : les pointes et les index en vector
 - **`PlayingCard`** prend le jeu du décor affiché, ou celui qu'on lui donne (`deck`, pour les vignettes du panneau). Une carte d'un jeu en images est son image entière, sur le papier du jeu (`DECK_PAPER`) ; en vignette (moins de 44 px, le dernier pli sur téléphone), une carte à points reprend la mini-carte de l'app (le rang en grand), sur le même papier, car les index de l'image ne s'y liraient pas ; une figure garde son image, comme dans le jeu Classique.
 - **Ajouter un jeu** : ses 32 images au format ci-dessus, une ligne dans `DECKS` (et son dos propre dans `BACKS` s'il en a un), son papier dans `DECK_PAPER`. Les règles n'ont pas à changer : l'identifiant est vérifié par motif.
 
+## Les images (`src/decor/pictures.ts`, `public/decor/`)
+
+Le 04/12/2026, Romain a fait retoucher une partie du décor par ChatGPT ; ces images ont remplacé le dessin de leur pièce, **Classique par défaut compris** (le Vert, le noyer), validées pièce par pièce au tour 7 : les deux treillis gardent leur dessin, toutes les autres pièces sont leur image, sans dessin de secours. Origine et contenu : `public/decor/LICENCE.md`.
+
+- **Où** : `public/decor/`, un dossier par sorte : `felts/` (les quatre tapis unis, les médaillons des tapis de bar), `edges/` (les rails, `-x` et `-y`, et le laiton du cadre), `backs/`, `chips/`, `foyer/`.
+- **Qui les montre** : `pictures.ts` dit, pièce par pièce, quelle image elle est (`FELT_PICTURES`, `MEDALLIONS`, `RAIL_PICTURES`, `BRASS_FRAME`, `BACK_PICTURES`, `CHIP_PICTURES`, `FOYER_PICTURES`). `picturesOf(décor)` liste ce qu'une table affiche (testé).
+- **Chargées à la demande, jamais blanches** : le magasin `decor` précharge et décode les images du décor dès qu'il est choisi (`preloadPictures`, `src/decor/preload.ts`, comme les cartes d'un jeu en images) ; le kit du Poker ou du Foyer n'arrive qu'avec les images de ses objets (2,5 s au plus d'attente) : un jeton ou un demi ne s'affiche jamais vide. En attendant son image, un tapis, un rail ou un dos montre sa couleur moyenne.
+- **Ce qui reste dessiné** : le relief des bords (`bevel`, `lip`), le bois sombre du bord Laiton, le double filet et les couleurs aux coins des tapis de bar, le liseré crème et l'arrondi des dos, l'empilement des jetons, le pot et ses mouvements, le sous-bock des demis, la mousse qui déborde, les mégots, la cigarette et sa fumée, la craie de l'ardoise ; et tout ce qui n'a pas d'image : les tapis portrait et antifascistes, les deux treillis, les dos Glucksmann, Mélenchon, antifascisti et Marianne (déjà des images), le bord « Sans bord », le vieux bois du Foyer, le bouton « D ».
+
+**La conversion** : `scripts/decor-images.sh <dossier des originaux>` (ffmpeg) refait tout `public/decor/` depuis les originaux de Romain (le dossier `images_ameliorées` de son vault, qu'il ne modifie pas) :
+
+- les textures (tapis, rails) sont rendues raccordables : les variations lentes de lumière aplanies (l'image moins son flou, pris sur l'image répétée trois fois trois pour que le flou boucle), puis chaque couture fondue avec l'image décalée de moitié (les cuirs, dont les losanges se répètent déjà exactement, ne sont qu'aplanis) ; un rail a sa copie tournée d'un quart ;
+- tout est mis à deux fois sa taille d'affichage, en WebP : tapis 640 px (tuile de 320), rails 384 px (bois) et 256 px (cuirs, laiton), médaillons 512 px, dos 200 × 288 (les proportions de la carte), demis 192 px de large, ardoise 560, cendrier 400 ; les jetons restent les SVG de ChatGPT ;
+- le demi plein est recalé sur le vide (agrandi de 3,5 %, ajusté sur leurs contours), puis les deux coupés à la même boîte.
+
+**Le poids** (octets, mesuré le 04/12/2026) :
+
+| Pièce | Poids |
+| --- | --- |
+| tapis Vert, Bordeaux, Bleu nuit, Noir et or | 15 414, 6 990, 4 374, 5 720 |
+| médaillons des tapis de bar (chacun) | 43 744 à 44 372 |
+| rails noyer, chêne, cuir noir, cuir bordeaux (`-x` + `-y`) | 12 226, 30 756, 13 874, 11 880 |
+| laiton du cadre | 3 830 |
+| dos art déco, au nom de la table, casino, sous-bock | 15 582, 3 146, 13 044, 18 216 |
+| jetons 10, 50, 100, 500 (SVG) | 3 854, 4 290, 4 546, 4 982 |
+| demi plein, demi vide, ardoise, cendrier | 11 606, 14 308, 23 152, 20 558 |
+
+Le **Classique par défaut** charge 27 640 octets d'images (le Vert, le noyer ; son treillis rouge est dessiné), une fois, puis le navigateur les garde ; le Poker ajoute 17,7 ko de jetons, le Foyer 69,6 ko d'objets. **En tout**, 419 ko d'images, dont une table n'affiche jamais que quelques-unes. Le code ne grossit presque pas : le paquet principal reste à 354,5 ko compressés, le Poker passe de 3,3 à 3,5 ko, le Foyer de 5,4 à 6,2 ko.
+
 ## Le magasin `decor` (`src/stores/decor.ts`)
 
-Il fournit le décor affiché, `shown` (le résultat de la résolution), à partir d'un décor brut, `chosen` : rien par défaut, donc le Classique. `impose(brut)` le remplace : l'écoute du décor de la table le fait à chaque changement (magasin `tableDecor`, plus bas), la vitrine une fois pour sa scène. La table nommée vient de la session (`session.tableName`).
+Il fournit le décor affiché, `shown` (le résultat de la résolution), à partir d'un décor brut, `chosen` : rien par défaut, donc le Classique. La résolution ne dépend que du décor brut. `impose(brut)` le remplace : l'écoute du décor de la table le fait à chaque changement (magasin `tableDecor`, plus bas), la vitrine une fois pour sa scène.
 
-Il marque la racine de la page avec l'ambiance : `<html data-ambiance="classic">`, et écrit le thème de l'ambiance (une feuille `<style id="ambiance-theme">`, tirée de `themes.ts` ; aucune en Classique). Il charge à la demande **le kit de l'ambiance** (`kit`, `src/decor/ambiances/`) : ses objets, son dos, sa surface et la forme de sa table ; `null` en Classique et tant que le kit arrive. Il est lancé une fois, dans `App.vue` (et dans la vitrine).
+Il marque la racine de la page avec l'ambiance : `<html data-ambiance="classic">`, et écrit le thème de l'ambiance (une feuille `<style id="ambiance-theme">`, tirée de `themes.ts` ; aucune en Classique). Il charge à la demande **le kit de l'ambiance** (`kit`, `src/decor/ambiances/`) : ses objets, son dos, sa surface et la forme de sa table ; `null` en Classique et tant que le kit arrive. Il précharge les images du décor affiché (« Les images »). Il est lancé une fois, dans `App.vue` (et dans la vitrine).
 
 ## Le décor partagé (`src/firebase/decor.ts`, `src/stores/tableDecor.ts`)
 
@@ -140,8 +163,8 @@ Cinq champs, le bord et le jeu, rien d'autre : `ambiance`, `felt`, `edge`, `deck
 
 - **Dans le bandeau de la table** : un pinceau sur téléphone, à côté de « ? » (`DecorButton`, `look="icon"`), le mot « Décor » sur PC, à côté de Règles. Pour que le bandeau du téléphone tienne à 360 px, « Stats » y est devenu une icône (des barres), comme la pause et les règles avant lui, et les écarts se sont resserrés d'un cran (décision de Romain, 03/12/2026) ; de même « Scores » sur la table de l'enculette au téléphone. Au-delà de 999 points, le bandeau de la coinche dépasse de 10 px à 360 px, comme avant le décor.
 - **Au salon** : un bloc « Décor » à côté du blitz, qui montre l'ambiance en place (`look="block"`) ; le pinceau dans l'en-tête du salon de l'enculette et sur sa table.
-- **Le panneau** (`DecorPanel`, une `ModalDialog` au voile léger, pour voir le choix derrière) : cinq rangées de vignettes, l'ambiance (Classique, Poker, Foyer : les seules dessinées), le tapis (grisé dans une ambiance qui est sa propre surface, le choix gardé), le bord (six vignettes, un coin de table avec son bord sur le tapis choisi, `TableSurface` en forme `corner` ; grisé au Foyer ; sans bord choisi, celui de l'ambiance est entouré), les cartes (trois figures de chaque jeu en éventail), le dos (« Au nom de la table » grisé sans table nommée) ; chaque choix s'applique tout de suite, chez tous ; seul un anneau change autour de la vignette choisie, les titres tiennent sur une ligne : rien ne bouge dans le panneau. Dessous, « Sur cet appareil », les deux interrupteurs de son (« Coups », « Ambiance »), propres à l'appareil.
-- **La mention** (`DecorMention`, dans `App.vue`) : « Roux a choisi le Foyer » (ou « le tapis Léopard », « le bord Bois clair », « la table sans bord », « le dos Treillis bleu »), quatre secondes, en surimpression sous le bandeau, chez les autres seulement, sans capter de clic ; un choix plus récent la remplace. Ce qui est déjà là à l'arrivée d'un écran n'est pas une nouvelle : seul un changement vu après la première réponse du serveur se dit. Le calcul (`mentionOf`, `nextChoice`) est pur et testé (`src/decor/shared.ts`).
+- **Le panneau** (`DecorPanel`, une `ModalDialog` au voile léger, pour voir le choix derrière) : cinq rangées de vignettes, l'ambiance (Classique, Poker, Foyer : les seules dessinées), le tapis (grisé dans une ambiance qui est sa propre surface, le choix gardé), le bord (six vignettes, un coin de table avec son bord sur le tapis choisi, `TableSurface` en forme `corner` ; grisé au Foyer ; sans bord choisi, celui de l'ambiance est entouré), les cartes (trois figures de chaque jeu en éventail), le dos ; chaque choix s'applique tout de suite, chez tous ; seul un anneau change autour de la vignette choisie, les titres tiennent sur une ligne : rien ne bouge dans le panneau. Dessous, « Sur cet appareil », les deux interrupteurs de son (« Coups », « Ambiance »), propres à l'appareil.
+- **La mention** (`DecorMention`, dans `App.vue`) : « Roux a choisi le Foyer » (ou « le tapis Bordeaux », « le bord Bois clair », « la table sans bord », « le dos Treillis bleu »), quatre secondes, en surimpression sous le bandeau, chez les autres seulement, sans capter de clic ; un choix plus récent la remplace. Ce qui est déjà là à l'arrivée d'un écran n'est pas une nouvelle : seul un changement vu après la première réponse du serveur se dit. Le calcul (`mentionOf`, `nextChoice`) est pur et testé (`src/decor/shared.ts`).
 - **Dans la vitrine**, qui n'écoute rien, un choix du panneau ne change que le décor de son écran.
 
 **Le parcours réel** (`npm run test:decor`, `tests/decor-live.mjs` ; émulateur et `npm run dev:emu`) joue une partie à une table nommée, Benel avec deux bots contre Roux : l'accueil en Classique, le choix au salon vu chez l'autre avec la mention, un changement d'ambiance puis de bord en pleine donne sans que rien ne bouge chez l'autre, la coinche d'un bot qui frappe la table sans bouger la main ni les boutons (mesuré image par image), « Rejouer » qui garde le décor sans clignoter, la table nommée, le salon basculé en enculette, l'enculette à trois, le retour à l'accueil en Classique, une partie créée à la table qui part de son décor et une partie par code seul en Classique.
@@ -185,13 +208,13 @@ Le seul endroit qui dessine la table, aux quatre places qui la montrent :
 
 Elle se dessine en premier dans sa table : tout ce qui est posé ensuite (cartes, noms, boutons) reste au-dessus. À l'intérieur, au-dessus du tapis et sous les cartes, **le calque des objets de l'ambiance** (`data-testid="ambiance-objects"`), qui ne capte aucun clic ; il est vide en Classique. Le grain du tapis est un tissage fin de deux dégradés.
 
-**Le dos des cartes** (`CardBack.vue`) prend le dos du décor affiché ; le dos propre d'une ambiance se dessine par son kit (`Back`, sur le fond `backBase`) ; « Assorti » dans une ambiance dont le dos n'est pas encore dessiné montre le treillis rouge.
+**Le dos des cartes** (`CardBack.vue`) prend le dos du décor affiché ; le dos propre d'une ambiance est une image (le casino, le sous-bock) ; « Assorti » dans une ambiance qui n'a pas de dos propre montre le treillis rouge.
 
 **La forme de la table** vient du kit (`table`) : au Poker, l'ovale de casino, coins arrondis à 160 u sur PC, un filet or plein à 20 u du rebord, un ovale imprimé sur le téléphone ; les blocs proches des coins (contrat, historique, dernier pli, plis, atout de l'enculette) rentrent de `blockInset` (100 u) pour rester dans le filet, arrondi compris. L'ovale porte tous les tapis, impressions de bar et images comprises ; un tapis de bar garde son propre filet.
 
 ## Les ambiances et leurs objets (`src/decor/ambiances/`)
 
-Chaque ambiance dessinée est **un kit chargé à la demande** (`KIT_LOADERS`, un import dynamique par ambiance) : ses objets (`Objects`, un composant Vue), son dos (`Back`), sa surface (`surface`, un `FeltLook`, s'il n'a pas de tapis) et la forme de sa table (`table`). Le Classique n'a pas de kit. Poids construit : Poker 7,0 ko de JS et 0,4 ko de CSS, Foyer 11,1 ko et 0,5 ko ; le paquet principal prend 11,5 ko (thèmes, calculs, branchements).
+Chaque ambiance dessinée est **un kit chargé à la demande** (`KIT_LOADERS`, un import dynamique par ambiance) : ses objets (`Objects`, un composant Vue), sa surface (`surface`, un `FeltLook`, s'il n'a pas de tapis) et la forme de sa table (`table`). Le Classique n'a pas de kit. Poids construit : Poker 7,0 ko de JS et 0,4 ko de CSS, Foyer 11,1 ko et 0,5 ko ; le paquet principal prend 11,5 ko (thèmes, calculs, branchements).
 
 **Ce que voient les objets** (`src/decor/tableScene.ts`, pur, testé) : chaque table construit une scène, `{ spots, facts }`, et la donne à `TableSurface` (`scene`), qui monte les objets du kit dans son calque.
 
@@ -203,7 +226,7 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 
 **Poker** (`ambiances/poker/`, calculs dans `src/decor/poker.ts`, testés) :
 
-- le score de chaque camp en piles de jetons (`chipStacks` : 500 violet, 100 noir, 50 rouge, 10 bleu, arrondi à la dizaine du dessous), le chiffre au-dessus, en or pour Nous, en bleu pour Eux, en ivoire à l'enculette ;
+- le score de chaque camp en piles de jetons (`chipStacks` : 500 violet, 100 noir, 50 rouge, 10 bleu, arrondi à la dizaine du dessous), chaque jeton l'image de sa valeur (le style « Club », `public/decor/chips/*.svg`), posée une épaisseur de jeton au-dessus du précédent (`ChipPile`), le chiffre au-dessus, en or pour Nous, en bleu pour Eux, en ivoire à l'enculette ;
 - le pot de la mise (`stakeOf`, `potPiles`) posé quand le contrat tombe, une pile par mise : deux à la coinche, quatre à la surcoinche, les nouvelles tombant après les premières ; le chiffre de la mise et une pastille rouge ×2 ou ×4 ;
 - la donne comptée, le pot glisse vers le camp qui marque (1,1 s), les piles prennent leur nouveau total quand il arrive ; sans mouvement, il s'efface ;
 - le bouton « D » du donneur, blanc cerclé de noir (`DealerChip.vue`) ;
@@ -212,9 +235,9 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 **Foyer** (`ambiances/foyer/`, calculs dans `src/decor/foyer.ts`, testés) :
 
 - la surface : vieux bois de planches, fibres, traces de verres, halo chaud de suspension (`surface.ts`) ;
-- un demi sur son sous-bock devant chaque joueur, qui baisse à chaque donne, chacun à son rythme, jusqu'à un fond (`beerLevel`), plein à la partie suivante ;
-- le cendrier, un mégot de plus par donne jusqu'à douze (`buttCount`), une cigarette qui fume (fumée coupée par `prefers-reduced-motion`) ;
-- le score à la craie sur une ardoise, Nous et Eux dans leurs couleurs ;
+- un demi sur son sous-bock devant chaque joueur, une fois et demie plus grand sur PC que sur téléphone (celui d'en face un peu moins, coincé entre l'historique des enchères et leur panneau), qui baisse à chaque donne, chacun à son rythme, jusqu'à un fond (`beerLevel`), plein à la partie suivante ; le verre est en images : le demi plein posé sur le demi vide (même cadrage), découpé au niveau de la bière, et sa mousse, tirée du plein, descendue sur la bière, rétrécie au verre, qui se resserre vers le pied, et amincie à mesure qu'il se vide (`beerCut`, `src/decor/pictures.ts`, testé) ; le sous-bock reste dessiné ; à la frappe, le verre entier tangue ;
+- le cendrier, une image (deux mégots y sont déjà), large d'un demi et demi environ, un mégot dessiné de plus par donne jusqu'à douze (`buttCount`), une cigarette dessinée qui fume dans l'encoche de droite (fumée coupée par `prefers-reduced-motion`) ;
+- le score à la craie sur une ardoise (une image, ses proportions fixes ; trois lignes plus petites à l'enculette), Nous et Eux dans leurs couleurs ;
 - la table réagit au jeu (`glassOf`, testé) : le preneur qui chute vide son demi d'un coup au décompte (il est resservi à la donne suivante), et en fin de partie les perdants paient leur tournée, les demis des gagnants remplis à ras bord, la mousse qui déborde (à l'enculette aussi, pour chacun de ses gagnants).
 
 **Le placement se vérifie** avec `npm run test:objets` (`tests/decor-objets.mjs`) : pour chaque ambiance, chaque moment, la coinche et l'enculette, en 390 × 844, 360 × 640, 1920 × 1080, 1366 × 768, 1536 × 864 et 2560 × 1440, aucun objet (`[data-ambiance-object]`) sous une carte, une place du pli (`[data-trick-spot]`, en développement seulement), un bouton ou un texte, ni hors de l'écran ; un panneau posé sur la table (`[data-overlay]`) peut cacher un objet entier, jamais à moitié ; et rien ne bouge quand une carte est jouée. Sur PC, rien de ce qui est posé sur le tapis (textes, boutons, cartes) ne croise le filet imprimé (`[data-table-line]` : la couture, le filet d'un tapis de bar, celui du casino), droit ou arrondi : une table aux coins plus ronds doit rentrer ses blocs. `FELTS` essaie des tapis tour à tour, `DUMP=1` liste ce que chaque écran garde libre.
@@ -271,14 +294,14 @@ Les parties figées (`src/showcase/scenes.ts`, testées) se construisent avec le
 
 - `OUT_DIR` : le dossier des captures (`captures/` par défaut) ;
 - `AMBIANCES` : les ambiances, séparées par des virgules (`classic` par défaut) ;
-- `FELTS`, `EDGES`, `BACKS` : des tapis, des bords et des dos, séparés par des virgules, capturés tour à tour (`FELT`, `EDGE`, `BACK` : un seul) ; ils s'ajoutent au nom du fichier après l'ambiance (`classic-leopard-play-tel.png`, `classic-green-oak-play-pc.png`) ;
+- `FELTS`, `EDGES`, `BACKS` : des tapis, des bords et des dos, séparés par des virgules, capturés tour à tour (`FELT`, `EDGE`, `BACK` : un seul) ; ils s'ajoutent au nom du fichier après l'ambiance (`classic-burgundy-play-tel.png`, `classic-green-oak-play-pc.png`) ;
 - `PHONE_RIM` : le rail du téléphone à cette épaisseur, en pixels, au lieu de la sienne (un choix à peser ; `-rim<N>` dans le nom) ;
 - `PANEL=1` : le panneau du décor ouvert sur chaque table (`…-panel-<taille>.png`) ;
 - `MOMENTS`, `TABLES` (`coinche`, `enculette`), `SIZES` (`tel`, `pc`, et `tel360`, le téléphone à 360 × 740, pris seulement quand on le nomme) : ne garder que ceux-là ;
 - `CATALOGUE=1` ajoute la page du catalogue (`catalogue-<tel|pc>.png`, la page entière), `CATALOGUE=only` la prend seule ;
 - `STRIKES=coinche,surcoinche` ajoute la frappe arrêtée juste après son impact (le second, pour la surcoinche) : `<ambiance>-<coinche|surcoinche>-impact-<tel|pc>.png` ; toutes les animations de la page sont arrêtées, celles de la frappe à cet instant, les autres à leur début : la capture est la même à chaque passage.
 
-Les captures sont **déterministes** : deux passages sur le même code donnent les mêmes fichiers. Pour prouver qu'un changement ne touche pas au rendu, capturer avant et après, puis comparer les `sha256sum` des deux dossiers. La version en ligne se compare de même avec `npm run test:apercu` (émulateur, `npm run seed:stats`, `npm run dev:emu`), dont les captures de « Toutes les parties » sont stables d'un passage à l'autre, sauf Parties ; la partie en cours, tirée au hasard, change toujours.
+Avant chaque capture, le script attend toutes les images du décor (les `<img>`, et les fonds CSS et les `<image>` SVG, décodés une fois de plus), puis fait repeindre toute la page : Chromium ne sait une image opaque qu'une fois décodée, et peint ou non la couleur dessous selon le cas, ce qui change les pixels adoucis d'un bord arrondi (le rail, les coins du tapis) d'un passage à l'autre. Les captures sont **déterministes** : deux passages sur le même code donnent les mêmes fichiers. Pour prouver qu'un changement ne touche pas au rendu, capturer avant et après, puis comparer les `sha256sum` des deux dossiers. La version en ligne se compare de même avec `npm run test:apercu` (émulateur, `npm run seed:stats`, `npm run dev:emu`), dont les captures de « Toutes les parties » sont stables d'un passage à l'autre, sauf Parties ; la partie en cours, tirée au hasard, change toujours.
 
 **Les vidéos** des mouvements : `npm run test:videos` (`tests/decor-videos.mjs`) enregistre en WebM, sur téléphone et PC, la coinche et la surcoinche qui tapent la table dans chaque ambiance (`classic-coinche`, `poker-surcoinche`…, vues arriver par le détecteur de la table), le pot qui glisse (`poker-deal-end`), le demi qui baisse entre deux donnes (`foyer-next-deal`), le demi du preneur vidé à la chute (`foyer-fall`), la tournée des perdants (`foyer-game-end`, `foyer-enculette-game-end`) ; `OUT_DIR`, `CLIPS`, `SIZES`, et `REDUCED=1` pour les voir comme un appareil qui demande moins d'animations (fichiers en `-reduit`).
 

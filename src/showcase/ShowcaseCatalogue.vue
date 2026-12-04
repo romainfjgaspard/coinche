@@ -22,7 +22,7 @@ const RAILS = [
 const NAMES = [
   { name: 'les-potes-du-jeudi', label: 'nom en deux lignes' },
   { name: 'a-la-belle-coinche-du-vendredi-soir', label: 'nom le plus long' },
-  { name: null, label: 'sans table nommée : le dos assorti' },
+  { name: 'potes', label: 'à la table « potes »' },
 ]
 </script>
 
@@ -78,7 +78,7 @@ const NAMES = [
         </p>
         <p class="font-mono text-[11px] text-dusk">
           {{ back.id }}<template v-if="back.id === 'matching'"> · le treillis rouge en Classique</template
-          ><template v-if="back.id === 'table-name'"> · table « potes »</template>
+          ><template v-if="back.id === 'table-name'"> · COINCHE sans table nommée</template>
         </p>
       </li>
       <li v-for="n in NAMES" :key="n.label">

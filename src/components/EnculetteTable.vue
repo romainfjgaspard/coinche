@@ -306,7 +306,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
     const cy = fh / 2
     const edge = 28 * u + inset.value
     const corner = { w: 360 * u, h: 190 * u }
-    const glass = { w: 70 * u, h: 92 * u }
+    const glass = { w: 72 * u, h: 115 * u }
     const bottomRight = box(fw - edge - corner.w, fh - 24 * u - corner.h, corner.w, corner.h)
     const topLeft = box(edge, 24 * u, corner.w, corner.h)
     return {

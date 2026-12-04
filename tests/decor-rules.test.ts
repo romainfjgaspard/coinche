@@ -59,7 +59,7 @@ const tableDecor = (db: Firestore, name = TABLE) => doc(db, 'tables', name, 'dec
 
 const choice = (by: string, extra: Record<string, unknown> = {}) => ({
   ambiance: 'foyer',
-  felt: 'leopard',
+  felt: 'burgundy',
   back: 'art-deco',
   by,
   at: serverTimestamp(),

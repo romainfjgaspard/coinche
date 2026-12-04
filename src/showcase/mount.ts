@@ -24,7 +24,6 @@ import { readShowcaseAddress } from './address'
 import {
   type CoincheScene,
   type EnculetteScene,
-  SHOWCASE_TABLE,
   STRIKERS,
   coincheScene,
   enculetteScene,
@@ -49,7 +48,6 @@ export function mountShowcase(selector: string): void {
   setActivePinia(pinia)
 
   const session = useSession()
-  session.tableName = SHOWCASE_TABLE
   useDecor().impose({
     ambiance: request.ambiance,
     felt: request.felt,

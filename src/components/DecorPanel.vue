@@ -4,8 +4,7 @@
  * thumbnails, the ambiance, the felt, the edge, the cards (the deck) and the back. A choice
  * applies at once, on every screen of the table, and shows behind the panel. The felt and
  * edge rows are greyed in an ambiance that is its own surface (they come back on leaving
- * it), the back printing the table's name without a named table. While the table has
- * chosen no edge, the ambiance's own is the one ringed. Below, under "Sur cet appareil", this device's two
+ * it). While the table has chosen no edge, the ambiance's own is the one ringed. Below, under "Sur cet appareil", this device's two
  * sound switches, never shared with the table.
  *
  * Choosing only moves a ring around a thumbnail: nothing in the panel changes size.
@@ -27,7 +26,6 @@ import {
 import type { Card } from '../game/cards'
 import { CHOOSABLE_AMBIANCES } from '../decor/shared'
 import { useDecor } from '../stores/decor'
-import { useSession } from '../stores/session'
 import { useSound } from '../stores/sound'
 import { useTableDecor } from '../stores/tableDecor'
 import { useLargeScreen } from '../composables/useLargeScreen'
@@ -41,13 +39,11 @@ const emit = defineEmits<{ close: [] }>()
 
 const decor = useDecor()
 const tableDecor = useTableDecor()
-const session = useSession()
 const sound = useSound()
 const large = useLargeScreen()
 
 const choice = computed(() => decor.shown.choice)
 const ambiance = computed(() => ambianceOf(choice.value.ambiance))
-const named = computed(() => session.tableName !== null)
 const feltLabel = computed(() => FELTS.find((f) => f.id === choice.value.felt)!.label)
 const backLabel = computed(() => BACKS.find((b) => b.id === choice.value.back)!.label)
 /**
@@ -63,7 +59,6 @@ const drawnBack = (id: BackId) =>
   id === 'matching' ? (deckOf(choice.value.deck).ownBack ?? ambiance.value.ownBack ?? 'red-lattice') : id
 /** The three court cards a deck's thumbnail fans out. */
 const SAMPLE: readonly Card[] = ['Kh', 'Qs', 'Jd']
-const backDisabled = (id: BackId) => id === 'table-name' && !named.value
 
 const pickFelt = (id: FeltId) => void tableDecor.choose({ felt: id })
 const pickEdge = (id: EdgeId) => void tableDecor.choose({ edge: id })
@@ -188,12 +183,11 @@ const ring = (on: boolean) =>
           v-for="b in BACKS"
           :key="b.id"
           type="button"
-          class="flex cursor-pointer justify-center rounded-md p-0.5 transition disabled:cursor-default disabled:opacity-35"
+          class="flex cursor-pointer justify-center rounded-md p-0.5 transition"
           :class="ring(choice.back === b.id)"
-          :disabled="backDisabled(b.id)"
           :aria-pressed="choice.back === b.id"
           :aria-label="`Dos ${b.label}`"
-          :title="backDisabled(b.id) ? `${b.label} : seulement à une table nommée` : b.label"
+          :title="b.label"
           :data-decor-back="b.id"
           @click="pickBack(b.id)"
         >

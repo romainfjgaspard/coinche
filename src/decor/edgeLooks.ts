@@ -2,19 +2,19 @@
  * How each edge of the catalogue looks (docs/DECOR.md): the rail drawn around the felt by
  * `TableEdge.vue`. Pure: CSS strings, the same every time.
  *
- * A rail is four sides, mitred at the corners like a frame, each painted with small tiles
- * that repeat along it: a fractal noise stretched along the side for the grain of a wood,
- * quilted diamonds with a button at each crossing for a leather. A tile is one rail thick
- * (`--rim`, set by the surface: thinner on the phone), so that one row of diamonds runs
- * along each side. The tiles are SVG images, rasterized once by the browser and repeated:
- * no filter is recomputed over the screen (D8).
+ * A rail is four sides, mitred at the corners like a frame, each painted with a tile that
+ * repeats along it: the picture of a wood or a leather retouched with ChatGPT
+ * (`pictures.ts`), for the top and the bottom and the same turned a quarter for the sides,
+ * a whole number of rails (`--rim`, set by the surface: thinner on the phone) wide. Brass
+ * is a dark wood drawn here, a fractal noise stretched along the side, rasterized once by
+ * the browser and repeated (D8), around a thin frame of pictured brass.
  *
  * The relief is shadows: over the whole rail, light on its outer arête and its rounded
  * profile (`bevel`, inset shadows that follow its rounded corners); at the felt's border,
  * the step down to the cloth (`lip`, shadows the felt's edge casts outwards, on the rail).
- * Brass is a dark wood whose lip is a thin gold frame around the felt.
  */
 import type { EdgeId } from './catalog'
+import { BRASS_FRAME, RAIL_PICTURES, type RailEdgeId, asset } from './pictures'
 
 /** Which way a side runs: `x` along the top and the bottom, `y` down the left and the right. */
 export type Run = 'x' | 'y'
@@ -30,6 +30,11 @@ export interface EdgeLook {
   bevel: string
   /** Shadows cast outwards by the felt's border, on the inner side of the rail. */
   lip: string
+  /**
+   * A band of metal around the felt, under its lip: its picture, its width and the size
+   * of its tile (brass).
+   */
+  frame?: { image: string; width: string; size: string }
 }
 
 /** The edges that draw a rail: every one but the felt running to its end. */
@@ -113,65 +118,6 @@ function wood(
   return { base, layers, sizes: (run) => `${railSize(run)},${railSize(run)}` }
 }
 
-/** One diamond of the quilting, `w` long and a rail thick, centred on (cx, cy). */
-const diamond = (cx: number, cy: number, w: number) =>
-  `<polygon points='${cx},${cy - T / 2} ${cx + w / 2},${cy} ${cx},${cy + T / 2} ${cx - w / 2},${cy}' fill='url(#p)'/>`
-
-/**
- * The quilting of a leather, along x: a padded diamond in the middle of the tile and the
- * quarters of its four neighbours, each lighter at its heart; the creases between them, a
- * dark fold under a light one; a button at each crossing, half of them on the rail's edges.
- * Along y, the same drawing turned a quarter.
- */
-function quilt(run: Run): string {
-  const w = 48
-  const puff =
-    `<defs><radialGradient id='p' cx='50%' cy='46%' r='58%'>` +
-    `<stop offset='0' stop-color='#fff' stop-opacity='.17'/>` +
-    `<stop offset='.55' stop-color='#fff' stop-opacity='.04'/>` +
-    `<stop offset='1' stop-color='#000' stop-opacity='.42'/></radialGradient></defs>`
-  const pads = [diamond(w / 2, T / 2, w), ...[0, w].flatMap((x) => [0, T].map((y) => diamond(x, y, w)))]
-  const folds = `0,${T / 2} ${w / 2},0 ${w},${T / 2} ${w / 2},${T} 0,${T / 2}`
-  const creases =
-    `<polyline points='${folds}' fill='none' stroke='#000' stroke-opacity='.6' stroke-width='2.2'/>` +
-    `<polyline points='${folds}' fill='none' stroke='#fff' stroke-opacity='.09' stroke-width='1' transform='translate(0 1.6)'/>`
-  const buttons = [
-    [0, T / 2],
-    [w, T / 2],
-    [w / 2, 0],
-    [w / 2, T],
-  ]
-    .map(
-      ([x, y]) =>
-        `<circle cx='${x}' cy='${y}' r='3.4' fill='#000' fill-opacity='.72'/>` +
-        `<circle cx='${x}' cy='${y}' r='2.3' fill='#fff' fill-opacity='.1'/>` +
-        `<circle cx='${x - 0.8}' cy='${y - 0.9}' r='.9' fill='#fff' fill-opacity='.45'/>`,
-    )
-    .join('')
-  const drawing = `${puff}${pads.join('')}${creases}${buttons}`
-  // Along y, the drawing turned a quarter: x becomes y.
-  const body = run === 'x' ? drawing : `<g transform='matrix(0 1 1 0 0 0)'>${drawing}</g>`
-  return sideTile(run, w, body)
-}
-
-/** The fine grain of a leather, the same whichever way the side runs. */
-const LEATHER_GRAIN = svgUrl(
-  `<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'>` +
-    `<filter id='g' x='0' y='0' width='100%' height='100%'>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4' stitchTiles='stitch'/>` +
-    `<feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.62'/>` +
-    `</filter><rect width='100%' height='100%' filter='url(#g)'/></svg>`,
-)
-
-/** A quilted leather in its colour. */
-function leather(base: string): Pick<EdgeLook, 'base' | 'layers' | 'sizes'> {
-  return {
-    base,
-    layers: (run) => `${quilt(run)},${LEATHER_GRAIN}`,
-    sizes: (run) => `${railSize(run)},calc(var(--rim) * 2.2) calc(var(--rim) * 2.2)`,
-  }
-}
-
 /** Light on the outer arête, the varnish catching it, the rail rounding away at its edges. */
 const VARNISH =
   'inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 1px rgba(0,0,0,.55),' +
@@ -185,15 +131,33 @@ const PADDING =
 /** The rail stepping down to the felt: a dark line, and its inner side in shadow. */
 const STEP = '0 0 0 1px rgba(0,0,0,.55),0 0 calc(var(--rim) * .4) rgba(0,0,0,.4)'
 
+/** A rail that is a picture all along, under its relief. */
+function railPicture(id: RailEdgeId, bevel: string): EdgeLook {
+  const { x, y, base, tile } = RAIL_PICTURES[id]
+  const size = `calc(var(--rim) * ${tile}) calc(var(--rim) * ${tile})`
+  return {
+    base,
+    layers: (run) => `url("${asset(run === 'x' ? x : y)}")`,
+    sizes: () => size,
+    bevel,
+    lip: STEP,
+  }
+}
+
 export const EDGE_LOOKS: Readonly<Record<DrawnEdgeId, EdgeLook>> = {
-  walnut: { ...wood('#33241a', [14, 8, 4], [118, 78, 44]), bevel: VARNISH, lip: STEP },
-  oak: { ...wood('#a07a4b', [72, 46, 20], [214, 178, 128], 0.9), bevel: VARNISH, lip: STEP },
-  'black-leather': { ...leather('#141012'), bevel: PADDING, lip: STEP },
-  'burgundy-leather': { ...leather('#5c1823'), bevel: PADDING, lip: STEP },
+  walnut: railPicture('walnut', VARNISH),
+  oak: railPicture('oak', VARNISH),
+  'black-leather': railPicture('black-leather', PADDING),
+  'burgundy-leather': railPicture('burgundy-leather', PADDING),
   brass: {
     ...wood('#1e140e', [4, 2, 1], [86, 56, 32], 0.8),
     bevel: VARNISH,
-    // A thin frame of brass around the felt: a bright line, its body, a dark seam in the wood.
-    lip: `0 0 0 1px #f4dd94,0 0 0 2.5px #b68a36,0 0 0 3.5px rgba(20,12,4,.85),${STEP}`,
+    // The frame is the brass: a dark seam in the wood around it, and the step down.
+    lip: STEP,
+    frame: {
+      image: `url("${asset(BRASS_FRAME)}")`,
+      width: 'calc(var(--rim) * .3)',
+      size: 'calc(var(--rim) * 6) calc(var(--rim) * 6)',
+    },
   },
 }

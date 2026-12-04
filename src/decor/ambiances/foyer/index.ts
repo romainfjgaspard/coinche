@@ -4,14 +4,11 @@
  * `themes.ts`.
  */
 import type { AmbianceKit } from '../kit'
-import CoasterBack from './CoasterBack.vue'
 import FoyerObjects from './FoyerObjects.vue'
 import { WOOD } from './surface'
 
 const kit: AmbianceKit = {
   Objects: FoyerObjects,
-  Back: CoasterBack,
-  backBase: '#efe2c4',
   surface: WOOD,
 }
 

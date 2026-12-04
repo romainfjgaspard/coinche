@@ -5,11 +5,11 @@ describe('readShowcaseAddress', () => {
   it('reads the ambiance, the moment, the felt, the edge, the deck and the back', () => {
     expect(
       readShowcaseAddress(
-        '?vitrine=foyer&moment=coinche&felt=leopard&edge=oak&deck=presidentiel&back=art-deco',
+        '?vitrine=foyer&moment=coinche&felt=burgundy&edge=oak&deck=presidentiel&back=art-deco',
       ),
     ).toEqual({
       ambiance: 'foyer',
-      felt: 'leopard',
+      felt: 'burgundy',
       edge: 'oak',
       deck: 'presidentiel',
       back: 'art-deco',

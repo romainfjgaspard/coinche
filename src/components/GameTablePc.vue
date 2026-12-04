@@ -141,7 +141,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
   const lower = fh * 0.66
   /** The bidding panel lies over the middle of the felt, from its top. */
   const panelLeft = cx - 290 * l.t
-  const glass = { w: 70 * u, h: 92 * u }
+  const glass = { w: 72 * u, h: 115 * u }
   const topRight = box(crossRight + 20 * u, 24 * u, fw - edge - crossRight - 20 * u, 200 * u)
   /** My glass, at the foot of the felt, clear of the bidding panel too. */
   const mine = box(panelLeft - 10 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h)
@@ -159,9 +159,12 @@ const ambianceScene = computed<AmbianceScene>(() => {
       free: [bottomLeft],
       seats: {
         me: mine,
-        top: box(panelLeft - 10 * u - glass.w, 8 * u, glass.w, glass.h),
+        // Between the bidding history and the bidding panel, where a taller glass would touch
+        // the history on a small screen: the glass across the table stands a little smaller.
+        top: box(panelLeft - 70 * u, 2 * u, 60 * u, 88 * u),
         left: box(16 * u, cy + 30 * u, glass.w, glass.h),
-        right: box(fw - 16 * u - glass.w, cy - glass.h / 2 - th / 2, glass.w, glass.h),
+        // Standing where a smaller glass stood: it grows upwards, clear of the tricks' count.
+        right: box(fw - 16 * u - glass.w, cy + 46 * u - th / 2 - glass.h, glass.w, glass.h),
       },
     },
   }
