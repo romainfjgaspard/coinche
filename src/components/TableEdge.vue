@@ -12,7 +12,7 @@
  * it catches no click.
  */
 import { computed } from 'vue'
-import { type DrawnEdgeId, type Run, edgeLook } from '../decor/edgeLooks'
+import { type DrawnEdgeId, EDGE_LOOKS, type Run } from '../decor/edgeLooks'
 
 const props = defineProps<{
   edge: DrawnEdgeId
@@ -21,7 +21,7 @@ const props = defineProps<{
   miter: string
 }>()
 
-const look = computed(() => edgeLook(props.edge))
+const look = computed(() => EDGE_LOOKS[props.edge])
 
 /**
  * A side's paint: its tiles, a rail thick, from the outer edge it runs along, over the

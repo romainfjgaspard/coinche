@@ -99,9 +99,10 @@ done
 texture "$SRC/Texture en laiton brossé doré.png" "$tmp/brass.png" 256 x
 ff -i "$tmp/brass.png" $(webp 80) "$OUT/edges/brass.webp"
 
-# Backs: full bleed, scaled to the card's proportions (1.44), the size of Marianne's.
+# Backs: full bleed, scaled to the card's proportions (1.44), the size of Marianne's. The
+# two lattices keep their drawing: at an opponent's size, the retouched lattice reads as a
+# plain pink card.
 declare -A BACKS=(
-  [blue-lattice]=dos_coinche_treillis_bleu.png
   [art-deco]=dos_coinche_rosace_art_deco.png
   [table-name]=dos_coinche_cartouche_vert.png
   [casino]=dos_coinche_casino_reversible.png
@@ -110,13 +111,6 @@ declare -A BACKS=(
 for id in "${!BACKS[@]}"; do
   ff -i "$SRC/${BACKS[$id]}" -vf "scale=200:288:flags=lanczos" $(webp 80) "$OUT/backs/$id.webp"
 done
-# The red lattice: the blue one, its ink turned to #8c2b2f on the same paper. The ink's
-# share of each pixel is read on the red channel (paper 255, ink 25).
-ink='(255-r(X,Y))/230'
-ff -i "$SRC/dos_coinche_treillis_bleu.png" \
-  -vf "format=rgb24,geq=r='clip(255-$ink*115,0,255)':g='clip(248-$ink*205,0,255)':b='clip(222-$ink*175,0,255)',scale=200:288:flags=lanczos" \
-  $(webp 80) "$OUT/backs/red-lattice.webp"
-
 # Chips: the SVGs, kept as they are.
 for chip in 10_bleu:10 50_rouge:50 100_noir:100 500_violet:500; do
   cp "$SRC/jetons_club/jeton_${chip%%:*}.svg" "$OUT/chips/${chip##*:}.svg"

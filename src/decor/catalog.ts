@@ -39,7 +39,7 @@ export type BackId =
 export type DeckId = 'classic' | 'presidentiel'
 export type EdgeId = 'walnut' | 'oak' | 'black-leather' | 'burgundy-leather' | 'brass' | 'none'
 /**
- * The backs an ambiance draws for itself, shown by "matching the ambiance": they are never
+ * The backs an ambiance has for itself, shown by "matching the ambiance": they are never
  * chosen apart, so they are not in `BACKS`.
  */
 export const AMBIANCE_BACKS = ['casino', 'coaster'] as const
@@ -121,7 +121,7 @@ export const FELTS: readonly Felt[] = [
 ]
 
 /**
- * The edges around the felt, drawn by the app (`edgeLooks.ts`): a varnished walnut, a pale
+ * The edges around the felt, laid by the app (`edgeLooks.ts`): a varnished walnut, a pale
  * oak, two quilted leathers, a thin brass frame on dark wood, or the felt to its very end.
  */
 export const EDGES: readonly Edge[] = [

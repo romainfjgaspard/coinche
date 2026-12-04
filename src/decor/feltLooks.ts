@@ -1,14 +1,11 @@
 /**
  * How each felt of the catalogue looks (docs/DECOR.md): its cloth, and the layers laid
- * over it, as CSS backgrounds that `TableSurface.vue` paints.
+ * over it, as CSS backgrounds that `TableSurface.vue` paints. Pure: no Vue, the same
+ * strings every time.
  *
- * Flat illustration, soft shadows, a light grain. A grain (the gold flecks) is an SVG
- * filter (`feTurbulence`) inside a small tile, an image the browser rasterizes once and
- * repeats: never a filter recomputed over the whole screen. Pure: no Vue, the same strings
- * every time.
- *
- * The plain felts show a picture retouched with ChatGPT in place of their drawing, kept here
- * (`feltLook`, `pictures.ts`).
+ * The plain felts are a picture retouched with ChatGPT, a tile repeated (`pictures.ts`).
+ * The bar mats are a weave on their cloth, the print of a café's mat over it around a
+ * pictured medallion.
  *
  * Two felts are papered with a portrait (`public/portraits/`, credits in its `LICENCE.md`): a
  * tile of two faces in discs, a file the browser fetches only when the felt is shown. A
@@ -16,7 +13,7 @@
  * antifascisti" is drawn here: the slogan under a raised fist, white on black.
  */
 import type { FeltId } from './catalog'
-import { FELT_PICTURES, FELT_TILE, asset } from './pictures'
+import { type BarFeltId, FELT_PICTURES, FELT_TILE, MEDALLIONS, type PlainFeltId, asset } from './pictures'
 
 /** Which way the surface runs: the phone's felt stands upright, the PC's lies wide. */
 export type Orientation = 'portrait' | 'landscape'
@@ -33,9 +30,9 @@ export interface FeltLook {
   position?: string
   /**
    * What is printed over the whole surface: the print of a café's coinche mat (a double
-   * border, the four suits in the corners, a medallion in the middle) in its ink.
+   * border, the four suits in the corners) in its ink, around its medallion's picture.
    */
-  markings?: { kind: 'bar'; ink: string }
+  markings?: { kind: 'bar'; ink: string; medallion: string }
 }
 
 /** Today's felt: a fine weave of two gradients over the cloth. */
@@ -44,42 +41,6 @@ export const WEAVE =
   'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-const tile = (size: number, body: string) =>
-  svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>${body}</svg>`)
-
-/**
- * A grain: fractal noise, stitched so that the tile repeats without a seam, turned into
- * one colour whose opacity follows the noise (`gain` × noise + `offset`, clipped).
- */
-export function grain(o: {
-  size: number
-  frequency: number
-  octaves: number
-  rgb: readonly [number, number, number]
-  gain: number
-  offset: number
-  seed?: number
-}): string {
-  const [r, g, b] = o.rgb.map((c) => (c / 255).toFixed(3))
-  return tile(
-    o.size,
-    `<filter id='g' x='0' y='0' width='100%' height='100%'>` +
-      `<feTurbulence type='fractalNoise' baseFrequency='${o.frequency}' numOctaves='${o.octaves}' seed='${o.seed ?? 3}' stitchTiles='stitch'/>` +
-      `<feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${o.gain} 0 0 0 ${o.offset}'/>` +
-      `</filter><rect width='100%' height='100%' filter='url(#g)'/>`,
-  )
-}
-
-/** The gold flecks of the black-and-gold felt. */
-const GOLD_FLECKS = grain({
-  size: 160,
-  frequency: 0.85,
-  octaves: 1,
-  rgb: [230, 186, 90],
-  gain: 9,
-  offset: -6.5,
-  seed: 9,
-})
 
 /** The tile of a portrait felt: two faces in discs, staggered, on 220 px. */
 const PORTRAIT_TILE = 220
@@ -142,19 +103,32 @@ function slogan(o: Orientation): string {
   )
 }
 
+/** A bar mat: the weave on its cloth, its print in its ink around its medallion. */
+const bar = (id: BarFeltId, cloth: string, ink: string): FeltLook => ({
+  cloth,
+  layers: () => WEAVE,
+  markings: { kind: 'bar', ink, medallion: MEDALLIONS[id] },
+})
+
+/** A plain felt: its tile repeated over its mean colour. */
+function plain(id: PlainFeltId): FeltLook {
+  const picture = FELT_PICTURES[id]
+  return {
+    cloth: picture.cloth,
+    layers: () => `url("${asset(picture.file)}")`,
+    sizes: () => `${FELT_TILE}px ${FELT_TILE}px`,
+  }
+}
+
 export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
-  green: { layers: () => WEAVE },
-  burgundy: { cloth: '#5a1a25', layers: () => WEAVE },
-  midnight: { cloth: '#172747', layers: () => WEAVE },
-  'black-gold': {
-    cloth: '#14130f',
-    layers: () =>
-      `${GOLD_FLECKS},linear-gradient(160deg, rgba(212,173,85,.07), transparent 35% 65%, rgba(212,173,85,.06)),${WEAVE}`,
-  },
-  'bar-green': { cloth: '#1d6a41', layers: () => WEAVE, markings: { kind: 'bar', ink: '#f2dc96' } },
-  'bar-burgundy': { cloth: '#681c29', layers: () => WEAVE, markings: { kind: 'bar', ink: '#e6c378' } },
-  'bar-blue': { cloth: '#1c3b74', layers: () => WEAVE, markings: { kind: 'bar', ink: '#eef2fb' } },
-  'bar-black': { cloth: '#181817', layers: () => WEAVE, markings: { kind: 'bar', ink: '#d4ad55' } },
+  green: plain('green'),
+  burgundy: plain('burgundy'),
+  midnight: plain('midnight'),
+  'black-gold': plain('black-gold'),
+  'bar-green': bar('bar-green', '#1d6a41', '#f2dc96'),
+  'bar-burgundy': bar('bar-burgundy', '#681c29', '#e6c378'),
+  'bar-blue': bar('bar-blue', '#1c3b74', '#eef2fb'),
+  'bar-black': bar('bar-black', '#181817', '#d4ad55'),
   glucksmann: portrait('#262a44', 'portraits/glucksmann-tile.webp'),
   melenchon: portrait('#37202c', 'portraits/melenchon-tile.webp'),
   antifascisti: {
@@ -174,18 +148,4 @@ export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
     repeat: 'repeat,no-repeat,repeat,repeat',
     position: '0 0,center,0 0,0 0',
   },
-}
-
-/**
- * How a felt shows: its picture when it has one (`pictures.ts`), a tile repeated over its
- * mean colour, or else its drawing.
- */
-export function feltLook(id: FeltId): FeltLook {
-  const picture = FELT_PICTURES[id]
-  if (!picture) return FELT_LOOKS[id]
-  return {
-    cloth: picture.cloth,
-    layers: () => `url("${asset(picture.file)}")`,
-    sizes: () => `${FELT_TILE}px ${FELT_TILE}px`,
-  }
 }

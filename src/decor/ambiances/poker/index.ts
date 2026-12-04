@@ -4,13 +4,10 @@
  * is in `themes.ts`; the dealer's poker button is drawn by `DealerChip.vue`.
  */
 import type { AmbianceKit } from '../kit'
-import CasinoBack from './CasinoBack.vue'
 import PokerObjects from './PokerObjects.vue'
 
 const kit: AmbianceKit = {
   Objects: PokerObjects,
-  Back: CasinoBack,
-  backBase: '#8e1523',
   table: { corner: 160, blockInset: 100, line: 20 },
 }
 

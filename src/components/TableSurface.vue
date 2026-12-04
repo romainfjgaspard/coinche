@@ -29,8 +29,8 @@
 import { computed, ref, watch } from 'vue'
 import type { EdgeId, FeltId } from '../decor/catalog'
 import type { DrawnEdgeId } from '../decor/edgeLooks'
-import { type FeltLook, type Orientation, feltLook } from '../decor/feltLooks'
-import { MEDALLIONS, asset } from '../decor/pictures'
+import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
+import { asset } from '../decor/pictures'
 import type { AmbianceScene } from '../decor/tableScene'
 import { approachFrom, fistImpact, impactsOf } from '../decor/strike'
 import { useTableLayout } from '../composables/useTableLayout'
@@ -61,13 +61,8 @@ const kit = computed(() => decor.kit)
 /** An ambiance that is its own surface lays it; the green until its kit is loaded or drawn. */
 const feltId = computed(() => props.felt ?? decor.shown.felt)
 const look = computed<FeltLook>(() => {
-  if (feltId.value) return feltLook(feltId.value)
-  return kit.value?.surface ?? feltLook('green')
-})
-/** A bar mat's medallion, when it is a picture. */
-const medallion = computed(() => {
-  const file = feltId.value && MEDALLIONS[feltId.value]
-  return file ? asset(file) : undefined
+  if (feltId.value) return FELT_LOOKS[feltId.value]
+  return kit.value?.surface ?? FELT_LOOKS.green
 })
 /** The PC table's shape: the ambiance's, or today's rounded rectangle. */
 const table = computed(() => (props.felt ? undefined : kit.value?.table))
@@ -91,7 +86,7 @@ const cornerOuter = computed(() => `${Math.round(cornerRim.value * 2.75)}px`)
 const cornerInner = computed(() => `${Math.round(cornerRim.value * 1.75)}px`)
 
 /** The print of a bar mat, its suits sized for the shape. */
-const bar = computed(() => (look.value.markings?.kind === 'bar' ? look.value.markings.ink : null))
+const bar = computed(() => (look.value.markings?.kind === 'bar' ? look.value.markings : null))
 const suitSize = computed(() =>
   props.shape === 'phone' ? 20 : props.shape === 'pc' ? Math.round(20 * L.value.u) : 11,
 )
@@ -227,9 +222,9 @@ const lobbyCloth = computed(() => ({
       <BarMatPrint
         v-if="bar"
         :orientation="orientation"
-        :ink="bar"
+        :ink="bar.ink"
         :suit-size="suitSize"
-        :medallion="medallion"
+        :medallion="asset(bar.medallion)"
       />
       <!-- The casino's oval: where it was before the rail, or just inside the rail -->
       <div
@@ -286,9 +281,9 @@ const lobbyCloth = computed(() => ({
     <BarMatPrint
       v-if="bar"
       :orientation="orientation"
-      :ink="bar"
+      :ink="bar.ink"
       :suit-size="suitSize"
-      :medallion="medallion"
+      :medallion="asset(bar.medallion)"
       :edge="pcEdge"
     />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
@@ -315,9 +310,9 @@ const lobbyCloth = computed(() => ({
     <BarMatPrint
       v-if="bar"
       :orientation="orientation"
-      :ink="bar"
+      :ink="bar.ink"
       :suit-size="suitSize"
-      :medallion="medallion"
+      :medallion="asset(bar.medallion)"
     />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
@@ -351,9 +346,9 @@ const lobbyCloth = computed(() => ({
     <BarMatPrint
       v-if="bar"
       :orientation="orientation"
-      :ink="bar"
+      :ink="bar.ink"
       :suit-size="suitSize"
-      :medallion="medallion"
+      :medallion="asset(bar.medallion)"
     />
   </div>
 </template>

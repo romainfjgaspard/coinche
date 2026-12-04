@@ -4,39 +4,28 @@ import { CHIP_VALUES } from '../poker'
 import {
   BACK_PICTURES,
   BEER_END,
+  BRASS_FRAME,
   CHIP_PICTURES,
-  EDGE_PICTURES,
   FELT_PICTURES,
   FOAM_END,
   FOYER_PICTURES,
   MEDALLIONS,
+  RAIL_PICTURES,
   ambiancePictures,
   beerCut,
   picturesOf,
 } from '../pictures'
 
 describe('decor pictures', () => {
-  it('gives a picture to the pieces retouched with ChatGPT, and only to them', () => {
+  it('gives a picture to the pieces retouched with ChatGPT and kept, and only to them', () => {
     expect(Object.keys(FELT_PICTURES)).toEqual(['green', 'burgundy', 'midnight', 'black-gold'])
     expect(Object.keys(MEDALLIONS)).toEqual(['bar-green', 'bar-burgundy', 'bar-blue', 'bar-black'])
-    expect(Object.keys(EDGE_PICTURES)).toEqual([
-      'walnut',
-      'oak',
-      'black-leather',
-      'burgundy-leather',
-      'brass',
-    ])
-    expect(Object.keys(BACK_PICTURES)).toEqual([
-      'red-lattice',
-      'blue-lattice',
-      'art-deco',
-      'table-name',
-      'casino',
-      'coaster',
-    ])
+    expect(Object.keys(RAIL_PICTURES)).toEqual(['walnut', 'oak', 'black-leather', 'burgundy-leather'])
+    // The two lattices keep their drawing, which reads from afar on an opponent's small back.
+    expect(Object.keys(BACK_PICTURES)).toEqual(['art-deco', 'table-name', 'casino', 'coaster'])
     expect(Object.keys(CHIP_PICTURES).map(Number).sort()).toEqual([...CHIP_VALUES].sort())
     for (const id of Object.keys(FELT_PICTURES)) expect(FELTS.map((f) => f.id)).toContain(id)
-    for (const id of Object.keys(EDGE_PICTURES)) expect(EDGES.map((e) => e.id)).toContain(id)
+    for (const id of Object.keys(RAIL_PICTURES)) expect(EDGES.map((e) => e.id)).toContain(id)
     for (const id of Object.keys(BACK_PICTURES))
       expect([...BACKS.map((b) => b.id), 'casino', 'coaster']).toContain(id)
   })
@@ -45,7 +34,8 @@ describe('decor pictures', () => {
     const all = [
       ...Object.values(FELT_PICTURES).map((p) => p.file),
       ...Object.values(MEDALLIONS),
-      ...Object.values(EDGE_PICTURES).flatMap((p) => [p.x, p.y, p.frame].filter(Boolean)),
+      ...Object.values(RAIL_PICTURES).flatMap((p) => [p.x, p.y]),
+      BRASS_FRAME,
       ...Object.values(BACK_PICTURES),
       ...Object.values(CHIP_PICTURES),
       ...Object.values(FOYER_PICTURES),
@@ -55,12 +45,11 @@ describe('decor pictures', () => {
     expect(new Set(all).size).toBe(all.length)
   })
 
-  it("loads the default Classic's felt, walnut and red lattice, nothing else", () => {
+  it("loads the default Classic's felt and walnut, nothing else: its red lattice is drawn", () => {
     expect(picturesOf(resolveDecor(null))).toEqual([
       'decor/felts/green.webp',
       'decor/edges/walnut-x.webp',
       'decor/edges/walnut-y.webp',
-      'decor/backs/red-lattice.webp',
     ])
   })
 

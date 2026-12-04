@@ -1,6 +1,7 @@
 /**
  * What an ambiance brings to the table, loaded only when it is shown (docs/DECOR.md): its
- * objects, its own back, its surface when it has no felt, and the shape of its table.
+ * objects, its surface when it has no felt, and the shape of its table. Its own back is a
+ * picture (`pictures.ts`), shown by `CardBack.vue`.
  * Its theme is not here: `themes.ts` holds every theme, a few lines each, so that the
  * colours are on from the first frame.
  */
@@ -13,10 +14,6 @@ export interface AmbianceKit {
    * `scene`, and `strike` while the coinche strikes the table, for them to react).
    */
   Objects: Component
-  /** The ambiance's own back, drawn on a card of 100 × 144 (props: `seat`). */
-  Back: Component
-  /** The colour under the back's drawing. */
-  backBase: string
   /** The surface of an ambiance without a felt. */
   surface?: FeltLook
   /**

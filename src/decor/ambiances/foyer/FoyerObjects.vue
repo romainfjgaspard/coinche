@@ -12,7 +12,6 @@
  */
 import { computed } from 'vue'
 import { buttCount, glassOf } from '../../foyer'
-import { FOYER_PICTURES } from '../../pictures'
 import { type AmbianceScene, type Box, fitIn } from '../../tableScene'
 import type { Strike } from '../../../stores/strike'
 import Ashtray from './Ashtray.vue'
@@ -60,10 +59,9 @@ const beers = computed(() =>
   }),
 )
 /** The slate's height for its width: the picture's, or the drawing's, a line per side. */
-const slateRatio = computed(() =>
-  FOYER_PICTURES.slate ? 81 / 120 : (20 + facts.value.sides.length * 26) / 120,
-)
-const slate = computed(() => sized(spots.value.board, 118, 84, 1, slateRatio.value))
+/** The slate's picture, 120 × 81. */
+const SLATE_RATIO = 81 / 120
+const slate = computed(() => sized(spots.value.board, 118, 84, 1, SLATE_RATIO))
 const ashtray = computed(() => sized(spots.value.free[0], ashtraySize.value, 30, 1, 1.2))
 </script>
 

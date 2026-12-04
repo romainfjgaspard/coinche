@@ -1,14 +1,15 @@
 /**
  * The pictures of the decor (docs/DECOR.md, "Les images"): the pieces retouched with
- * ChatGPT, converted by `scripts/decor-images.sh` into `public/decor/`. A piece listed here
- * shows its picture in place of its drawing; a piece left out keeps its drawing, which is
- * still in the code (`feltLooks.ts`, `edgeLooks.ts`, the backs and the objects).
+ * ChatGPT, converted by `scripts/decor-images.sh` into `public/decor/`. Every piece listed
+ * here is a picture and nothing else; the pieces left out are drawn (`feltLooks.ts`,
+ * `edgeLooks.ts`, `CardBack.vue`): the felts without a picture, the print of the bar mats
+ * around their medallion, brass's dark wood, the two lattices.
  *
  * Pure: which files a decor needs, so that they are loaded as soon as it is chosen and
  * never shown blank, and how a demi is cut at its level. Paths are relative to the base of
  * the site.
  */
-import type { AmbianceId, DrawnBackId, FeltId, ShownDecor } from './catalog'
+import type { AmbianceId, ShownDecor } from './catalog'
 import type { DrawnEdgeId } from './edgeLooks'
 import type { ChipValue } from './poker'
 
@@ -21,37 +22,41 @@ export interface FeltPicture {
   cloth: string
 }
 
-/** The plain felts, a tile repeated: shown this wide, in CSS pixels. */
+/** The plain felts, each a picture. */
+export type PlainFeltId = 'green' | 'burgundy' | 'midnight' | 'black-gold'
+/** A plain felt's tile, repeated: shown this wide, in CSS pixels. */
 export const FELT_TILE = 320
-export const FELT_PICTURES: Partial<Record<FeltId, FeltPicture>> = {
+export const FELT_PICTURES: Readonly<Record<PlainFeltId, FeltPicture>> = {
   green: { file: 'decor/felts/green.webp', cloth: '#005d26' },
   burgundy: { file: 'decor/felts/burgundy.webp', cloth: '#49130f' },
   midnight: { file: 'decor/felts/midnight.webp', cloth: '#0d203c' },
   'black-gold': { file: 'decor/felts/black-gold.webp', cloth: '#0c130a' },
 }
 
+/** The bar mats: a print drawn by the app around a pictured medallion. */
+export type BarFeltId = 'bar-green' | 'bar-burgundy' | 'bar-blue' | 'bar-black'
 /** The medallion printed in the middle of each bar mat, on a transparent ground. */
-export const MEDALLIONS: Partial<Record<FeltId, string>> = {
+export const MEDALLIONS: Readonly<Record<BarFeltId, string>> = {
   'bar-green': 'decor/felts/bar-green-medallion.webp',
   'bar-burgundy': 'decor/felts/bar-burgundy-medallion.webp',
   'bar-blue': 'decor/felts/bar-blue-medallion.webp',
   'bar-black': 'decor/felts/bar-black-medallion.webp',
 }
 
+/** The rails that are a picture all along: every edge but brass. */
+export type RailEdgeId = Exclude<DrawnEdgeId, 'brass'>
 /**
  * A rail's texture: its tile for the top and the bottom (`x`), the same turned a quarter
  * for the left and the right (`y`), its mean colour, and its size in rails (`--rim`): a
- * leather tile is four diamonds wide, so that one row of them runs along the rail. Brass
- * keeps its drawn dark wood and takes a picture for its frame of brass only.
+ * leather tile is four diamonds wide, so that one row of them runs along the rail.
  */
-export interface EdgePicture {
-  x?: string
-  y?: string
-  base?: string
-  tile?: number
-  frame?: string
+export interface RailPicture {
+  x: string
+  y: string
+  base: string
+  tile: number
 }
-export const EDGE_PICTURES: Partial<Record<DrawnEdgeId, EdgePicture>> = {
+export const RAIL_PICTURES: Readonly<Record<RailEdgeId, RailPicture>> = {
   walnut: { x: 'decor/edges/walnut-x.webp', y: 'decor/edges/walnut-y.webp', base: '#431f0c', tile: 8 },
   oak: { x: 'decor/edges/oak-x.webp', y: 'decor/edges/oak-y.webp', base: '#cc8d4c', tile: 8 },
   'black-leather': {
@@ -66,13 +71,13 @@ export const EDGE_PICTURES: Partial<Record<DrawnEdgeId, EdgePicture>> = {
     base: '#44131d',
     tile: 4,
   },
-  brass: { frame: 'decor/edges/brass.webp' },
 }
+/** Brass keeps its drawn dark wood around a thin frame of pictured brass. */
+export const BRASS_FRAME = 'decor/edges/brass.webp'
 
-/** The backs, full bleed, cut to the card. */
-export const BACK_PICTURES: Partial<Record<DrawnBackId, string>> = {
-  'red-lattice': 'decor/backs/red-lattice.webp',
-  'blue-lattice': 'decor/backs/blue-lattice.webp',
+/** The backs retouched with ChatGPT, full bleed, cut to the card. */
+export type RetouchedBackId = 'art-deco' | 'table-name' | 'casino' | 'coaster'
+export const BACK_PICTURES: Readonly<Record<RetouchedBackId, string>> = {
   'art-deco': 'decor/backs/art-deco.webp',
   'table-name': 'decor/backs/table-name.webp',
   casino: 'decor/backs/casino.webp',
@@ -80,7 +85,7 @@ export const BACK_PICTURES: Partial<Record<DrawnBackId, string>> = {
 }
 
 /** One chip per value, seen from three quarters, that the app piles up. */
-export const CHIP_PICTURES: Partial<Record<ChipValue, string>> = {
+export const CHIP_PICTURES: Readonly<Record<ChipValue, string>> = {
   10: 'decor/chips/10.svg',
   50: 'decor/chips/50.svg',
   100: 'decor/chips/100.svg',
@@ -107,9 +112,17 @@ export function ambiancePictures(ambiance: AmbianceId): string[] {
  * edge, its back, its ambiance's objects. The thumbnails of the panel load their own.
  */
 export function picturesOf(shown: ShownDecor): string[] {
-  const felt = shown.felt ? [FELT_PICTURES[shown.felt]?.file, MEDALLIONS[shown.felt]] : []
-  const edge = shown.edge && shown.edge !== 'none' ? EDGE_PICTURES[shown.edge] : undefined
-  const files = [...felt, edge?.x, edge?.y, edge?.frame, BACK_PICTURES[shown.back]]
+  const own = <K extends string, V>(record: Readonly<Record<K, V>>, key: string | null) =>
+    key !== null && key in record ? record[key as K] : undefined
+  const rail = own(RAIL_PICTURES, shown.edge)
+  const files = [
+    own(FELT_PICTURES, shown.felt)?.file,
+    own(MEDALLIONS, shown.felt),
+    rail?.x,
+    rail?.y,
+    shown.edge === 'brass' ? BRASS_FRAME : undefined,
+    own(BACK_PICTURES, shown.back),
+  ]
   return [...files.filter((f): f is string => !!f), ...ambiancePictures(shown.ambiance)]
 }
 
