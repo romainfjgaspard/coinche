@@ -4,7 +4,8 @@
  * the table in each ambiance (the table's own detector sees them arrive), the pot sliding
  * to the side that scored, the demis going down between two deals, the taker's demi
  * downed when the contract falls, the losers' round at the end of the game (at the
- * enculette too). One WebM per clip and size, named <clip>-<tel|pc>.webm.
+ * enculette too), the last card of a trick and the trick gathered onto its pile. One WebM
+ * per clip and size, named <clip>-<tel|pc>.webm.
  *
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
@@ -42,6 +43,8 @@ const CLIPS = keep(
     'foyer-fall',
     'foyer-game-end',
     'foyer-enculette-game-end',
+    'classic-gather',
+    'foyer-gather',
   ],
   process.env.CLIPS,
 )

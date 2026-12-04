@@ -34,8 +34,8 @@ describe('géométrie de la table sur grand écran', () => {
     expect(l.felt.h).toBeGreaterThan(0)
     expect(l.felt.x + l.felt.w).toBeLessThanOrEqual(w)
     // Le bandeau, puis le partenaire, puis le tapis, de haut en bas.
-    expect(l.partnerY).toBeGreaterThanOrEqual(l.header)
-    expect(l.felt.y).toBeGreaterThan(l.partnerY)
+    expect(l.partnerChipY).toBeGreaterThan(l.header + l.fanVisible)
+    expect(l.felt.y).toBeGreaterThan(l.partnerChipY)
     // Ma pastille entre le tapis et ma main, et ma main en bas de l'écran.
     const feltBottom = l.felt.y + l.felt.h
     expect(l.meY).toBeGreaterThan(feltBottom)
@@ -54,5 +54,28 @@ describe('géométrie de la table sur grand écran', () => {
       const trickHeight = Math.round(trickH * 0.54) * 2 + trickH
       expect(trickHeight).toBeLessThan(l.felt.h - 2 * l.rim)
     }
+  })
+
+  it("draws the other players' hands as fans: larger than the old backs, smaller than mine", () => {
+    for (const [w, h] of SCREENS) {
+      const l = tableLayout(w, h)
+      expect(l.fanW).toBeGreaterThan(Math.round(46 * l.u * 1.8))
+      expect(l.fanW).toBeLessThan(l.cardW * 0.6)
+      expect(l.fanH).toBe(Math.round(l.fanW * 1.44))
+      // Cut by the header and by the edge of the screen: a part of them shows.
+      expect(l.fanVisible).toBeLessThan(l.fanH)
+      expect(l.fanVisible).toBeGreaterThan(l.fanH / 2)
+      // A whole side hand and the name under it fit in the felt's height.
+      const length = l.fanW + 7 * l.fanStep
+      expect(length + 60 * l.u).toBeLessThan(l.felt.h)
+      // The hand across fits between the header and the felt, its name under it.
+      expect(l.partnerChipY + 34 * l.u).toBeLessThan(l.felt.y)
+    }
+  })
+
+  it('keeps the felt in its place in 1920×1080', () => {
+    const l = tableLayout(1920, 1080)
+    expect(l.felt.y).toBe(206)
+    expect(l.partnerChipY).toBe(64 + 80 + 14)
   })
 })

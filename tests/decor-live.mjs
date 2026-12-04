@@ -10,6 +10,8 @@
  *   edge, Benel's screen follows, told, and nothing of his hand or his buttons moves;
  * - a bot coinches Benel's 160 in the middle of the bidding: the strike plays on Benel's
  *   screen, and nothing of his hand or his buttons moves while it plays;
+ * - the first trick gathered lies face down on one pile, in front of its taker's seat, on
+ *   both screens, told as ours or theirs;
  * - "Rejouer" keeps the decor, without Classic showing on the other screen in between;
  *   the named table keeps the last choice;
  * - the lobby switched to the enculette keeps it too; a choice there reaches the three;
@@ -165,6 +167,26 @@ async function sampleAmbiance(p) {
   return async () => p.evaluate(() => (clearInterval(window.__sampler), window.__seen))
 }
 
+/**
+ * The piles this screen shows, and the one it should: after a deal's first trick, a
+ * single pile of one trick, at the seat of its taker as seen from this screen.
+ */
+async function firstPile(p) {
+  await waitFor(p, () => document.querySelector('[data-trick-pile][role="img"]'), null, 8000).catch(() => {})
+  return p.evaluate(() => {
+    const s = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session')
+    const seating = s.seating
+    const winner = s.tricksTaken[0]?.winner
+    const turn = (seating.indexOf(winner) - seating.indexOf(s.playerId) + 4) % 4
+    const shown = [...document.querySelectorAll('[data-trick-pile][role="img"]')].map(
+      (e) => `${e.dataset.trickPile}: ${e.getAttribute('aria-label')}`,
+    )
+    const ours = seating.indexOf(winner) % 2 === seating.indexOf(s.playerId) % 2
+    const want = `${['me', 'left', 'top', 'right'][turn]}: ${ours ? 'Nos' : 'Leurs'} plis : 1 pli`
+    return { gathered: s.tricksTaken.length, shown, want }
+  })
+}
+
 /** Plays a step of the game for this screen: Benel bids 160, Roux passes, both play. */
 async function drive(p, { bidder }) {
   return p.evaluate((bidder) => {
@@ -276,10 +298,27 @@ try {
 
   // --- The game: Benel bids 160 each deal (a bot opponent coinches it, more often than not).
   let changedMidDeal = false
+  let pileSeen = false
   const deadline = Date.now() + 8 * 60_000
   while (Date.now() < deadline) {
     const phase = await session(benel, 's.game?.phase')
     if (phase === 'finished') break
+    if (!pileSeen && phase === 'playing' && (await session(benel, 's.tricksTaken.length')) === 1) {
+      // The first trick gathered: Roux, a human, holds the second one back until he plays.
+      pileSeen = true
+      for (const [name, p] of [
+        ['Benel', benel],
+        ['Roux', roux],
+      ]) {
+        const { gathered, shown, want } = await firstPile(p)
+        check(
+          gathered === 1 && shown.length === 1 && shown[0] === want,
+          `the first trick lies on its pile, in front of its taker, on ${name}'s screen`,
+          `${shown.join(', ') || 'no pile'} (want ${want})`,
+        )
+      }
+      await benel.screenshot({ path: `${OUT}/decor-live-02-premier-tas-benel.png` })
+    }
     if (!changedMidDeal && phase === 'playing' && (await session(benel, 's.hand.length')) >= 5) {
       // Roux changes the ambiance in the middle of the deal.
       changedMidDeal = true
@@ -341,6 +380,7 @@ try {
   }
   check((await session(benel, 's.game?.phase')) === 'finished', 'the game reached its end')
   check(changedMidDeal, 'the decor was changed in the middle of a deal')
+  check(pileSeen, "a deal's first trick was seen on its pile")
   const seenStrikes = await strikes(benel)
   const coinches = await session(benel, "s.events.filter((e) => e.type === 'coinche').map((e) => e.player)")
   console.log(

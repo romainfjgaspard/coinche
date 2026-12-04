@@ -3,23 +3,28 @@
  * `&felt=<felt>`, `&edge=<edge>`, `&deck=<deck>`, `&back=<back>`, `&players=3` for the enculette; `?vitrine=catalogue`
  * shows every felt and every back at once; `&then=<change>` plays a change out, from the
  * moment just before it; `&strike=<coinche|surcoinche>` plays the coinche's strike on the
- * table again, a moment after opening (docs/DECOR.md).
+ * table again, a moment after opening; `&tricks=<0 to 7>` stops the play of the card at the
+ * start of a trick, that many tricks gathered (the piles of tricks), and `&as=<player>` sees
+ * the table from another seat (docs/DECOR.md).
  *
  * Pure. The decor ids are passed on as they are: the decor's own resolution replaces an
  * unknown one with Classic's, exactly as it would for a decor read from a table.
  */
+import type { PlayerId } from '../game/players'
 
 /** The moments of a game the showcase freezes. */
 export const MOMENTS = ['lobby', 'bidding', 'play', 'coinche', 'deal-end', 'game-end'] as const
 export type Moment = (typeof MOMENTS)[number]
 
 /**
- * The changes the showcase plays out, a moment after opening: a card played, a coinche,
+ * The changes the showcase plays out, a moment after opening: a card played, the last card
+ * of a trick (the trick then gathered onto its pile), a coinche,
  * a surcoinche, the last card and the count of the deal, the same with a contract that
  * falls, the next deal, the last card of the game.
  */
 export const TRANSITIONS = [
   'next-card',
+  'gather',
   'coinche',
   'surcoinche',
   'deal-end',
@@ -52,6 +57,16 @@ export interface ShowcaseRequest {
   then: Transition | null
   /** The coinche's strike to play again on the table, at the coinche table. */
   strike: (typeof STRIKES)[number] | null
+  /** The play of the card stopped at the start of a trick, that many tricks gathered. */
+  tricks: number | null
+  /** Who the table is seen by, rather than me: a player of its scene. */
+  viewer: PlayerId | null
+}
+
+/** The players of each table of the showcase: the coinche's four, the enculette's three. */
+const SEATED: Record<3 | 4, readonly PlayerId[]> = {
+  4: ['romain', 'benel', 'viv', 'roux'],
+  3: ['romain', 'benel', 'viv'],
 }
 
 /** The `vitrine` value that opens the catalogue page. */
@@ -78,5 +93,7 @@ export function readShowcaseAddress(search: string): ShowcaseRequest {
     catalogue: params.get('vitrine') === CATALOGUE,
     then: changes.find((t) => t === then) ?? null,
     strike: players === 4 ? (STRIKES.find((k) => k === params.get('strike')) ?? null) : null,
+    tricks: /^[0-7]$/.test(params.get('tricks') ?? '') ? Number(params.get('tricks')) : null,
+    viewer: SEATED[players].find((p) => p === params.get('as')) ?? null,
   }
 }

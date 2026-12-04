@@ -18,9 +18,11 @@ import { nameOf } from '../stores/roster'
 import { useEnculette } from '../stores/enculette'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
-import { GATHER_MS, PLAY_MS } from '../composables/useTrickMotion'
+import { GATHER_MS, type PileTop, useTrickMotion } from '../composables/useTrickMotion'
 import PlayingCard from './PlayingCard.vue'
 import CardBack from './CardBack.vue'
+import BackFan from './BackFan.vue'
+import TrickPile from './TrickPile.vue'
 import PlayerChip from './PlayerChip.vue'
 import SuitBadge from './SuitBadge.vue'
 import ModalDialog from './ModalDialog.vue'
@@ -28,6 +30,8 @@ import TableSurface from './TableSurface.vue'
 import DecorButton from './DecorButton.vue'
 import { useDecor } from '../stores/decor'
 import { type AmbianceScene, type Box, type TablePhase, enculetteFacts } from '../decor/tableScene'
+import { fanLength, pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
+import { trickPiles } from '../game/trickPiles'
 
 const emit = defineEmits<{ quit: []; sheet: [] }>()
 const enc = useEnculette()
@@ -86,14 +90,6 @@ const trickOrder = computed(() => {
 })
 const winnerCard = computed(
   () => shown.value.plays.find((p) => p.player === shown.value.winner)?.card ?? null,
-)
-/** Qui ramasse : retenu au-delà du ramassage, pour que les cartes partent de son côté. */
-const lastWinner = ref<Spot | null>(null)
-watch(
-  () => shown.value.winner,
-  (w) => {
-    if (w) lastWinner.value = spotOf(w)
-  },
 )
 /** La place où l'on attend une carte. */
 const turnSpot = computed<Spot | null>(() => {
@@ -184,15 +180,25 @@ const trickStyle = (s: Spot) => ({
   top: px(centers.value[s].y - (trickW.value * 1.44) / 2),
   zIndex: 10 + (trickOrder.value[s] ?? 0),
 })
+/**
+ * On a large screen, the others' hands as fans of backs lying along the sides, cut by the
+ * edge of the screen, as at the coinche (docs/DECOR.md); their name under them.
+ */
+const fanLong = computed(() => fanLength(L.value.fanW, L.value.fanStep, 8))
+const sideFanTop = computed(() =>
+  Math.round(L.value.felt.y + L.value.felt.h / 2 - (fanLong.value + Math.round(70 * L.value.u)) / 2),
+)
+
 /** De chaque carte posée vers la main de son joueur. */
 const origins = computed<Record<Spot, Vector>>(() => {
   const c = centers.value
   if (large.value) {
     const l = L.value
+    const sideY = sideFanTop.value + fanLong.value / 2
     return {
       me: { x: 0, y: l.height - l.handVisible / 2 - c.me.y },
-      left: { x: l.sideX - c.left.x, y: 0 },
-      right: { x: l.width - l.sideX - c.right.x, y: 0 },
+      left: { x: l.fanVisible / 2 - c.left.x, y: sideY - c.left.y },
+      right: { x: l.width - l.fanVisible / 2 - c.right.x, y: sideY - c.right.y },
     }
   }
   return {
@@ -201,42 +207,67 @@ const origins = computed<Record<Spot, Vector>>(() => {
     right: { x: L.value.width + 10 - c.right.x, y: 0 },
   }
 })
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-function enter(s: Spot) {
-  return (el: Element, done: () => void) => {
-    if (reduced()) return done()
-    const o = origins.value[s]
-    const a = (el as HTMLElement).animate(
-      [
-        { transform: `translate(${o.x}px, ${o.y}px) scale(.82)`, opacity: 0.6 },
-        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-      ],
-      { duration: PLAY_MS, easing: 'cubic-bezier(.2,.75,.3,1)' },
-    )
-    a.onfinish = () => done()
-    a.oncancel = () => done()
-  }
-}
-function leave(s: Spot) {
-  return (el: Element, done: () => void) => {
-    const w = lastWinner.value
-    if (reduced() || !w) return done()
-    const c = centers.value
-    const to = {
-      x: c[w].x - c[s].x + origins.value[w].x * 0.8,
-      y: c[w].y - c[s].y + origins.value[w].y * 0.8,
+
+/**
+ * The piles of tricks gathered (docs/DECOR.md), face down, one per player, in front of
+ * them: on a phone, the others' under their card of the trick, at the edge of the screen,
+ * and mine on the right, over my name; on a
+ * large screen, each by its player's card of the trick. A box per seat, always the same,
+ * that holds a whole deal's tricks.
+ */
+const pileCardW = computed(() => (large.value ? Math.round(64 * L.value.u) : 24))
+const pileStep = computed(() =>
+  large.value ? { x: Math.round(5 * L.value.u), y: -Math.round(4 * L.value.u) } : { x: 3, y: -3 },
+)
+const pileCardH = computed(() => Math.round(pileCardW.value * 1.44))
+const pileBox = computed(() => pileExtent({ w: pileCardW.value, h: pileCardH.value }, pileStep.value, 8))
+/** How far my pile stands in from the felt's bottom: inside the printed line (the seam at least). */
+const lineMargin = computed(() => Math.round((Math.max(decor.kit?.table?.line ?? 0, 12) + 16) * L.value.u))
+const pileAt = computed<Record<Spot, Vector>>(() => {
+  const b = pileBox.value
+  const c = centers.value
+  if (large.value) {
+    const l = L.value
+    const half = { w: l.trickW / 2, h: Math.round(l.trickW * 1.44) / 2 }
+    const gap = Math.round(36 * l.u)
+    return {
+      me: { x: c.me.x + half.w + gap, y: l.felt.y + l.felt.h - l.rim - lineMargin.value - b.h },
+      left: { x: c.left.x - half.w - gap - b.w, y: c.left.y - b.h / 2 },
+      right: { x: c.right.x + half.w + gap, y: c.right.y - b.h / 2 },
     }
-    const a = (el as HTMLElement).animate(
-      [
-        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-        { transform: `translate(${to.x}px, ${to.y}px) scale(.7)`, opacity: 0 },
-      ],
-      { duration: GATHER_MS, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' },
-    )
-    a.onfinish = () => done()
-    a.oncancel = () => done()
+  }
+  const offset = Math.round((L.value.width - width.value) / 2)
+  const belowSides = phoneBox.value.top + cardHeight.value + 6
+  return {
+    me: { x: offset + width.value - 12 - b.w, y: L.value.height - visibleMain.value - 72 - b.h },
+    left: { x: offset + 8, y: belowSides },
+    right: { x: offset + width.value - 8 - b.w, y: belowSides },
+  }
+})
+const piles = computed(() =>
+  trickPiles(
+    taken.value.map((t) => t.winner),
+    (p) => p,
+  ).map((p) => ({ spot: spotOf(p.owner), count: p.count })),
+)
+const pileCount = (s: Spot) =>
+  (piles.value.find((p) => p.spot === s)?.count ?? 0) - (motion.landing.value === s ? 1 : 0)
+/** The top of the pile of whoever took the trick just gathered. */
+function gatherTo(): PileTop | null {
+  const last = taken.value.at(-1)
+  if (!last) return null
+  const spot = spotOf(last.winner)
+  const count = piles.value.find((p) => p.spot === spot)?.count ?? 1
+  const at = pileCardAt(pileStep.value, 8, count - 1)
+  const box = pileAt.value[spot]
+  return {
+    spot,
+    center: { x: box.x + at.x + pileCardW.value / 2, y: box.y + at.y + pileCardH.value / 2 },
+    scale: pileCardW.value / trickW.value,
+    tilt: pileTilt(count - 1),
   }
 }
+const motion = useTrickMotion({ origins, centers, gatherTo })
 
 // --- Ma main
 
@@ -318,7 +349,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
         board: bottomRight,
         free: [topLeft],
         seats: {
-          me: box(cx + tw / 2 + 24 * u, fh - glass.h - 8 * u, glass.w, glass.h),
+          me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
           left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
           right: box(fw - 16 * u - glass.w, cy - glass.h / 2, glass.w, glass.h),
         },
@@ -330,29 +361,36 @@ const ambianceScene = computed<AmbianceScene>(() => {
   const at = (x: number, y: number, w: number, h: number) => box(x, y - HEADER, w, h)
   const b = phoneBox.value
   const chips = sideChipTop.value
-  const glass = 46
+  /** A glass, half as big again as it used to be, as on the PC: 36 px wide on its coaster. */
+  const glass = { w: 44, h: 60 }
+  /** The piles of tricks, in the felt's frame: the objects keep clear of them. */
+  const piled = pileAt.value
+  const pileTop = (s: Spot) => piled[s].y
   const myCard = {
     left: b.left + b.w / 2 - cardWidth.value / 2,
     right: b.left + b.w / 2 + cardWidth.value / 2,
   }
-  const belowSides = b.top + cardHeight.value + 6
-  const aboveMe = L.value.height - visibleMain.value - 56
+  /** Under the right opponent's card, their pile, then mine further down: the corner between them. */
+  const belowRightPile = piled.right.y + pileBox.value.h + 6
+  const aboveMe = Math.min(L.value.height - visibleMain.value - 56, pileTop('me') - 6)
+  const lowerRight = at(myCard.right + 6, belowRightPile, W - myCard.right - 12, aboveMe - belowRightPile)
   return {
     facts,
     spots: {
       unit: 1,
-      sides: [
-        at(myCard.right + 6, belowSides, W - myCard.right - 12, aboveMe - belowSides),
-        at(6, 64, W / 2 - 60, chips - 72),
-        at(W / 2 + 54, 98, W / 2 - 60, chips - 106),
-      ],
+      sides: [lowerRight, at(6, 64, W / 2 - 60, chips - 72), at(W / 2 + 54, 98, W / 2 - 60, chips - 106)],
       pot: null,
       board: at(W / 2 - 62, 64, 124, b.top - 72),
-      free: [at(myCard.right + 6, belowSides, W - myCard.right - 12, aboveMe - belowSides)],
+      free: [lowerRight],
       seats: {
-        left: at(6, chips - glass - 4, 40, glass),
-        right: at(W - 46, chips - glass - 4, 40, glass),
-        me: at(4, L.value.height - visibleMain.value - 48, 34, 46),
+        left: at(6, chips - glass.h - 4, glass.w, glass.h),
+        right: at(
+          W - 6 - glass.w,
+          Math.max(102, chips - glass.h - 4),
+          glass.w,
+          Math.min(glass.h, chips - 4 - 102),
+        ),
+        me: at(4, L.value.height - visibleMain.value - 44, 34, 42),
       },
     },
   }
@@ -437,8 +475,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
       :style="
         large
           ? {
-              right: px(L.width - L.felt.x - L.felt.w + L.rim + 28 * L.u + inset),
-              top: px(L.felt.y + L.rim + 24 * L.u),
+              right: px((L.width - L.felt.x - L.felt.w + L.rim + 28 * L.u + inset) / (L.t * 1.3)),
+              top: px((L.felt.y + L.rim + 24 * L.u) / (L.t * 1.3)),
               zoom: L.t * 1.3,
             }
           : { right: '8px', top: '62px' }
@@ -483,36 +521,35 @@ const ambianceScene = computed<AmbianceScene>(() => {
           >
         </div>
       </template>
-      <div
-        v-else
-        class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
-        :style="{
-          left: px(side === 'left' ? L.sideX : L.width - L.sideX),
-          top: px(L.felt.y + L.felt.h / 2),
-          gap: px(14 * L.u),
-        }"
-      >
-        <div class="flex flex-col">
-          <CardBack
-            v-for="i in remaining(around[side])"
-            :key="i"
-            :width="L.backW"
-            :seat="side"
-            :style="{ marginTop: i === 1 ? '0' : px(L.backStep - L.backW) }"
-          />
+      <template v-else>
+        <BackFan
+          class="absolute"
+          :style="{ [side]: px(L.fanVisible - L.fanH), top: px(sideFanTop) }"
+          :seat="side"
+          :remaining="remaining(around[side])"
+          :width="L.fanW"
+          :step="L.fanStep"
+        />
+        <div
+          class="absolute -translate-x-1/2"
+          :style="{
+            left: px(side === 'left' ? L.sideX : L.width - L.sideX),
+            top: px(sideFanTop + fanLong + 14 * L.u),
+          }"
+        >
+          <div class="flex flex-col items-center gap-1" :style="{ zoom: L.t * 1.35 }">
+            <PlayerChip
+              :player="around[side]"
+              :dealer="g.dealer === around[side]"
+              :active="enc.turn === around[side]"
+              large
+            />
+            <span class="text-xs text-sage"
+              >{{ tricksOf(around[side]) }} pli{{ tricksOf(around[side]) > 1 ? 's' : '' }}</span
+            >
+          </div>
         </div>
-        <div class="flex flex-col items-center gap-1" :style="{ zoom: L.t * 1.35 }">
-          <PlayerChip
-            :player="around[side]"
-            :dealer="g.dealer === around[side]"
-            :active="enc.turn === around[side]"
-            large
-          />
-          <span class="text-xs text-sage"
-            >{{ tricksOf(around[side]) }} pli{{ tricksOf(around[side]) > 1 ? 's' : '' }}</span
-          >
-        </div>
-      </div>
+      </template>
     </template>
 
     <!-- La place où l'on attend une carte -->
@@ -536,19 +573,35 @@ const ambianceScene = computed<AmbianceScene>(() => {
     <template v-for="s in SPOTS" :key="s">
       <Transition
         :css="false"
-        @enter="(el, done) => enter(s)(el, done)"
-        @leave="(el, done) => leave(s)(el, done)"
+        @enter="(el, done) => motion.enter(s)(el, done)"
+        @leave="(el, done) => motion.leave(s)(el, done)"
       >
-        <div v-if="trickAt[s]" :key="trickAt[s]" class="absolute" :style="trickStyle(s)">
+        <div v-if="trickAt[s]" :key="trickAt[s]" class="absolute transform-3d" :style="trickStyle(s)">
           <PlayingCard
+            class="backface-hidden"
             :card="trickAt[s]!"
             :width="trickW"
             :trump="isTrump(trickAt[s]!, trump)"
             :winner="trickAt[s] === winnerCard"
           />
+          <!-- Its back, the other face: a gathered trick turns over on its way to its pile -->
+          <CardBack v-if="winnerCard" class="absolute inset-0 rotate-y-180 backface-hidden" :width="trickW" />
         </div>
       </Transition>
     </template>
+
+    <!-- The piles of tricks gathered, face down, one per player -->
+    <TrickPile
+      v-for="s in SPOTS"
+      :key="`pile-${s}`"
+      :seat="s"
+      class="absolute"
+      :style="{ left: px(pileAt[s].x), top: px(pileAt[s].y) }"
+      :count="pileCount(s)"
+      :width="pileCardW"
+      :step="pileStep"
+      :label="s === 'me' ? 'Tes plis' : `Plis de ${nameOf(playerAt(s))}`"
+    />
 
     <!-- Le dernier pli en vignette : une touche l'agrandit -->
     <button

@@ -6,7 +6,10 @@
  * table (`[data-overlay]`: the bidding panel, the count of a deal, a dialog) may hide an
  * object whole, never half of it. On the PC, nothing kept clear crosses the line printed
  * inside the felt (`[data-table-line]`: the stitching, a bar mat's border, the casino's
- * line), straight or rounded: a rounder table must push its blocks in.
+ * line), straight or rounded: a rounder table must push its blocks in. The piles of tricks
+ * (`[data-trick-pile]`, the box of a whole deal's tricks, even empty) are kept clear like a
+ * card, and lie themselves under no card, place of the trick, button or text. No two
+ * objects lie on each other.
  *
  * While the coinche strikes the table (`&strike=`), frame after frame, nothing outside
  * the table's surface moves (the hand, the cards, the buttons, the panels, the header),
@@ -79,14 +82,22 @@ function measure() {
   const overlays = [...document.querySelectorAll('[data-overlay]')]
   const overlayOf = (el) => overlays.indexOf(el.closest('[data-overlay]'))
   const kept = []
-  for (const el of document.querySelectorAll('[data-card], [data-trick-spot], button')) {
+  for (const el of document.querySelectorAll('[data-card], [data-trick-spot], button, [data-trick-pile]')) {
     if (el.closest(objectsLayer) || !visible(el)) continue
+    // A pile is kept clear as a whole, its cards with it.
+    if (el.dataset.trickPile === undefined && el.closest('[data-trick-pile]')) continue
     const r = el.getBoundingClientRect()
     if (r.width && r.height)
       kept.push({
         ...box(
           r,
-          el.dataset.trickSpot !== undefined ? 'trick' : el.dataset.card !== undefined ? 'card' : 'button',
+          el.dataset.trickPile !== undefined
+            ? 'pile'
+            : el.dataset.trickSpot !== undefined
+              ? 'trick'
+              : el.dataset.card !== undefined
+                ? 'card'
+                : 'button',
         ),
         overlay: overlayOf(el),
       })
@@ -177,7 +188,16 @@ async function check(ambiance, felt, table, moment, size) {
     for (const k of m.kept)
       if (k.overlay < 0 && !k.print && within(k, l.felt) && crossesLine(k, l))
         failures.push(`${where}: ${k.what} crosses the table's line (${k.x},${k.y} ${k.w}×${k.h})`)
+  for (const pile of m.kept.filter((k) => k.what === 'pile'))
+    for (const k of m.kept)
+      if (k !== pile && k.what !== 'pile' && k.overlay < 0 && overlaps(pile, k))
+        failures.push(`${where}: a pile of tricks lies under ${k.what} (${k.x},${k.y} ${k.w}×${k.h})`)
   const inside = (o, p) => o.x >= p.x && o.y >= p.y && o.x + o.w <= p.x + p.w && o.y + o.h <= p.y + p.h
+  m.objects.forEach((o, i) => {
+    for (const p of m.objects.slice(i + 1))
+      if (overlaps(o, p) && !inside(o, p) && !inside(p, o))
+        failures.push(`${where}: ${o.what} and ${p.what} lie on each other`)
+  })
   for (const o of m.objects) {
     if (o.x < 0 || o.y < 0 || o.x + o.w > m.width || o.y + o.h > m.height)
       failures.push(`${where}: ${o.what} leaves the screen (${o.x},${o.y} ${o.w}×${o.h})`)

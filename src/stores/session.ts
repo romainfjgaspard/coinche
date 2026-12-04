@@ -1221,6 +1221,7 @@ export const useSession = defineStore('session', () => {
     togglePause,
     lastTrick,
     trickCounts,
+    tricksTaken,
     stars,
     shame,
     lastStar,
