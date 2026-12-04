@@ -76,10 +76,10 @@ Le téléphone ne montre que la moitié des dos adverses (ceux du partenaire sou
 Le jeu **Classique** est dessiné par l'app : les pointes et les index en vectoriel, les figures en portrait français (`public/cards/*.svg`). Un **jeu en images** a ses 32 cartes en WebP, `public/cards/<jeu>/<rang>-<couleur>.webp` (`king-hearts.webp`, `7-spades.webp`, `ace-clubs.webp`) : 400 × 576, environ 22 ko chacune, 712 ko pour le Présidentiel, **chargées seulement quand le jeu est choisi** (`preloadDeck`, lancé par le magasin `decor`, qui les décode d'avance pour qu'une carte posée ne reste pas blanche).
 
 - **Le Présidentiel** : les figures sont des personnalités politiques en caricature, les cartes à points et les as dans le même style, sur un papier crème ; son dos, Marianne. Les images ont été générées par Romain (ChatGPT, d'après la note « Demander un jeu de figures à ChatGPT » du vault), crédits dans `public/cards/LICENCE.md`.
-- **La préparation des images** : chaque PNG d'origine (1024 × 1536) dessine sa propre carte, un contour sombre entre 24 et 32 px du bord. On coupe à l'intérieur du contour (36 px de chaque côté), puis on complète les côtés au papier de la carte (`#f8f0e4`) jusqu'aux proportions de la carte de l'app (1,44), sans rien étirer ; enfin WebP qualité 82 :
+- **La préparation des images** : chaque PNG d'origine (1024 × 1536) dessine sa propre carte, un contour sombre entre 24 et 32 px du bord. On garde la carte entière et on peint le contour au papier de la carte (`#f8f0e4`), sur 44 px de chaque bord, coins arrondis compris : les index commencent à 53 px du bord, et garder cette marge les éloigne de l'arrondi de la carte de l'app. Puis on complète les côtés au même papier jusqu'aux proportions de la carte de l'app (1,44), sans rien étirer ; enfin WebP qualité 82 :
 
   ```
-  ffmpeg -i <carte>.png -vf "crop=952:1464:36:36,pad=1016:1464:32:0:0xF8F0E4,scale=400:576:flags=lanczos" -c:v libwebp -quality 82 <rang>-<couleur>.webp
+  ffmpeg -i <carte>.png -vf "drawbox=x=0:y=0:w=iw:h=44:color=0xF8F0E4:t=fill,drawbox=x=0:y=ih-44:w=iw:h=44:color=0xF8F0E4:t=fill,drawbox=x=0:y=0:w=44:h=ih:color=0xF8F0E4:t=fill,drawbox=x=iw-44:y=0:w=44:h=ih:color=0xF8F0E4:t=fill,pad=1066:1536:21:0:0xF8F0E4,scale=400:576:flags=lanczos" -c:v libwebp -quality 82 <rang>-<couleur>.webp
   ```
 
   Le dos, Marianne : `crop=972:1484:26:26,scale=200:288`, qualité 78, dans `public/portraits/marianne-card.webp`.
