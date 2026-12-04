@@ -509,6 +509,7 @@ const playing = computed(() => session.game?.phase !== 'bidding')
     <TrickPile
       v-for="spot in spots"
       :key="`pile-${spot}`"
+      :seat="spot"
       class="absolute"
       :style="{ left: `${pileAt[spot].x}px`, top: `${pileAt[spot].y}px` }"
       :count="pileShown.find((p) => p.spot === spot)?.count ?? 0"

@@ -486,6 +486,7 @@ const teams = computed(() => [
     <TrickPile
       v-for="spot in spots"
       :key="`pile-${spot}`"
+      :seat="spot"
       class="absolute"
       :style="{ left: px(pileAt[spot].x), top: px(pileAt[spot].y) }"
       :count="pileOf(spot)?.count ?? 0"

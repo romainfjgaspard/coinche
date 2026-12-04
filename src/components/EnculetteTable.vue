@@ -594,6 +594,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
     <TrickPile
       v-for="s in SPOTS"
       :key="`pile-${s}`"
+      :seat="s"
       class="absolute"
       :style="{ left: px(pileAt[s].x), top: px(pileAt[s].y) }"
       :count="pileCount(s)"

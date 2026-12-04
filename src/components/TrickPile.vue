@@ -4,7 +4,7 @@
  * down, each a step from the one below and turned a little, so that the tricks are
  * counted at a glance. Its box holds a whole deal's tricks, whatever it shows: the table
  * places the box (positioned, `absolute`), the pile grows inside it and never moves. In
- * development, the box is marked for the decor's checks, even empty.
+ * development, the box is marked with its seat for the decor's checks, even empty.
  */
 import { computed } from 'vue'
 import { type Step, pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
@@ -20,6 +20,8 @@ const props = withDefaults(
     most?: number
     /** Read out: whose tricks these are. */
     label: string
+    /** The seat it lies in front of, as the table names it. */
+    seat?: string
   }>(),
   { most: 8 },
 )
@@ -39,7 +41,7 @@ const cards = computed(() =>
   <div
     class="pointer-events-none"
     :style="{ width: `${box.w}px`, height: `${box.h}px` }"
-    :data-trick-pile="DEV ? '' : undefined"
+    :data-trick-pile="DEV ? (seat ?? '') : undefined"
     :role="count ? 'img' : undefined"
     :aria-label="count ? `${label} : ${count} pli${count > 1 ? 's' : ''}` : undefined"
   >
