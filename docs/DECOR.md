@@ -38,7 +38,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 - **le tapis est gardé dans une ambiance sans tapis** (`choice.felt`), mais n'y pose rien (`felt` vaut `null`) : il revient quand on quitte l'ambiance ;
 - **un bord absent ou inconnu** reste « pas de bord choisi » (`choice.edge` vaut `null`) : chaque ambiance à tapis montre alors le sien (`ownEdge` : le noyer au Classique, le cuir noir au Poker) ; **un bord choisi** vaut pour le Classique et le Poker ; dans une ambiance sans tapis, le bord est gardé (`choice.edge`) mais n'y pose rien (`edge` vaut `null`) : le Foyer garde sa table ;
 - **un jeu inconnu, ou absent** (un décor écrit avant les jeux) est le jeu Classique ;
-- **« Au nom de la table » sans table nommée** (partie par code seul) retombe sur « Assorti » ;
+- **« Au nom de la table » sans table nommée** (partie par code seul) écrit « COINCHE » dans son cartouche ;
 - **« Assorti »** devient le dos propre du jeu s'il en a un (`marianne` pour le Présidentiel : le jeu prime sur l'ambiance), sinon le dos propre de l'ambiance quand le catalogue l'a (`ownBack` : le treillis rouge en Classique, `casino` au Poker, `coaster` au Foyer) ; sinon `back` reste `matching`. Les dos propres des ambiances (`AMBIANCE_BACKS`) ne se choisissent pas : un `casino` brut redevient « Assorti ».
 
 Les tests sont dans `src/decor/__tests__/catalog.test.ts`.
@@ -80,7 +80,7 @@ Six dos sont des images (« Les images ») : les deux treillis (le rouge est le 
 Les dessins :
 
 - **Rosette art déco** : noir et or, un soleil entre deux éventails.
-- **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, l'enculette), le dos assorti.
+- **Au nom de la table** : le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus (`tableNameLines`, `src/decor/tableNameBack.ts`, testé), sur crème, cadre rouge. Sans nom (une partie par code seul, la plupart), « COINCHE ».
 - **Casino** (le dos propre du Poker, dans son kit) : rouge profond, bord crème, un semis de losanges, un ovale aux quatre couleurs.
 - **Sous-bock** (le dos propre du Foyer, dans son kit) : carton crème, bord rouge, un disque rouge à la chope, dans les deux sens.
 - **Glucksmann**, **Mélenchon**, **Siamo tutti antifascisti**, **Marianne** : la photo, l'affiche ou le dessin entier, coupée aux proportions de la carte (`public/portraits/*-card.webp`, crédits dans `public/portraits/LICENCE.md`).
@@ -136,7 +136,7 @@ Le **Classique par défaut** charge 55 820 octets d'images (le Vert, le noyer, l
 
 ## Le magasin `decor` (`src/stores/decor.ts`)
 
-Il fournit le décor affiché, `shown` (le résultat de la résolution), à partir d'un décor brut, `chosen` : rien par défaut, donc le Classique. `impose(brut)` le remplace : l'écoute du décor de la table le fait à chaque changement (magasin `tableDecor`, plus bas), la vitrine une fois pour sa scène. La table nommée vient de la session (`session.tableName`).
+Il fournit le décor affiché, `shown` (le résultat de la résolution), à partir d'un décor brut, `chosen` : rien par défaut, donc le Classique. La résolution ne dépend que du décor brut. `impose(brut)` le remplace : l'écoute du décor de la table le fait à chaque changement (magasin `tableDecor`, plus bas), la vitrine une fois pour sa scène.
 
 Il marque la racine de la page avec l'ambiance : `<html data-ambiance="classic">`, et écrit le thème de l'ambiance (une feuille `<style id="ambiance-theme">`, tirée de `themes.ts` ; aucune en Classique). Il charge à la demande **le kit de l'ambiance** (`kit`, `src/decor/ambiances/`) : ses objets, son dos, sa surface et la forme de sa table ; `null` en Classique et tant que le kit arrive. Il précharge les images du décor affiché (« Les images »). Il est lancé une fois, dans `App.vue` (et dans la vitrine).
 
@@ -167,7 +167,7 @@ Cinq champs, le bord et le jeu, rien d'autre : `ambiance`, `felt`, `edge`, `deck
 
 - **Dans le bandeau de la table** : un pinceau sur téléphone, à côté de « ? » (`DecorButton`, `look="icon"`), le mot « Décor » sur PC, à côté de Règles. Pour que le bandeau du téléphone tienne à 360 px, « Stats » y est devenu une icône (des barres), comme la pause et les règles avant lui, et les écarts se sont resserrés d'un cran (décision de Romain, 03/12/2026) ; de même « Scores » sur la table de l'enculette au téléphone. Au-delà de 999 points, le bandeau de la coinche dépasse de 10 px à 360 px, comme avant le décor.
 - **Au salon** : un bloc « Décor » à côté du blitz, qui montre l'ambiance en place (`look="block"`) ; le pinceau dans l'en-tête du salon de l'enculette et sur sa table.
-- **Le panneau** (`DecorPanel`, une `ModalDialog` au voile léger, pour voir le choix derrière) : cinq rangées de vignettes, l'ambiance (Classique, Poker, Foyer : les seules dessinées), le tapis (grisé dans une ambiance qui est sa propre surface, le choix gardé), le bord (six vignettes, un coin de table avec son bord sur le tapis choisi, `TableSurface` en forme `corner` ; grisé au Foyer ; sans bord choisi, celui de l'ambiance est entouré), les cartes (trois figures de chaque jeu en éventail), le dos (« Au nom de la table » grisé sans table nommée) ; chaque choix s'applique tout de suite, chez tous ; seul un anneau change autour de la vignette choisie, les titres tiennent sur une ligne : rien ne bouge dans le panneau. Dessous, « Sur cet appareil », les deux interrupteurs de son (« Coups », « Ambiance »), propres à l'appareil.
+- **Le panneau** (`DecorPanel`, une `ModalDialog` au voile léger, pour voir le choix derrière) : cinq rangées de vignettes, l'ambiance (Classique, Poker, Foyer : les seules dessinées), le tapis (grisé dans une ambiance qui est sa propre surface, le choix gardé), le bord (six vignettes, un coin de table avec son bord sur le tapis choisi, `TableSurface` en forme `corner` ; grisé au Foyer ; sans bord choisi, celui de l'ambiance est entouré), les cartes (trois figures de chaque jeu en éventail), le dos ; chaque choix s'applique tout de suite, chez tous ; seul un anneau change autour de la vignette choisie, les titres tiennent sur une ligne : rien ne bouge dans le panneau. Dessous, « Sur cet appareil », les deux interrupteurs de son (« Coups », « Ambiance »), propres à l'appareil.
 - **La mention** (`DecorMention`, dans `App.vue`) : « Roux a choisi le Foyer » (ou « le tapis Bordeaux », « le bord Bois clair », « la table sans bord », « le dos Treillis bleu »), quatre secondes, en surimpression sous le bandeau, chez les autres seulement, sans capter de clic ; un choix plus récent la remplace. Ce qui est déjà là à l'arrivée d'un écran n'est pas une nouvelle : seul un changement vu après la première réponse du serveur se dit. Le calcul (`mentionOf`, `nextChoice`) est pur et testé (`src/decor/shared.ts`).
 - **Dans la vitrine**, qui n'écoute rien, un choix du panneau ne change que le décor de son écran.
 
@@ -240,7 +240,7 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 
 - la surface : vieux bois de planches, fibres, traces de verres, halo chaud de suspension (`surface.ts`) ;
 - un demi sur son sous-bock devant chaque joueur, qui baisse à chaque donne, chacun à son rythme, jusqu'à un fond (`beerLevel`), plein à la partie suivante ; le verre est en images : le demi plein posé sur le demi vide (même cadrage), découpé au niveau de la bière, et sa mousse, tirée du plein, descendue sur la bière, rétrécie au verre, qui se resserre vers le pied, et amincie à mesure qu'il se vide (`beerCut`, `src/decor/pictures.ts`, testé) ; le sous-bock reste dessiné ; à la frappe, le verre entier tangue ;
-- le cendrier, une image (deux mégots y sont déjà), un mégot dessiné de plus par donne jusqu'à douze (`buttCount`), une cigarette dessinée qui fume dans l'encoche de droite (fumée coupée par `prefers-reduced-motion`) ;
+- le cendrier, une image (deux mégots y sont déjà), large d'un demi et demi environ, un mégot dessiné de plus par donne jusqu'à douze (`buttCount`), une cigarette dessinée qui fume dans l'encoche de droite (fumée coupée par `prefers-reduced-motion`) ;
 - le score à la craie sur une ardoise (une image, ses proportions fixes ; trois lignes plus petites à l'enculette), Nous et Eux dans leurs couleurs ;
 - la table réagit au jeu (`glassOf`, testé) : le preneur qui chute vide son demi d'un coup au décompte (il est resservi à la donne suivante), et en fin de partie les perdants paient leur tournée, les demis des gagnants remplis à ras bord, la mousse qui déborde (à l'enculette aussi, pour chacun de ses gagnants).
 
