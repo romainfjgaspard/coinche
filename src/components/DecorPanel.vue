@@ -153,12 +153,12 @@ const ring = (on: boolean) =>
       <h3 id="decor-deck" class="truncate text-xs font-semibold tracking-wider text-mist">
         CARTES · <span class="text-ivory">{{ deckOf(choice.deck).label }}</span>
       </h3>
-      <div class="mt-2 grid grid-cols-2 gap-2.5">
+      <div class="mt-2 grid grid-cols-2 gap-2.5 lg:grid-cols-3">
         <button
           v-for="d in DECKS"
           :key="d.id"
           type="button"
-          class="flex cursor-pointer flex-col items-start gap-1.5 rounded-lg bg-felt px-3 py-2 text-left transition lg:flex-row lg:items-center lg:gap-3"
+          class="flex cursor-pointer flex-col items-start gap-1.5 rounded-lg bg-felt px-3 py-2 text-left transition lg:flex-row lg:items-center lg:gap-2"
           :class="ring(choice.deck === d.id)"
           :aria-pressed="choice.deck === d.id"
           :data-decor-deck="d.id"
@@ -178,7 +178,7 @@ const ring = (on: boolean) =>
       <h3 id="decor-back" class="truncate text-xs font-semibold tracking-wider text-mist">
         DOS · <span class="text-ivory">{{ backLabel }}</span>
       </h3>
-      <div class="mt-2 grid grid-cols-9 gap-1 lg:gap-2.5">
+      <div class="mt-2 grid grid-cols-10 gap-1 lg:gap-2.5">
         <button
           v-for="b in BACKS"
           :key="b.id"

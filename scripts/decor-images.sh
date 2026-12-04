@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Converts the decor pictures generated with ChatGPT (docs/DECOR.md, "Les images") into
 # the WebP files the app serves from public/decor/, one folder per kind: felts, edges,
-# backs, chips, foyer. The originals are never touched.
+# backs, chips, foyer, tiles (the ambiances' thumbnails), strike (the coinche's fist); and
+# the pictured decks made with ChatGPT into public/cards/<deck>/ (docs/DECOR.md, "Les jeux
+# de cartes"). The originals are never touched.
 #
-#   scripts/decor-images.sh <folder of the originals> [<output folder, public/decor>]
+#   scripts/decor-images.sh <folder of the originals> [<output folder, public/decor>] [<cards folder, public/cards>]
 #
 # Textures (felts, edges) are made to repeat without a visible tile: the large-scale
 # changes of light are flattened (the picture minus its blur, taken on the picture tiled
@@ -16,7 +18,8 @@ set -euo pipefail
 
 SRC=${1:?usage: scripts/decor-images.sh <folder of the originals> [<output folder>]}
 OUT=${2:-public/decor}
-mkdir -p "$OUT"/{felts,edges,backs,chips,foyer}
+CARDS=${3:-public/cards}
+mkdir -p "$OUT"/{felts,edges,backs,chips,foyer,tiles,strike} "$CARDS"/canopee
 
 ff() { ffmpeg -v error -y "$@"; }
 webp() { echo -c:v libwebp -quality "$1" -compression_level 6; }
@@ -129,4 +132,54 @@ ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_11-1.png" -vf "crop=830:560:212:36
 ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_13-3.png" -vf "crop=784:572:232:370,scale=400:-2:flags=lanczos" \
   -pix_fmt yuva420p $(webp 82) "$OUT/foyer/ashtray.webp"
 
+
+# The foyer's table: old planks, a tile shown 600 px wide (a plank about 100 px). Its top
+# and bottom already meet; its left and right sides are cross-faded over 48 px with the
+# picture rolled by half, which keeps the planks' joints in place. A copy turned a quarter
+# for the phone's upright table, whose planks run along it.
+wood="$SRC/Texture de bois brun vieilli.png"
+fade="clip(min(X,W-1-X)/48,0,1)"
+ff -i "$wood" -filter_complex "[0:v]format=gbrp,split=3[s0][s1][s2];[s1]crop=iw/2:ih:0:0[sl];[s2]crop=iw/2:ih:iw/2:0[sr];[sr][sl]hstack[rx];[s0][rx]blend=all_expr='A*$fade+B*(1-$fade)',scale=1200:1200:flags=lanczos,format=rgb24" "$tmp/wood.png"
+ff -i "$tmp/wood.png" $(webp 76) "$OUT/foyer/wood-x.webp"
+ff -i "$tmp/wood.png" -vf transpose=1 $(webp 76) "$OUT/foyer/wood-y.webp"
+
+# The ambiances' thumbnails in the decor panel, cut to 5:3, shown about 200 x 120 px.
+declare -A TILES=(
+  [classic]='Cartes sur table de poker en feutre vert.png'
+  [poker]='Jetons de poker et bouton D sur feutre vert.png'
+  [foyer]='Table de café rétro _ bière et cendrier.png'
+)
+for id in "${!TILES[@]}"; do
+  ff -i "$SRC/${TILES[$id]}" -vf "crop=1536:922:0:51,scale=400:240:flags=lanczos" $(webp 80) "$OUT/tiles/$id.webp"
+done
+
+# The coinche's fist, cut to its outline on its transparent ground, shown about 100 px wide.
+ff -i "$SRC/Poing serré réaliste avec manche côtelée.png" -vf "crop=776:1426:110:110,scale=200:-2:flags=lanczos" \
+  -pix_fmt yuva420p $(webp 82) "$OUT/strike/fist.webp"
+
+# The Canopée deck (docs/DECOR.md, "Les jeux de cartes"): each card drawn on its own cream
+# paper, a thin rounded rule 12 to 17 px from its edge. The rule is painted over with the
+# paper on 44 px from each edge, which keeps the margin around the indices (they start
+# 65 px in); then the sides are padded with the same paper to the app's proportions (1.44),
+# nothing stretched.
+CANOPEE="$SRC/canopee_royale_32_cartes"
+paper=0xFFEFD2
+band="drawbox=x=0:y=0:w=iw:h=44:color=$paper:t=fill,drawbox=x=0:y=ih-44:w=iw:h=44:color=$paper:t=fill"
+band+=",drawbox=x=0:y=0:w=44:h=ih:color=$paper:t=fill,drawbox=x=iw-44:y=0:w=44:h=ih:color=$paper:t=fill"
+declare -A RANKS=([7]=7 [8]=8 [9]=9 [10]=10 [V]=jack [D]=queen [R]=king [A]=ace)
+declare -A SUITS=([pique]=spades [coeur]=hearts [carreau]=diamonds [trefle]=clubs)
+for rank in "${!RANKS[@]}"; do
+  for suit in "${!SUITS[@]}"; do
+    ff -i "$CANOPEE/${rank}_${suit}.png" -vf "$band,pad=1066:1536:21:0:$paper,scale=400:576:flags=lanczos" \
+      $(webp 82) "$CARDS/canopee/${RANKS[$rank]}-${SUITS[$suit]}.webp"
+  done
+done
+# Its back, cut to the card (5 px of black around it); the black outside its rounded
+# corners (a radius of 105 px) is filled with the cream of its frame, then it is scaled to
+# the card's proportions like the other backs.
+corner="clip((hypot(max(max(105-X,X-(W-106)),0),max(max(105-Y,Y-(H-106)),0))-101)/4,0,1)"
+ff -i "$CANOPEE/Dos de Canopée tropicale royale.png" -vf "crop=1014:1524:5:5,format=rgb24,geq=r='r(X,Y)*(1-$corner)+252*$corner':g='g(X,Y)*(1-$corner)+226*$corner':b='b(X,Y)*(1-$corner)+155*$corner',scale=200:288:flags=lanczos" \
+  $(webp 80) "$OUT/backs/canopee.webp"
+
 du -b "$OUT"/*/* | sort -k2
+du -bc "$CARDS"/canopee/* | tail -1

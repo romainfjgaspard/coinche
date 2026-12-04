@@ -20,7 +20,8 @@
  * it alone. STRIKES=coinche,surcoinche adds, at the coinche table, the strike stopped at
  * its impact (the second one for a surcoinche), <decor>-<strike>-impact-<tel|pc>.png:
  * every animation of the page is stopped, the strike's at that time, the others at their
- * start, so that the capture is the same file every time. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
+ * start, so that the capture is the same file every time; on every other capture, the
+ * endless animations (the foyer's smoke) are stopped at their start. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
  * for the table of three; a felt, an edge or a back given goes after the ambiance
  * (classic-burgundy-play-tel.png, classic-green-oak-play-pc.png).
  */
@@ -122,6 +123,24 @@ async function picturesLoaded(page) {
   await twoFrames(page)
 }
 
+/**
+ * Stops every endless animation (the foyer's smoke, a blinking reminder) at its start: its
+ * phase at the capture would otherwise depend on how long the page took to load. Its value
+ * is written into the element's style, then the animation dropped, so that the page paints it.
+ */
+async function loopsStopped(page) {
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      if (a.effect?.getTiming().iterations !== Infinity) continue
+      a.pause()
+      a.currentTime = 0
+      a.commitStyles?.()
+      a.cancel()
+    }
+  })
+  await twoFrames(page)
+}
+
 async function open(params, size, where) {
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
   const page = await ctx.newPage()
@@ -171,10 +190,12 @@ async function capture(ambiance, look, moment, players, size) {
     await page.locator('[role="dialog"]').waitFor()
     await picturesLoaded(page)
     await page.waitForTimeout(400)
+    await loopsStopped(page)
     await page.screenshot({ path: `${OUT}/${prefix}-${moment}-panel-${size.name}.png` })
     await ctx.close()
     return
   }
+  await loopsStopped(page)
   await page.screenshot({ path: `${OUT}/${prefix}-${moment}-${size.name}.png` })
   await ctx.close()
 }

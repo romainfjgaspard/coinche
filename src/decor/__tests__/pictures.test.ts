@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BACKS, EDGES, FELTS, resolveDecor } from '../catalog'
 import { CHIP_VALUES } from '../poker'
 import {
+  AMBIANCE_TILES,
   BACK_PICTURES,
   BEER_END,
   BRASS_FRAME,
@@ -9,8 +10,10 @@ import {
   FELT_PICTURES,
   FOAM_END,
   FOYER_PICTURES,
+  FOYER_WOOD,
   MEDALLIONS,
   RAIL_PICTURES,
+  STRIKE_FIST,
   ambiancePictures,
   beerCut,
   picturesOf,
@@ -22,7 +25,7 @@ describe('decor pictures', () => {
     expect(Object.keys(MEDALLIONS)).toEqual(['bar-green', 'bar-burgundy', 'bar-blue', 'bar-black'])
     expect(Object.keys(RAIL_PICTURES)).toEqual(['walnut', 'oak', 'black-leather', 'burgundy-leather'])
     // The two lattices keep their drawing, which reads from afar on an opponent's small back.
-    expect(Object.keys(BACK_PICTURES)).toEqual(['art-deco', 'table-name', 'casino', 'coaster'])
+    expect(Object.keys(BACK_PICTURES)).toEqual(['art-deco', 'table-name', 'casino', 'coaster', 'canopee'])
     expect(Object.keys(CHIP_PICTURES).map(Number).sort()).toEqual([...CHIP_VALUES].sort())
     for (const id of Object.keys(FELT_PICTURES)) expect(FELTS.map((f) => f.id)).toContain(id)
     for (const id of Object.keys(RAIL_PICTURES)) expect(EDGES.map((e) => e.id)).toContain(id)
@@ -39,9 +42,13 @@ describe('decor pictures', () => {
       ...Object.values(BACK_PICTURES),
       ...Object.values(CHIP_PICTURES),
       ...Object.values(FOYER_PICTURES),
+      FOYER_WOOD.landscape,
+      FOYER_WOOD.portrait,
+      ...Object.values(AMBIANCE_TILES),
+      STRIKE_FIST,
     ]
     for (const file of all)
-      expect(file).toMatch(/^decor\/(felts|edges|backs|chips|foyer)\/[a-z0-9-]+\.(webp|svg)$/)
+      expect(file).toMatch(/^decor\/(felts|edges|backs|chips|foyer|tiles|strike)\/[a-z0-9-]+\.(webp|svg)$/)
     expect(new Set(all).size).toBe(all.length)
   })
 
@@ -64,9 +71,29 @@ describe('decor pictures', () => {
     expect(ambiancePictures('poker')).toEqual(Object.values(CHIP_PICTURES))
   })
 
-  it('lays no felt nor edge in the Foyer, whose own pictures it loads', () => {
+  it('lays no felt nor edge in the Foyer, whose own pictures it loads, its wood both ways', () => {
     const foyer = picturesOf(resolveDecor({ ambiance: 'foyer', felt: 'burgundy', edge: 'oak' }))
-    expect(foyer).toEqual(['decor/backs/coaster.webp', ...Object.values(FOYER_PICTURES)])
+    expect(foyer).toEqual(['decor/backs/coaster.webp', ...ambiancePictures('foyer')])
+    expect(ambiancePictures('foyer')).toEqual([
+      ...Object.values(FOYER_PICTURES),
+      'decor/foyer/wood-x.webp',
+      'decor/foyer/wood-y.webp',
+    ])
+  })
+
+  it("loads the Canopée deck's back with the deck: the matching back is its own", () => {
+    expect(picturesOf(resolveDecor({ deck: 'canopee' }))).toEqual([
+      'decor/felts/green.webp',
+      'decor/edges/walnut-x.webp',
+      'decor/edges/walnut-y.webp',
+      'decor/backs/canopee.webp',
+    ])
+  })
+
+  it('gives each ambiance offered in the panel its thumbnail, and the coinche its fist', () => {
+    expect(Object.keys(AMBIANCE_TILES)).toEqual(['classic', 'poker', 'foyer'])
+    expect(AMBIANCE_TILES.foyer).toBe('decor/tiles/foyer.webp')
+    expect(STRIKE_FIST).toBe('decor/strike/fist.webp')
   })
 
   it('loads nothing for a piece still drawn: a portrait felt, no edge, the Marianne back', () => {

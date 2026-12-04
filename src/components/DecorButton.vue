@@ -3,9 +3,13 @@
  * Opens the decor panel (docs/DECOR.md): a brush in the phone's header, where one more
  * word does not fit at 360 px, the word "Décor" on a large screen, or the lobby's block,
  * which shows the decor in place. The panel opens over the screen: nothing moves under it.
+ * The ambiances' thumbnails are loaded as soon as the button shows, so that the panel never
+ * opens on a blank one.
  */
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ambianceOf } from '../decor/catalog'
+import { AMBIANCE_TILES } from '../decor/pictures'
+import { preloadPictures } from '../decor/preload'
 import { useDecor } from '../stores/decor'
 import DecorAmbianceTile from './DecorAmbianceTile.vue'
 import DecorPanel from './DecorPanel.vue'
@@ -17,6 +21,7 @@ defineProps<{
 
 const decor = useDecor()
 const open = ref(false)
+onMounted(() => void preloadPictures(Object.values(AMBIANCE_TILES)))
 </script>
 
 <template>
