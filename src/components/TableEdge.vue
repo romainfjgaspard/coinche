@@ -22,8 +22,12 @@ const props = defineProps<{
 
 const look = computed(() => EDGE_LOOKS[props.edge])
 
-/** A side's paint: its tiles, a rail thick, from the outer edge it runs along. */
+/**
+ * A side's paint: its tiles, a rail thick, from the outer edge it runs along, over the
+ * rail's colour, so that a side hides the one it overlaps at the mitre.
+ */
 const side = (run: Run, from: string) => ({
+  backgroundColor: look.value.base,
   backgroundImage: look.value.layers(run),
   backgroundSize: look.value.sizes(run),
   backgroundPosition: from,
