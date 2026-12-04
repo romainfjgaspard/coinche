@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Converts the decor pictures generated with ChatGPT (docs/DECOR.md, "Les images") into
+# the WebP files the app serves from public/decor/, one folder per kind: felts, edges,
+# backs, chips, foyer. The originals are never touched.
+#
+#   scripts/decor-images.sh <folder of the originals> [<output folder, public/decor>]
+#
+# Textures (felts, edges) are made to repeat without a visible tile: the large-scale
+# changes of light are flattened (the picture minus its blur, taken on the picture tiled
+# three by three so that the blur wraps around), then each seam is cross-faded with the
+# picture rolled by half along it. A quilted leather keeps its pattern: it is flattened
+# only, since its diamonds already repeat exactly. A rail texture has a copy turned a
+# quarter for the left and right sides, so that its grain runs along every side.
+# Everything is scaled to twice the size it is shown at, for dense screens.
+set -euo pipefail
+
+SRC=${1:?usage: scripts/decor-images.sh <folder of the originals> [<output folder>]}
+OUT=${2:-public/decor}
+mkdir -p "$OUT"/{felts,edges,backs,chips,foyer}
+
+ff() { ffmpeg -v error -y "$@"; }
+webp() { echo -c:v libwebp -quality "$1" -compression_level 6; }
+
+# The mean of each plane of a picture, in gbrp order (green, blue, red).
+plane_means() {
+  ffmpeg -v error -i "$1" -vf "scale=1:1:flags=area,format=gbrp" -f rawvideo - | od -An -tu1 | xargs
+}
+
+# A texture made to repeat: flattened, its seams cross-faded (`x`, `y`, `xy` or none),
+# scaled to <size> square, then given the filters <extra> if any. Writes a lossless PNG
+# for the next steps.
+texture() {
+  local in=$1 out=$2 size=$3 seams=$4 extra=${5:-}
+  read -r g b r < <(plane_means "$in")
+  local f="[0:v]format=gbrp,split=2[a][b];"
+  f+="[b]split=3[b1][b2][b3];[b1][b2][b3]hstack=3,split=3[r1][r2][r3];"
+  f+="[r1][r2][r3]vstack=3,gblur=sigma=150,crop=iw/3:ih/3:iw/3:ih/3[blur];"
+  f+="[a][blur]blend=c0_expr='clip(A-B+$g,0,255)':c1_expr='clip(A-B+$b,0,255)':c2_expr='clip(A-B+$r,0,255)'"
+  local fade="clip(min(X,W-1-X)/160,0,1)"
+  local fadey="clip(min(Y,H-1-Y)/160,0,1)"
+  if [[ $seams == *x* ]]; then
+    f+=",split=3[s0][s1][s2];[s1]crop=iw/2:ih:0:0[sl];[s2]crop=iw/2:ih:iw/2:0[sr];[sr][sl]hstack[rx];"
+    f+="[s0][rx]blend=all_expr='A*$fade+B*(1-$fade)'"
+  fi
+  if [[ $seams == *y* ]]; then
+    f+=",split=3[t0][t1][t2];[t1]crop=iw:ih/2:0:0[tt];[t2]crop=iw:ih/2:0:ih/2[tb];[tb][tt]vstack[ry];"
+    f+="[t0][ry]blend=all_expr='A*$fadey+B*(1-$fadey)'"
+  fi
+  f+=",scale=$size:$size:flags=lanczos${extra:+,$extra},format=rgb24"
+  ff -i "$in" -filter_complex "$f" "$out"
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Felts: a tile shown 320 px wide.
+declare -A FELTS=(
+  [green]='Texture de feutre vert émeraude uniforme.png'
+  [burgundy]='Texture feutrée bordeaux uniforme.png'
+  [midnight]='Texture de feutre bleu marine profond.png'
+  [black-gold]='Feutre noir scintillant de paillettes dorées.png'
+)
+for id in "${!FELTS[@]}"; do
+  texture "$SRC/${FELTS[$id]}" "$tmp/$id.png" 640 xy
+  ff -i "$tmp/$id.png" $(webp 78) "$OUT/felts/$id.webp"
+done
+
+# The medallion of each bar mat, on a transparent ground, cut to its outer ring.
+declare -A MEDALLIONS=(
+  [bar-green]=medaillon_coinche_jaune_paille.png
+  [bar-burgundy]=medaillon_coinche_dore_chaud.png
+  [bar-blue]=medaillon_coinche_blanc_bleute.png
+  [bar-black]=medaillon_coinche_or_ancien.png
+)
+for id in "${!MEDALLIONS[@]}"; do
+  ff -i "$SRC/${MEDALLIONS[$id]}" -vf "crop=922:922:51:51,scale=512:512:flags=lanczos" \
+    -pix_fmt yuva420p $(webp 82) "$OUT/felts/$id-medallion.webp"
+done
+
+# Edges: the rail's tile, and its copy turned a quarter. A leather tile is four diamonds
+# wide; a wood or the brass, wide enough for its grain.
+declare -A EDGES=(
+  [walnut]='Texture de noyer foncé aux veines ondulées.png'
+  [oak]='Texture bois de chêne clair homogène.png'
+  [black-leather]='Texture matelassée en cuir noir.png'
+  [burgundy-leather]='Texture cuir bordeaux capitonné en losanges.png'
+)
+for id in "${!EDGES[@]}"; do
+  case $id in
+    # The black leather comes with a green cast: made neutral.
+    black-leather) texture "$SRC/${EDGES[$id]}" "$tmp/$id.png" 256 '' 'hue=s=0' ;;
+    *leather) texture "$SRC/${EDGES[$id]}" "$tmp/$id.png" 256 '' ;;
+    *) texture "$SRC/${EDGES[$id]}" "$tmp/$id.png" 384 x ;;
+  esac
+  ff -i "$tmp/$id.png" $(webp 80) "$OUT/edges/$id-x.webp"
+  ff -i "$tmp/$id.png" -vf transpose=1 $(webp 80) "$OUT/edges/$id-y.webp"
+done
+# The brass of the brass edge's frame, a thin ring around the felt: one copy.
+texture "$SRC/Texture en laiton brossé doré.png" "$tmp/brass.png" 256 x
+ff -i "$tmp/brass.png" $(webp 80) "$OUT/edges/brass.webp"
+
+# Backs: full bleed, scaled to the card's proportions (1.44), the size of Marianne's.
+declare -A BACKS=(
+  [blue-lattice]=dos_coinche_treillis_bleu.png
+  [art-deco]=dos_coinche_rosace_art_deco.png
+  [table-name]=dos_coinche_cartouche_vert.png
+  [casino]=dos_coinche_casino_reversible.png
+  [coaster]='Médaillon rétro de brasserie française.png'
+)
+for id in "${!BACKS[@]}"; do
+  ff -i "$SRC/${BACKS[$id]}" -vf "scale=200:288:flags=lanczos" $(webp 80) "$OUT/backs/$id.webp"
+done
+# The red lattice: the blue one, its ink turned to #8c2b2f on the same paper. The ink's
+# share of each pixel is read on the red channel (paper 255, ink 25).
+ink='(255-r(X,Y))/230'
+ff -i "$SRC/dos_coinche_treillis_bleu.png" \
+  -vf "format=rgb24,geq=r='clip(255-$ink*115,0,255)':g='clip(248-$ink*205,0,255)':b='clip(222-$ink*175,0,255)',scale=200:288:flags=lanczos" \
+  $(webp 80) "$OUT/backs/red-lattice.webp"
+
+# Chips: the SVGs, kept as they are.
+for chip in 10_bleu:10 50_rouge:50 100_noir:100 500_violet:500; do
+  cp "$SRC/jetons_club/jeton_${chip%%:*}.svg" "$OUT/chips/${chip##*:}.svg"
+done
+
+# The foyer's demi: the full glass laid on the empty one (scaled 1.035, its centre moved
+# by 1 px and -12 px, fitted on their outlines), both cut to the same box, so that the
+# app lowers the beer by cutting the full glass over the empty one.
+box='crop=540:985:350:100,scale=192:-2:flags=lanczos'
+ff -i "$SRC/Verre de bière vide avec lacing de mousse.png" -vf "$box" -pix_fmt yuva420p $(webp 82) "$OUT/foyer/beer-empty.webp"
+ff -f lavfi -i color=c=black@0:s=1254x1254,format=rgba -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_12-2.png" \
+  -filter_complex "[1]scale=1298:1298:flags=lanczos[f];[0][f]overlay=-21:-34:format=auto,$box" \
+  -frames:v 1 -pix_fmt yuva420p $(webp 82) "$OUT/foyer/beer-full.webp"
+ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_11-1.png" -vf "crop=830:560:212:362,scale=560:-2:flags=lanczos" \
+  -pix_fmt yuva420p $(webp 82) "$OUT/foyer/slate.webp"
+ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_13-3.png" -vf "crop=784:572:232:370,scale=400:-2:flags=lanczos" \
+  -pix_fmt yuva420p $(webp 82) "$OUT/foyer/ashtray.webp"
+
+du -b "$OUT"/*/* | sort -k2

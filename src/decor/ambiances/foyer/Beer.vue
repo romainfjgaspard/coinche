@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * A demi on its coaster, seen from the side: the beer at its level (0 to 1), its head of
- * foam. The level goes down between two deals, slowly (`sip`); it is downed at once by the
+ * foam. The glass is a picture retouched with ChatGPT (`pictures.ts`): the full glass laid
+ * over the empty one, cut at the level, its head moved down onto the beer and narrowed to
+ * the glass; without the pictures, the glass is drawn. The level goes down between two deals, slowly (`sip`); it is downed at once by the
  * taker who falls (`downed`), and poured full for a winner of the game (`round`), its foam
  * running over the rim. When the coinche strikes the table, the beer sloshes and its foam
  * runs over; twice at a surcoinche. Without motion (`prefers-reduced-motion`), the level
@@ -9,6 +11,7 @@
  */
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { Pour } from '../../foyer'
+import { FOAM_END, FOYER_PICTURES, asset, beerCut } from '../../pictures'
 import { impactsOf } from '../../strike'
 import type { Strike } from '../../../stores/strike'
 
@@ -29,8 +32,35 @@ const POURS: Record<Pour, string> = {
   round: 'transform 1.2s ease-out',
 }
 
+/** The pictured glass: its box on the 40 × 64 drawing, standing on the coaster. */
+const pictured = !!(FOYER_PICTURES.beerFull && FOYER_PICTURES.beerEmpty)
+const GLASS = { x: 6, y: 9, w: 28, h: 51 }
+const pct = (n: number, of: number) => `${((n / of) * 100).toFixed(3)}%`
+const glassBox = {
+  left: pct(GLASS.x, 40),
+  top: pct(GLASS.y, 64),
+  width: pct(GLASS.w, 40),
+  height: pct(GLASS.h, 64),
+}
+const full = asset(FOYER_PICTURES.beerFull)
+const empty = asset(FOYER_PICTURES.beerEmpty)
+const cut = computed(() => beerCut(props.level))
+/** How the level moves, for the cut and the head alike. */
+const pace = computed(() => POURS[props.pour].replace('transform ', ''))
+const liquidStyle = computed(() => ({
+  clipPath: `inset(${(cut.value.liquid * 100).toFixed(2)}% 0 0 0)`,
+  transition: `clip-path ${pace.value}`,
+}))
+const foamStyle = computed(() => ({
+  height: `${FOAM_END * 100}%`,
+  transform: `translateY(${((cut.value.foamShift / FOAM_END) * 100).toFixed(2)}%) scale(${cut.value.foamScale.toFixed(4)}, ${cut.value.foamThickness.toFixed(4)})`,
+  transformOrigin: '50% 100%',
+  opacity: cut.value.foam ? 1 : 0,
+  transition: `transform ${pace.value}, opacity ${pace.value}`,
+}))
+
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-const slosh = ref<SVGGElement | null>(null)
+const slosh = ref<SVGGElement | HTMLElement | null>(null)
 const spill = ref<SVGGElement | null>(null)
 const running: Animation[] = []
 
@@ -91,7 +121,50 @@ onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 </script>
 
 <template>
+  <div
+    v-if="pictured"
+    class="relative drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]"
+    :style="{ width: `${size}px`, height: `${size * 1.6}px` }"
+    aria-hidden="true"
+  >
+    <!-- The coaster, drawn -->
+    <svg class="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 40 64">
+      <ellipse cx="20" cy="58.5" rx="19.5" ry="5.2" fill="#e8d9b8" />
+      <ellipse cx="20" cy="58.5" rx="16" ry="4" fill="none" stroke="#a3262b" stroke-width="1.6" />
+    </svg>
+    <div ref="slosh" class="glass absolute" :style="glassBox">
+      <img :src="empty" alt="" class="absolute inset-0 h-full w-full" draggable="false" />
+      <img
+        :src="full"
+        alt=""
+        class="beer-level absolute inset-0 h-full w-full"
+        :style="liquidStyle"
+        draggable="false"
+      />
+      <!-- The head of foam, moved down onto the beer -->
+      <div class="beer-level absolute inset-x-0 top-0 overflow-hidden" :style="foamStyle">
+        <img
+          :src="full"
+          alt=""
+          class="absolute inset-x-0 top-0 w-full"
+          :style="{ height: `${100 / FOAM_END}%` }"
+          draggable="false"
+        />
+      </div>
+    </div>
+    <!-- The foam running over the rim and down the glass, shown only while it runs -->
+    <svg class="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 40 64">
+      <g transform="translate(0 3.5)">
+        <g ref="spill" class="spill" fill="#fbf4e2" opacity="0">
+          <path d="M6 7.5 q2 -6 7 -3.5 q3 -5 8 -1.5 q4 -4 8 0 q4 -2 5 4 q-14 2.5 -28 1 Z" />
+          <path d="M6.6 7 q-1.6 7 -.4 13 q1.4 2.4 2.4 -.6 q0 -6 .6 -12 Z" />
+          <path d="M32.8 7 q1.8 5 .9 10 q-1.2 2.2 -2.2 -.4 q-.2 -5 -.6 -9.4 Z" />
+        </g>
+      </g>
+    </svg>
+  </div>
   <svg
+    v-else
     :width="size"
     :height="size * 1.6"
     viewBox="0 0 40 64"
@@ -154,6 +227,9 @@ onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 .spill {
   transform-box: view-box;
   transform-origin: 20px 6px;
+}
+.glass {
+  transform-origin: 50% 100%;
 }
 @media (prefers-reduced-motion: reduce) {
   .beer-level {

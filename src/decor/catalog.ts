@@ -22,9 +22,6 @@ export type FeltId =
   | 'bar-burgundy'
   | 'bar-blue'
   | 'bar-black'
-  | 'football'
-  | 'leopard'
-  | 'starry'
   | 'glucksmann'
   | 'melenchon'
   | 'antifascisti'
@@ -117,9 +114,6 @@ export const FELTS: readonly Felt[] = [
   { id: 'bar-burgundy', label: 'Bar bordeaux', fun: false },
   { id: 'bar-blue', label: 'Bar bleu', fun: false },
   { id: 'bar-black', label: 'Bar noir', fun: false },
-  { id: 'football', label: 'Gazon de foot', fun: true },
-  { id: 'leopard', label: 'Léopard', fun: true },
-  { id: 'starry', label: 'Ciel étoilé', fun: true },
   { id: 'glucksmann', label: 'Glucksmann', fun: true },
   { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },

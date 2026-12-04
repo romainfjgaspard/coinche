@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EDGES } from '../catalog'
-import { DRAWN_EDGES, EDGE_LOOKS, type Run } from '../edgeLooks'
+import { DRAWN_EDGES, EDGE_LOOKS, type Run, edgeLook } from '../edgeLooks'
+import { EDGE_PICTURES } from '../pictures'
 
 /** The layers of a CSS list: its commas outside any parentheses, plus one. */
 function count(css: string): number {
@@ -86,5 +87,28 @@ describe('edge looks', () => {
 
   it('gives the same strings every time: the grain is drawn once, the same on every screen', () => {
     for (const id of DRAWN_EDGES) expect(EDGE_LOOKS[id].layers('x')).toBe(EDGE_LOOKS[id].layers('x'))
+  })
+
+  it('shows a pictured rail by its picture along each side, turned for the sides, the relief kept', () => {
+    for (const id of ['walnut', 'oak', 'black-leather', 'burgundy-leather'] as const) {
+      const look = edgeLook(id)
+      const picture = EDGE_PICTURES[id]!
+      expect(look.layers('x')).toBe(`url("/${picture.x}")`)
+      expect(look.layers('y')).toBe(`url("/${picture.y}")`)
+      for (const run of RUNS) expect(count(look.sizes(run))).toBe(1)
+      expect(look.sizes('x')).toBe(`calc(var(--rim) * ${picture.tile}) calc(var(--rim) * ${picture.tile})`)
+      expect(look.bevel).toBe(EDGE_LOOKS[id].bevel)
+      expect(look.lip).toBe(EDGE_LOOKS[id].lip)
+      expect(look.frame).toBeUndefined()
+    }
+    // A leather tile is four diamonds: one row of them runs along the rail.
+    expect(EDGE_PICTURES['black-leather']!.tile).toBe(4)
+  })
+
+  it('keeps the drawn dark wood of brass around a frame of pictured brass', () => {
+    const look = edgeLook('brass')
+    expect(look.layers('x')).toBe(EDGE_LOOKS.brass.layers('x'))
+    expect(look.frame?.image).toBe('url("/decor/edges/brass.webp")')
+    expect(look.lip).not.toContain('#f4dd94')
   })
 })

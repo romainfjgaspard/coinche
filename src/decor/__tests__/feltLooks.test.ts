@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FELTS } from '../catalog'
-import { FELT_LOOKS, WEAVE, grain, seeded } from '../feltLooks'
+import { FELT_LOOKS, WEAVE, feltLook, grain } from '../feltLooks'
+import { FELT_PICTURES } from '../pictures'
 
 /** The layers of a CSS background list: its commas outside any parentheses, plus one. */
 function count(css: string): number {
@@ -33,13 +34,6 @@ describe('felt looks', () => {
     expect(new Set(others).size).toBe(others.length)
   })
 
-  it('draws the pitch on the football felt only, its mowed stripes across its length', () => {
-    const pitches = FELTS.filter((f) => FELT_LOOKS[f.id].markings?.kind === 'pitch')
-    expect(pitches.map((f) => f.id)).toEqual(['football'])
-    expect(FELT_LOOKS.football.layers('portrait')).toContain('repeating-linear-gradient(180deg')
-    expect(FELT_LOOKS.football.layers('landscape')).toContain('repeating-linear-gradient(90deg')
-  })
-
   it('prints the bar mats, each in an ink of its own, over the fine weave', () => {
     const bars = FELTS.filter((f) => FELT_LOOKS[f.id].markings?.kind === 'bar')
     expect(bars.map((f) => f.id)).toEqual(['bar-green', 'bar-burgundy', 'bar-blue', 'bar-black'])
@@ -57,15 +51,6 @@ describe('felt looks', () => {
     )
     expect(svg).toContain("width='64' height='64'")
     expect(svg).toContain("stitchTiles='stitch'")
-  })
-
-  it('draws the same spots and stars on every screen', () => {
-    const a = seeded(7)
-    const b = seeded(7)
-    const draws = Array.from({ length: 5 }, () => a())
-    expect(Array.from({ length: 5 }, () => b())).toEqual(draws)
-    for (const x of draws) expect(x >= 0 && x < 1).toBe(true)
-    expect(FELT_LOOKS.leopard.layers('portrait')).toBe(FELT_LOOKS.leopard.layers('portrait'))
   })
 
   it('papers the two portrait felts with their own picture, loaded only when they are shown', () => {
@@ -105,5 +90,19 @@ describe('felt looks', () => {
       expect(count(list)).toBe(count(layers))
     expect(look.repeat).toBe('repeat,no-repeat,repeat,repeat')
     expect(look.position).toContain('center')
+  })
+
+  it('shows a plain felt by its picture, a tile repeated over its mean colour', () => {
+    for (const id of ['green', 'burgundy', 'midnight', 'black-gold'] as const) {
+      const look = feltLook(id)
+      expect(look.layers('portrait')).toBe(`url("/${FELT_PICTURES[id]!.file}")`)
+      expect(look.cloth).toBe(FELT_PICTURES[id]!.cloth)
+      expect(look.sizes!('landscape')).toBe('320px 320px')
+    }
+  })
+
+  it('keeps the drawing of a felt without a picture', () => {
+    for (const id of ['bar-green', 'glucksmann', 'antifascisti'] as const)
+      expect(feltLook(id)).toBe(FELT_LOOKS[id])
   })
 })

@@ -6,8 +6,9 @@
  * The ambiance is marked on the page's root (`data-ambiance`): the theme's colours read
  * their values from it, so that no component has to know which ambiance is on. Another
  * ambiance than Classic writes its theme in a style of its own, and loads its kit (its
- * objects, its back, its surface) in a chunk of its own; Classic loads nothing. A pictured
- * deck loads its 32 pictures once chosen.
+ * objects, its back, its surface) in a chunk of its own; Classic loads nothing. The
+ * pictures the decor shows (its felt, its edge, its back, a pictured deck's 32 cards) load
+ * as soon as it is chosen.
  */
 import { computed, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
@@ -15,6 +16,8 @@ import { type AmbianceId, resolveDecor } from '../decor/catalog'
 import { AMBIANCE_THEMES, themeCss } from '../decor/themes'
 import { KIT_LOADERS } from '../decor/ambiances'
 import { preloadDeck } from '../decor/decks'
+import { picturesOf } from '../decor/pictures'
+import { preloadPictures } from '../decor/preload'
 import type { AmbianceKit } from '../decor/ambiances/kit'
 import { useSession } from './session'
 
@@ -64,6 +67,11 @@ export const useDecor = defineStore('decor', () => {
   )
 
   watch(() => shown.value.deck, preloadDeck, { immediate: true })
+  watch(
+    () => picturesOf(shown.value),
+    (files) => void preloadPictures(files),
+    { immediate: true },
+  )
 
   return { chosen, shown, kit, impose }
 })

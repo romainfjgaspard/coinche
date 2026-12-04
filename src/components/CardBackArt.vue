@@ -2,16 +2,27 @@
 /**
  * The backs of the catalogue drawn in SVG (docs/DECOR.md): the art deco rosette, the
  * table's name, and four pictures (two portraits, a poster and the Présidentiel deck's
- * Marianne, whole, `public/portraits/`). Drawn on a 100 × 144 card, scaled to the size of
+ * Marianne, whole, `public/portraits/`); and the backs retouched with ChatGPT, pictures
+ * of `public/decor/backs/` already cut to the card, the table's name written in the
+ * cartouche of its own. Drawn on a 100 × 144 card, scaled to the size of
  * the back; bold shapes and thick lines, so that they still read on the phone's smallest
  * backs (30 px wide). The phone shows only half of the opponents' backs (the partner's under the
  * header, the others off the edge): the name is printed in each half, like a two-way
  * deck. Lying in a side seat's stack, turned a quarter, its top towards the centre.
  */
 import { computed } from 'vue'
+import type { DrawnBackId } from '../decor/catalog'
+import { BACK_PICTURES, asset } from '../decor/pictures'
 import { sideBackTurn, type SideSeat } from '../decor/sideBackTurn'
 
-type Art = 'art-deco' | 'table-name' | 'glucksmann' | 'melenchon' | 'antifascisti' | 'marianne'
+type Art =
+  | 'art-deco'
+  | 'table-name'
+  | 'glucksmann'
+  | 'melenchon'
+  | 'antifascisti'
+  | 'marianne'
+  | Extract<DrawnBackId, 'red-lattice' | 'blue-lattice' | 'casino' | 'coaster'>
 
 const props = defineProps<{ art: Art; seat?: SideSeat; nameLines?: string[] | null }>()
 
@@ -48,15 +59,35 @@ const name = computed(() => {
   )
 })
 
-/** The backs that are a picture: a photo or a poster, cut to the proportions of a card. */
+/**
+ * The backs that are a picture: a photo or a poster, or a back retouched with ChatGPT
+ * (`pictures.ts`), cut to the proportions of a card.
+ */
 const PICTURES: Partial<Record<Art, string>> = {
   glucksmann: 'portraits/glucksmann-card.webp',
   melenchon: 'portraits/melenchon-card.webp',
   antifascisti: 'portraits/antifascisti-card.webp',
   marianne: 'portraits/marianne-card.webp',
+  ...BACK_PICTURES,
 }
 const picture = computed(() => PICTURES[props.art] ?? null)
-const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`
+
+/**
+ * The table's name in the cartouche of the pictured back: once, in the middle, as large as
+ * its longest line allows within the cartouche (72 × 26 units on the card).
+ */
+const cartouche = computed(() => {
+  const lines = props.nameLines ?? []
+  const size = [19, 12, 8.6][lines.length - 1] ?? 8.6
+  const step = size * 1.05
+  return lines.map((text, i) => ({
+    key: i,
+    text,
+    size,
+    y: f1(CY + (i - (lines.length - 1) / 2) * step + size * 0.36),
+    length: text.length * size * 0.66 > 66 ? 66 : undefined,
+  }))
+})
 
 const viewBox = computed(() => (props.seat ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`))
 const turn = computed(() => (props.seat ? sideBackTurn(props.seat, W, H) : undefined))
@@ -65,8 +96,8 @@ const turn = computed(() => (props.seat ? sideBackTurn(props.seat, W, H) : undef
 <template>
   <svg class="block h-full w-full" :viewBox="viewBox" preserveAspectRatio="none" aria-hidden="true">
     <g :transform="turn">
-      <!-- Rosette art déco: black and gold, a sunburst between two fans -->
-      <template v-if="art === 'art-deco'">
+      <!-- Rosette art déco, drawn: black and gold, a sunburst between two fans -->
+      <template v-if="art === 'art-deco' && !picture">
         <rect :width="W" :height="H" fill="#15161b" />
         <rect x="6" y="6" :width="W - 12" :height="H - 12" fill="none" :stroke="GOLD" stroke-width="3" />
         <rect
@@ -97,6 +128,25 @@ const turn = computed(() => (props.seat ? sideBackTurn(props.seat, W, H) : undef
         <circle :cx="CX" :cy="CY" r="10" :fill="GOLD" />
         <circle :cx="CX" :cy="CY" r="5.5" fill="#15161b" />
         <circle :cx="CX" :cy="CY" r="2.5" :fill="GOLD" />
+      </template>
+
+      <!-- Au nom de la table, pictured: the name in gold in the cartouche -->
+      <template v-else-if="art === 'table-name' && picture">
+        <image :href="asset(picture)" :width="W" :height="H" preserveAspectRatio="none" />
+        <text
+          v-for="line in cartouche"
+          :key="line.key"
+          class="font-display"
+          :x="CX"
+          :y="line.y"
+          text-anchor="middle"
+          :font-size="line.size"
+          :textLength="line.length"
+          :lengthAdjust="line.length ? 'spacingAndGlyphs' : undefined"
+          fill="#ecc96e"
+        >
+          {{ line.text }}
+        </text>
       </template>
 
       <!-- Au nom de la table: the name in capitals, framed in red on cream, twice -->
@@ -136,7 +186,7 @@ const turn = computed(() => (props.seat ? sideBackTurn(props.seat, W, H) : undef
         :href="asset(picture)"
         :width="W"
         :height="H"
-        preserveAspectRatio="xMidYMid slice"
+        :preserveAspectRatio="art in BACK_PICTURES ? 'none' : 'xMidYMid slice'"
       />
     </g>
   </svg>

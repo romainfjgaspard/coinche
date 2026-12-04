@@ -13,8 +13,12 @@
  * profile (`bevel`, inset shadows that follow its rounded corners); at the felt's border,
  * the step down to the cloth (`lip`, shadows the felt's edge casts outwards, on the rail).
  * Brass is a dark wood whose lip is a thin gold frame around the felt.
+ *
+ * The rails retouched with ChatGPT show their picture in place of these tiles, the relief
+ * kept (`edgeLook`, `pictures.ts`); the drawings stay here.
  */
 import type { EdgeId } from './catalog'
+import { EDGE_PICTURES, asset } from './pictures'
 
 /** Which way a side runs: `x` along the top and the bottom, `y` down the left and the right. */
 export type Run = 'x' | 'y'
@@ -30,6 +34,11 @@ export interface EdgeLook {
   bevel: string
   /** Shadows cast outwards by the felt's border, on the inner side of the rail. */
   lip: string
+  /**
+   * A band of metal around the felt, under its lip: its picture, its width and the size
+   * of its tile (brass).
+   */
+  frame?: { image: string; width: string; size: string }
 }
 
 /** The edges that draw a rail: every one but the felt running to its end. */
@@ -196,4 +205,34 @@ export const EDGE_LOOKS: Readonly<Record<DrawnEdgeId, EdgeLook>> = {
     // A thin frame of brass around the felt: a bright line, its body, a dark seam in the wood.
     lip: `0 0 0 1px #f4dd94,0 0 0 2.5px #b68a36,0 0 0 3.5px rgba(20,12,4,.85),${STEP}`,
   },
+}
+
+/**
+ * How an edge shows: the rail's picture when it has one (`pictures.ts`), its tile for the
+ * top and the bottom and the same turned a quarter for the sides, a whole number of rails
+ * wide; brass keeps its drawn wood around a frame of pictured brass. The relief (bevel,
+ * lip) is kept. Without a picture, the drawing.
+ */
+export function edgeLook(id: DrawnEdgeId): EdgeLook {
+  const drawn = EDGE_LOOKS[id]
+  const picture = EDGE_PICTURES[id]
+  if (!picture) return drawn
+  const look: EdgeLook = { ...drawn }
+  const { x, y, tile } = picture
+  if (x && y && tile) {
+    const size = `calc(var(--rim) * ${tile}) calc(var(--rim) * ${tile})`
+    look.base = picture.base ?? drawn.base
+    look.layers = (run) => `url("${asset(run === 'x' ? x : y)}")`
+    look.sizes = () => size
+  }
+  if (picture.frame) {
+    look.frame = {
+      image: `url("${asset(picture.frame)}")`,
+      width: 'calc(var(--rim) * .3)',
+      size: 'calc(var(--rim) * 6) calc(var(--rim) * 6)',
+    }
+    // The frame is the brass now: a dark seam in the wood around it, and the step down.
+    look.lip = STEP
+  }
+  return look
 }

@@ -204,7 +204,7 @@
           "target": "any"
         },
         {
-          "click": "[data-decor-felt=\"leopard\"]",
+          "click": "[data-decor-felt=\"burgundy\"]",
           "target": "stay"
         },
         {
@@ -272,7 +272,7 @@
           "target": "stay"
         },
         {
-          "click": "[data-decor-felt=\"starry\"]",
+          "click": "[data-decor-felt=\"midnight\"]",
           "target": "stay"
         },
         {

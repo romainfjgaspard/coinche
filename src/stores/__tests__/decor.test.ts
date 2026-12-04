@@ -26,7 +26,7 @@ describe('decor store', () => {
 
   it('shows an imposed decor, and its ambiance on the root', async () => {
     const decor = useDecor()
-    decor.impose({ ambiance: 'foyer', felt: 'leopard', back: 'tartan' })
+    decor.impose({ ambiance: 'foyer', felt: 'burgundy', back: 'tartan' })
     expect(decor.shown.ambiance).toBe('foyer')
     expect(decor.shown.felt).toBeNull()
     await nextTick()

@@ -18,10 +18,10 @@ describe('nextChoice', () => {
     })
     expect(
       nextChoice(
-        { ambiance: 'poker', felt: 'leopard', edge: 'oak', deck: 'presidentiel', back: 'art-deco' },
-        { felt: 'starry' },
+        { ambiance: 'poker', felt: 'burgundy', edge: 'oak', deck: 'presidentiel', back: 'art-deco' },
+        { felt: 'midnight' },
       ),
-    ).toEqual({ ambiance: 'poker', felt: 'starry', edge: 'oak', deck: 'presidentiel', back: 'art-deco' })
+    ).toEqual({ ambiance: 'poker', felt: 'midnight', edge: 'oak', deck: 'presidentiel', back: 'art-deco' })
     expect(nextChoice({ ambiance: 'poker' }, { edge: 'none' }).edge).toBe('none')
   })
 
@@ -90,8 +90,8 @@ describe('mentionOf', () => {
   })
 
   it('names the felt or the back when the ambiance stays', () => {
-    expect(mentionOf(before, { ...before, felt: 'leopard', by: 'roux' }, 'romain')?.what).toBe(
-      'le tapis Léopard',
+    expect(mentionOf(before, { ...before, felt: 'burgundy', by: 'roux' }, 'romain')?.what).toBe(
+      'le tapis Bordeaux',
     )
     expect(mentionOf(before, { ...before, back: 'blue-lattice', by: 'roux' }, 'romain')?.what).toBe(
       'le dos Treillis bleu',
@@ -105,8 +105,8 @@ describe('mentionOf', () => {
     expect(mentionOf(before, { ...before, edge: 'none', by: 'roux' }, 'romain')?.what).toBe(
       'la table sans bord',
     )
-    expect(mentionOf(before, { ...before, felt: 'leopard', edge: 'oak', by: 'roux' }, 'romain')?.what).toBe(
-      'le tapis Léopard',
+    expect(mentionOf(before, { ...before, felt: 'burgundy', edge: 'oak', by: 'roux' }, 'romain')?.what).toBe(
+      'le tapis Bordeaux',
     )
     expect(
       mentionOf(before, { ...before, edge: 'oak', deck: 'presidentiel', by: 'roux' }, 'romain')?.what,
@@ -125,7 +125,8 @@ describe('mentionOf', () => {
 
   it('says the ambiance first when one choice changes several settings', () => {
     expect(
-      mentionOf(before, { ambiance: 'poker', felt: 'leopard', back: 'matching', by: 'roux' }, 'romain')?.what,
+      mentionOf(before, { ambiance: 'poker', felt: 'burgundy', back: 'matching', by: 'roux' }, 'romain')
+        ?.what,
     ).toBe('le Poker')
   })
 
