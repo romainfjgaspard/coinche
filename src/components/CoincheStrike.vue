@@ -11,8 +11,7 @@
  * stop them all at the impact.
  *
  * The fist is a picture made with ChatGPT (`STRIKE_FIST`, loaded with the table); the app
- * draws its shadow, the ring and the stamp. The drawn fist below it stays until the picture
- * is validated on mock-ups.
+ * draws its shadow, the ring and the stamp.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { STRIKE_FIST, asset } from '../decor/pictures'
@@ -30,7 +29,7 @@ const size = ref<{ w: number; h: number } | null>(null)
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 const unit = computed(() => (props.shape === 'pc' ? props.spots.unit : 1))
-const fistPicture: string | null = asset(STRIKE_FIST)
+const fistPicture = asset(STRIKE_FIST)
 /**
  * The picture's width, in fist widths: its hand, thumb included, is as wide as the drawn
  * one's; its knuckles, at its top, where the drawn ones were, at the point of impact.
@@ -236,14 +235,8 @@ onBeforeUnmount(() => {
             opacity: 0,
           }"
         >
-          <!--
-            The fist seen from above as it strikes, its knuckles at the middle of the box: the
-            picture, or the drawing until it is validated (the back of the hand, its knuckles in
-            a row at the far end, the thumb folded along its side, the fingers curled under it
-            out of sight; its cuff and sleeve below).
-          -->
+          <!-- The fist seen from above as it strikes, its knuckles at the middle of the box -->
           <img
-            v-if="fistPicture"
             :src="fistPicture"
             alt=""
             draggable="false"
@@ -254,58 +247,6 @@ onBeforeUnmount(() => {
               width: px(fistSize * PICTURE_WIDTH),
             }"
           />
-          <svg
-            v-else
-            viewBox="0 0 100 140"
-            class="absolute inset-x-0 overflow-visible drop-shadow-[0_6px_6px_rgba(0,0,0,.45)]"
-            :style="{ top: px(fistSize * 0.52), width: px(fistSize), height: px(fistSize * 1.4) }"
-          >
-            <path d="M22 104 L78 104 L84 140 L16 140 Z" fill="#2c3b58" />
-            <path d="M22 104 L78 104 L79 112 L21 112 Z" fill="#22304a" />
-            <rect
-              x="20"
-              y="92"
-              width="60"
-              height="14"
-              rx="4"
-              fill="#f2eee5"
-              stroke="#4a3426"
-              stroke-width="2"
-            />
-            <!-- The thumb, folded along the side of the hand, its tip forward by the first knuckle -->
-            <path
-              d="M27 76 C17 72 12 56 14 44 C15 35 21 30 27 33 C32 37 33 52 31 66 Z"
-              fill="#e2a982"
-              stroke="#4a3426"
-              stroke-width="2.5"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M16 43 C16 37 20 34 24 36 C26 39 25 44 21 46 C18 47 16 46 16 43 Z"
-              fill="#f3d2bb"
-              stroke="#b97f5b"
-              stroke-width="1.5"
-            />
-            <!-- The back of the hand, its outline rising in four knuckles -->
-            <path
-              d="M30 96 C25 82 22 66 23 50 C23 38 25 30 30 26 Q33 17 41 18 Q47 11 53 16 Q60 11 66 18 Q74 18 75 27 C79 34 80 42 79 52 C78 68 75 82 70 96 Z"
-              fill="#e8b28a"
-              stroke="#4a3426"
-              stroke-width="2.5"
-              stroke-linejoin="round"
-            />
-            <!-- Light on the knuckles, and the tendons running back to the wrist -->
-            <g fill="#f6cdaa">
-              <ellipse cx="36" cy="25" rx="5" ry="3.5" />
-              <ellipse cx="47" cy="21" rx="5" ry="3.5" />
-              <ellipse cx="59" cy="21" rx="5" ry="3.5" />
-              <ellipse cx="69" cy="26" rx="4.5" ry="3.2" />
-            </g>
-            <g stroke="#d39b74" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.6">
-              <path d="M46 32 C47 46 48 58 48 70" />
-              <path d="M59 32 C58 46 56 58 55 70" />
-            </g>
-          </svg>
         </div>
       </template>
     </template>
