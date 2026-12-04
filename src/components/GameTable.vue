@@ -11,9 +11,10 @@ import PlayerChip from './PlayerChip.vue'
 import QuitGame from './QuitGame.vue'
 import BiddingHistory from './BiddingHistory.vue'
 import LastTrickCross from './LastTrickCross.vue'
+import TrickPile from './TrickPile.vue'
 import { useTableState } from '../composables/useTableState'
 import { useTableLayout } from '../composables/useTableLayout'
-import { type Vector, useTrickMotion } from '../composables/useTrickMotion'
+import { type PileTop, type Vector, useTrickMotion } from '../composables/useTrickMotion'
 import type { Spot } from '../composables/useTableState'
 import { nameOf } from '../stores/roster'
 import SuitBadge from './SuitBadge.vue'
@@ -24,6 +25,7 @@ import { useDecor } from '../stores/decor'
 import { useStrike } from '../stores/strike'
 import { useCoincheStrikes } from '../composables/useCoincheStrikes'
 import type { AmbianceScene, Box } from '../decor/tableScene'
+import { pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
 const scoreSize = computed(() =>
@@ -50,6 +52,8 @@ const {
   beloteOf,
   ambianceFacts,
   spotOf,
+  piles,
+  lastPileSpot,
 } = useTableState()
 const decor = useDecor()
 /** The coinche strikes the table when one arrives (docs/DECOR.md). */
@@ -182,45 +186,113 @@ const origins = computed<Record<Spot, Vector>>(() => {
     right: { x: width.value + 10 - (left + c.right.x), y: 0 },
   }
 })
-const motion = useTrickMotion(origins, trickCenters)
 const spots: Spot[] = ['top', 'left', 'right', 'me']
+
+/**
+ * The piles of tricks gathered (docs/DECOR.md), face down, one per team, in front of the
+ * seat of its first taker: mine to the right, over the tricks' count; the left opponent's
+ * over their name; my partner's and the right opponent's side by side under the contract,
+ * my partner's nearer the middle. A box per seat, always the same, that holds a whole
+ * deal's tricks: a pile grows inside it.
+ */
+const PILE_CARD = 24
+const PILE_STEP = { x: 3, y: -3 }
+const pileCard = { w: PILE_CARD, h: Math.round(PILE_CARD * 1.44) }
+const pileBox = pileExtent(pileCard, PILE_STEP, 8)
+/** The tricks' count, over my name: its height. */
+const COUNT_H = 46
+/** Under the contract, on the right of the header. */
+const UNDER_CONTRACT = 102
+const pileAt = computed<Record<Spot, Vector>>(() => {
+  const W = width.value
+  return {
+    me: { x: W - 12 - pileBox.w, y: L.value.height - visibleMain.value - 50 - COUNT_H - 4 - pileBox.h },
+    top: { x: Math.round(W / 2 + cardWidth.value / 2 + 6), y: UNDER_CONTRACT },
+    left: { x: 8, y: Math.max(UNDER_CONTRACT, sideChipTop.value - 6 - pileBox.h) },
+    right: { x: W - 8 - pileBox.w, y: UNDER_CONTRACT },
+  }
+})
+const pileShown = computed(() =>
+  piles.value.map((p) => ({ ...p, count: p.count - (motion.landing.value === p.spot ? 1 : 0) })),
+)
+/** The top of the pile a gathered trick goes to, in the trick's frame. */
+function gatherTo(): PileTop | null {
+  const spot = lastPileSpot()
+  const pile = piles.value.find((p) => p.spot === spot)
+  if (!spot || !pile) return null
+  const at = pileCardAt(PILE_STEP, 8, pile.count - 1)
+  const box = pileAt.value[spot]
+  return {
+    spot,
+    center: {
+      x: box.x + at.x + pileCard.w / 2 - trickBox.value.left,
+      y: box.y + at.y + pileCard.h / 2 - trickBox.value.top,
+    },
+    scale: PILE_CARD / cardWidth.value,
+    tilt: pileTilt(pile.count - 1),
+  }
+}
+const motion = useTrickMotion({ origins, centers: trickCenters, gatherTo })
 const DEV = import.meta.env.DEV
 
 /**
  * The free places of the felt for the ambiance's objects (docs/DECOR.md), in the felt's
- * frame (it starts under the header): the four corners the trick's cross leaves empty, and
- * a place in front of each player, clear of their name, their cards and their bid.
+ * frame (it starts under the header): the corners the trick's cross leaves empty, clear of
+ * the piles of tricks, and a place in front of each player, clear of their name, their
+ * cards and their bid. A glass stands half as big again as it used to wherever it fits (as
+ * on the PC), smaller where it does not.
  */
 const HEADER = 56
 const ambianceScene = computed<AmbianceScene>(() => {
   const W = width.value
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y: y - HEADER, w, h })
   /** The columns either side of the trick's top and bottom cards. */
-  const leftCol = { x: 6, w: W / 2 - cardWidth.value / 2 - 12 }
-  const rightCol = { x: W / 2 + cardWidth.value / 2 + 6, w: W / 2 - cardWidth.value / 2 - 12 }
-  /** Above the side players' names, under the header (and under the contract on the right). */
-  const upper = { top: 64, right: 104, bottom: sideChipTop.value - 8 }
-  /** A glass above each side player's name, the slate and the ashtray above them. */
-  const glass = 46
-  const above = upper.bottom - glass
-  const tl = box(leftCol.x, upper.top, leftCol.w, upper.bottom - upper.top)
+  const leftColRight = W / 2 - cardWidth.value / 2 - 6
+  const rightColLeft = W / 2 + cardWidth.value / 2 + 6
+  const piled = pileAt.value
+  /** Over the left opponent's name, their pile; on the right, under the two piles. */
+  const leftPileTop = piled.left.y
+  const underPiles = UNDER_CONTRACT + pileBox.h + 6
+  const namesTop = sideChipTop.value - 4
+  /** A glass, half as big again as it was: 36 px wide on its coaster, 58 high. */
+  const glass = { w: 44, h: 60 }
+  /**
+   * My partner's glass, left of their backs, the slate under it; on a short screen, my
+   * partner's glass and the left opponent's share the height above the left one's name.
+   */
+  const partnerGlassH = Math.min(glass.h, Math.floor((namesTop - 60) / 2) - 2)
+  const underPartner = 60 + partnerGlassH + 4
+  const leftGlassTop = Math.max(underPartner, namesTop - glass.h)
+  const upperLeft = leftPileTop - 6 - 62
+  const rightGlassW = Math.min(glass.w, (W - 6 - rightColLeft) / 2)
+  /** Under the right opponent's pile, over their name: on a short screen, a smaller glass. */
+  const rightGlassTop = Math.max(underPiles, namesTop - glass.h)
   return {
     facts: ambianceFacts.value,
     spots: {
       unit: 1,
       sides: [
-        box(leftCol.x, upper.top, leftCol.w, tl.h / 2),
-        box(leftCol.x, upper.top + tl.h / 2, leftCol.w, tl.h / 2),
+        box(6, 62, leftColRight - 6, upperLeft / 2),
+        box(6, 62 + upperLeft / 2, leftColRight - 6, upperLeft / 2),
       ],
-      pot: box(rightCol.x, upper.right, rightCol.w, upper.bottom - upper.right),
-      /** Under my partner's glass, which stands at the left of their backs. */
-      board: box(leftCol.x, 118, leftCol.w, above - 118 - 4),
-      free: [box(rightCol.x, upper.right, rightCol.w, above - upper.right - 4)],
+      pot: box(rightColLeft, underPiles, W - 6 - rightColLeft, namesTop - underPiles),
+      board: box(6, underPartner, leftColRight - 6, leftPileTop - 6 - underPartner),
+      free: [box(rightColLeft, underPiles, W - 6 - rightColLeft - rightGlassW - 6, namesTop - underPiles)],
       seats: {
-        top: box(W / 2 - cardWidth.value / 2 - 36, 62, 32, 50),
-        left: box(6, above, 40, glass),
-        right: box(W - 46, above, 40, glass),
-        me: box(4, L.value.height - visibleMain.value - 48, 34, 46),
+        top: box(W / 2 - 64 - 6 - glass.w, 60, glass.w, partnerGlassH),
+        left: box(
+          8 + pileBox.w + 6,
+          leftGlassTop,
+          Math.min(glass.w, leftColRight - 14 - pileBox.w),
+          Math.min(glass.h, namesTop - leftGlassTop),
+        ),
+        right: box(
+          W - 6 - rightGlassW,
+          rightGlassTop,
+          rightGlassW,
+          Math.min(glass.h, namesTop - rightGlassTop),
+        ),
+        me: box(4, L.value.height - visibleMain.value - 44, 34, 42),
       },
     },
   }
@@ -410,16 +482,40 @@ const playing = computed(() => session.game?.phase !== 'bidding')
           @enter="(el, done) => motion.enter(spot)(el, done)"
           @leave="(el, done) => motion.leave(spot)(el, done)"
         >
-          <div v-if="trickAt[spot]" :key="trickAt[spot]" class="absolute" :style="trickStyle(spot)">
+          <div
+            v-if="trickAt[spot]"
+            :key="trickAt[spot]"
+            class="absolute transform-3d"
+            :style="trickStyle(spot)"
+          >
             <PlayingCard
+              class="backface-hidden"
               :card="trickAt[spot]!"
               :width="cardWidth"
               :winner="trickAt[spot] === trickWinnerCard"
+            />
+            <!-- Its back, the other face: a gathered trick turns over on its way to its pile -->
+            <CardBack
+              v-if="trickWinnerCard"
+              class="absolute inset-0 rotate-y-180 backface-hidden"
+              :width="cardWidth"
             />
           </div>
         </Transition>
       </template>
     </div>
+
+    <!-- The piles of tricks gathered, face down, in front of their first taker -->
+    <TrickPile
+      v-for="spot in spots"
+      :key="`pile-${spot}`"
+      class="absolute"
+      :style="{ left: `${pileAt[spot].x}px`, top: `${pileAt[spot].y}px` }"
+      :count="pileShown.find((p) => p.spot === spot)?.count ?? 0"
+      :width="PILE_CARD"
+      :step="PILE_STEP"
+      :label="pileShown.find((p) => p.spot === spot)?.ours ? 'Nos plis' : 'Leurs plis'"
+    />
 
     <!-- Le dernier pli en vignette, en bas à gauche : une touche l'agrandit -->
     <button

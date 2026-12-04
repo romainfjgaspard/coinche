@@ -193,6 +193,16 @@ describe('transitions', () => {
     expect(over?.type === 'game_over' && over.winner).toBe(0)
   })
 
+  it('closes a trick, taken by my partner, which goes onto our pile', () => {
+    const [a, b] = transitionScenes('gather')
+    const [pa, pb] = [state(a).play!, state(b).play!]
+    expect(pa.current).toHaveLength(3)
+    expect(pb.completed).toHaveLength(pa.completed.length + 1)
+    expect(pb.current).toHaveLength(0)
+    expect(pb.completed.at(-1)!.winner).toBe('viv')
+    expect(pa.completed[0].winner).toBe('romain')
+  })
+
   it('builds every transition through the engine', () => {
     for (const t of TRANSITIONS) expect(() => transitionScenes(t)).not.toThrow()
   })
@@ -205,5 +215,42 @@ describe('enculette transitions', () => {
     expect(a.game.history).toHaveLength(b.game.history.length - 1)
     expect(b.game.phase).toBe('finished')
     expect(b.game.winners.length).toBeGreaterThan(0)
+  })
+})
+
+describe('the piles of tricks, in the scenes', () => {
+  it('stops the play after the tricks asked, at the start of the next one', () => {
+    for (const tricks of [0, 1, 4, 7]) {
+      const s = coincheScene('play', { tricks })
+      const play = playFromEvents(s.events, s.game.dealer, s.game.seating!)
+      expect(play!.completed).toHaveLength(tricks)
+      expect(play!.current).toHaveLength(0)
+      expect(s.hand).toHaveLength(8 - tricks)
+    }
+  })
+
+  it("sees the table from another seat, with that player's hand", () => {
+    const s = coincheScene('play', { viewer: 'viv' })
+    const play = playFromEvents(s.events, s.game.dealer, s.game.seating!)
+    expect(s.playerId).toBe('viv')
+    const played = [...play!.completed.flatMap((t) => t.plays), ...play!.current]
+      .filter((p) => p.player === 'viv')
+      .map((p) => p.card)
+    expect(s.hand).toHaveLength(8 - played.length)
+    expect(s.hand.some((c) => played.includes(c))).toBe(false)
+    expect(coincheScene('bidding', { viewer: 'benel' }).hand).toHaveLength(8)
+  })
+
+  it('stops the enculette after the tricks asked', () => {
+    for (const tricks of [0, 3, 7]) {
+      const s = enculetteScene('play', { tricks })
+      const deal = s.game.plays.reduce(
+        (d, p) => applyPlayed(d, p.player, p.card),
+        newDeal(s.game.seating!, s.game.dealer!),
+      )
+      expect(deal.completed).toHaveLength(tricks)
+      expect(deal.current).toHaveLength(0)
+      expect(s.hand).toHaveLength(8 - tricks)
+    }
   })
 })

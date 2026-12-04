@@ -34,14 +34,21 @@ export interface TableLayout {
   handVisible: number
   /** Cartes du pli, au centre du tapis */
   trickW: number
-  /** Dos des cartes des autres joueurs */
-  backW: number
-  backStep: number
+  /**
+   * The other players' hands (docs/DECOR.md): a fan of backs, smaller than mine, cut by
+   * the header (my partner's) and by the edge of the screen (the opponents', lying). The
+   * width of a card, its height, the step between two cards, and the part that shows.
+   */
+  fanW: number
+  fanH: number
+  fanStep: number
+  fanVisible: number
   /** Centre de la bande entre le tapis et ma main, où se tient ma pastille */
   meY: number
   /** Centre des zones des adversaires, de part et d'autre du tapis */
   sideX: number
-  partnerY: number
+  /** The top of my partner's name, under their hand. */
+  partnerChipY: number
 }
 
 export function tableLayout(width: number, height: number): TableLayout {
@@ -55,12 +62,15 @@ export function tableLayout(width: number, height: number): TableLayout {
   // La main est coupée par le bas de l'écran, comme tenue en main : on n'en voit que
   // le haut, où sont les index. Le survol la soulève en entier.
   const handVisible = Math.round(cardH * 0.6)
-  const backW = r(46)
-  const backH = Math.round(backW * 1.44)
+  // The other players' hands, about half the size of mine: like mine, about 60 % of a
+  // card shows, under the header or from the edge of the screen.
+  const fanW = r(92)
+  const fanH = Math.round(fanW * 1.44)
+  const fanVisible = r(80)
   const chip = r(34)
   const gap = r(14)
 
-  const partnerZone = gap + backH + gap + chip + gap
+  const partnerZone = fanVisible + gap + chip + gap
   const meZone = r(60)
   const side = r(180)
 
@@ -86,11 +96,13 @@ export function tableLayout(width: number, height: number): TableLayout {
     handStep: Math.round(cardW * 0.62),
     handVisible,
     trickW,
-    backW,
-    backStep: Math.round(backW * 0.42),
+    fanW,
+    fanH,
+    fanStep: Math.round(fanW * 0.55),
+    fanVisible,
     meY: feltBottom + Math.round(meZone / 2),
     sideX: Math.round(side / 2),
-    partnerY: header + gap,
+    partnerChipY: header + fanVisible + gap,
   }
 }
 

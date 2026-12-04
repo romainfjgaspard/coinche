@@ -18,6 +18,8 @@ describe('readShowcaseAddress', () => {
       catalogue: false,
       then: null,
       strike: null,
+      tricks: null,
+      viewer: null,
     })
   })
 
@@ -33,6 +35,8 @@ describe('readShowcaseAddress', () => {
       catalogue: false,
       then: null,
       strike: null,
+      tricks: null,
+      viewer: null,
     })
   })
 
@@ -55,6 +59,7 @@ describe('readShowcaseAddress', () => {
   it('reads a change to play out (then=), at the coinche table only', () => {
     expect(readShowcaseAddress('?vitrine=poker&then=deal-end').then).toBe('deal-end')
     expect(readShowcaseAddress('?vitrine=foyer&then=next-deal').then).toBe('next-deal')
+    expect(readShowcaseAddress('?vitrine=foyer&then=gather').then).toBe('gather')
     expect(readShowcaseAddress('?vitrine=poker&then=dessert').then).toBeNull()
     expect(readShowcaseAddress('?vitrine=poker&then=deal-end&players=3').then).toBeNull()
   })
@@ -74,5 +79,20 @@ describe('readShowcaseAddress', () => {
     expect(readShowcaseAddress('?vitrine=foyer&moment=coinche&strike=surcoinche').strike).toBe('surcoinche')
     expect(readShowcaseAddress('?vitrine=foyer&strike=bam').strike).toBeNull()
     expect(readShowcaseAddress('?vitrine=foyer&strike=coinche&players=3').strike).toBeNull()
+  })
+
+  it('reads the tricks gathered before the frozen play (tricks=), from none to seven', () => {
+    expect(readShowcaseAddress('?vitrine=classic&tricks=4').tricks).toBe(4)
+    expect(readShowcaseAddress('?vitrine=classic&tricks=0').tricks).toBe(0)
+    expect(readShowcaseAddress('?vitrine=classic&tricks=7&players=3').tricks).toBe(7)
+    expect(readShowcaseAddress('?vitrine=classic&tricks=8').tricks).toBeNull()
+    expect(readShowcaseAddress('?vitrine=classic&tricks=two').tricks).toBeNull()
+  })
+
+  it('reads the seat the table is seen from (as=), a player of the table only', () => {
+    expect(readShowcaseAddress('?vitrine=classic&as=viv').viewer).toBe('viv')
+    expect(readShowcaseAddress('?vitrine=classic&as=roux').viewer).toBe('roux')
+    expect(readShowcaseAddress('?vitrine=classic&as=roux&players=3').viewer).toBeNull()
+    expect(readShowcaseAddress('?vitrine=classic&as=nobody').viewer).toBeNull()
   })
 })

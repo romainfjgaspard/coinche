@@ -240,6 +240,13 @@ function countDeal(
   return r.scores
 }
 
+/** Who a scene is seen by: me, unless the showcase asks for another seat. */
+export interface SceneView {
+  /** The play of the card stopped at the start of a trick, that many tricks gathered. */
+  tricks?: number | null
+  viewer?: PlayerId | null
+}
+
 /** A deal of the showcase, built step by step through the engine. */
 function dealScene(
   at: { dealNumber: number; scores: [number, number] },
@@ -250,12 +257,13 @@ function dealScene(
     | { surcoinche: true }
     | { nextDeal: true },
   contractBids: BiddingEntry[] = BIDS.contract,
+  viewer: PlayerId = ME,
 ): CoincheScene {
   const journal = new Journal()
   created(journal)
   const scene = (game: Partial<GameDoc>, hand: Card[]): CoincheScene => ({
     code: SHOWCASE_CODE,
-    playerId: ME,
+    playerId: viewer,
     game: gameDoc({ ...game, eventSeq: journal.events.length }),
     events: journal.events,
     hand,
@@ -264,11 +272,11 @@ function dealScene(
   const base = { dealNumber: at.dealNumber, scores: at.scores }
   if ('bids' in step) {
     speak(journal, step.bids)
-    return scene({ ...base, phase: 'bidding' }, HANDS[ME])
+    return scene({ ...base, phase: 'bidding' }, HANDS[viewer])
   }
   if ('surcoinche' in step) {
     speak(journal, [...BIDS.coinche, { kind: 'surcoinche', player: ME }])
-    return scene({ ...base, phase: 'playing' }, HANDS[ME])
+    return scene({ ...base, phase: 'playing' }, HANDS[viewer])
   }
 
   const contract = speak(journal, contractBids)
@@ -276,7 +284,7 @@ function dealScene(
   const trump = contract.trump
   if ('cards' in step) {
     const { hands } = lay(journal, trump, step.cards)
-    return scene({ ...base, phase: 'playing' }, hands[ME])
+    return scene({ ...base, phase: 'playing' }, hands[viewer])
   }
 
   const { state } = lay(journal, trump, CARDS.length)
@@ -285,7 +293,7 @@ function dealScene(
   const next = nextPlayer(DEALER, SEATING)
   if ('nextDeal' in step) {
     journal.add({ type: 'deal_started', dealNumber: at.dealNumber + 1, dealer: next, cut: 12 })
-    return scene({ dealNumber: at.dealNumber + 1, scores, phase: 'bidding', dealer: next }, HANDS[ME])
+    return scene({ dealNumber: at.dealNumber + 1, scores, phase: 'bidding', dealer: next }, HANDS[viewer])
   }
   if (!step.over) return scene({ ...base, phase: 'scoring', scores, dealer: next }, [])
   journal.add({
@@ -297,22 +305,27 @@ function dealScene(
   return scene({ ...base, phase: 'finished', scores }, [])
 }
 
-export function coincheScene(moment: Moment): CoincheScene {
+export function coincheScene(moment: Moment, view: SceneView = {}): CoincheScene {
+  const viewer = view.viewer ?? ME
   if (moment === 'lobby') {
     const journal = new Journal()
     created(journal)
     return {
       code: SHOWCASE_CODE,
-      playerId: ME,
+      playerId: viewer,
       game: gameDoc({ eventSeq: journal.events.length }),
       events: journal.events,
       hand: [],
     }
   }
   const at = moment === 'game-end' ? LAST_DEAL : MID_GAME
-  if (moment === 'bidding' || moment === 'coinche') return dealScene(at, { bids: BIDS[moment] })
-  if (moment === 'play') return dealScene(at, { cards: HALF_TRICK })
-  return dealScene(at, { counted: true, over: moment === 'game-end' })
+  if (moment === 'bidding' || moment === 'coinche')
+    return dealScene(at, { bids: BIDS[moment] }, BIDS.contract, viewer)
+  if (moment === 'play') {
+    const cards = view.tricks != null ? 4 * view.tricks : HALF_TRICK
+    return dealScene(at, { cards }, BIDS.contract, viewer)
+  }
+  return dealScene(at, { counted: true, over: moment === 'game-end' }, BIDS.contract, viewer)
 }
 
 /** The scene before a change, and the scene after it, at the coinche table. */
@@ -320,6 +333,8 @@ export function transitionScenes(then: Transition): [CoincheScene, CoincheScene]
   switch (then) {
     case 'next-card':
       return [dealScene(MID_GAME, { cards: HALF_TRICK }), dealScene(MID_GAME, { cards: HALF_TRICK + 1 })]
+    case 'gather':
+      return [dealScene(MID_GAME, { cards: HALF_TRICK + 1 }), dealScene(MID_GAME, { cards: HALF_TRICK + 2 })]
     case 'coinche':
       return [dealScene(MID_GAME, { bids: BIDS.coinche.slice(0, -1) }), coincheScene('coinche')]
     case 'surcoinche':
@@ -427,7 +442,7 @@ export function enculetteTransition(then: 'game-end'): [EnculetteScene, Enculett
   return [before, after]
 }
 
-export function enculetteScene(moment: Moment): EnculetteScene {
+export function enculetteScene(moment: Moment, view: SceneView = {}): EnculetteScene {
   const scene = (game: Partial<EncDoc>, hand: Card[]): EnculetteScene => ({
     code: SHOWCASE_CODE,
     playerId: ME,
@@ -440,7 +455,7 @@ export function enculetteScene(moment: Moment): EnculetteScene {
   const before = sum(past)
   const base = { dealNumber: past.length + 1, history: past, totals: before }
   if (moment !== 'deal-end' && moment !== 'game-end') {
-    const { hands, plays } = layEnc(OPENING3, OPENING3.length)
+    const { hands, plays } = layEnc(OPENING3, view.tricks != null ? 3 * view.tricks : OPENING3.length)
     return scene({ ...base, phase: 'playing', plays }, hands[ME])
   }
 

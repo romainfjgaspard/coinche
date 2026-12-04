@@ -23,7 +23,10 @@
  * start, so that the capture is the same file every time; on every other capture, the
  * endless animations (the foyer's smoke) are stopped at their start. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
  * for the table of three; a felt, an edge or a back given goes after the ambiance
- * (classic-burgundy-play-tel.png, classic-green-oak-play-pc.png).
+ * (classic-burgundy-play-tel.png, classic-green-oak-play-pc.png). TRICKS=1,4,7 takes the
+ * play of the card again at the start of each of these tricks, that many gathered (the
+ * piles of tricks: <decor>-play-t4-<size>.png); AS=viv sees the coinche table from that
+ * player's seat (<decor>-as-viv-…).
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -59,6 +62,9 @@ const ENCULETTE = TABLES.includes('enculette')
 const CATALOGUE = process.env.CATALOGUE
 const PANEL = process.env.PANEL
 const STRIKES = list(process.env.STRIKES, '')
+/** '' stands for the frozen play's own count: half of the third trick laid. */
+const TRICKS = orOwn(list(process.env.TRICKS, ''))
+const AS = process.env.AS
 /** Just after the impact, the second one for a surcoinche: the fist down, the stamp printed. */
 const IMPACT_MS = { coinche: 330, surcoinche: 640 }
 /** Long enough for a closed trick to leave the felt and the count to show (1.1 s + 0.5 s). */
@@ -172,9 +178,11 @@ function decorParams(params, look) {
 const decorName = (ambiance, look) =>
   [ambiance, look.felt, look.edge, look.back, PHONE_RIM && `rim${PHONE_RIM}`].filter(Boolean).join('-')
 
-async function capture(ambiance, look, moment, players, size) {
+async function capture(ambiance, look, moment, players, size, tricks = '') {
   const params = new URLSearchParams({ vitrine: ambiance, moment })
   if (players === 3) params.set('players', '3')
+  if (tricks) params.set('tricks', tricks)
+  if (AS && players === 4) params.set('as', AS)
   decorParams(params, look)
   const where = `${decorName(ambiance, look)} ${players === 3 ? 'enculette ' : ''}${moment} ${size.name}`
   const { ctx, page } = await open(params, size, where)
@@ -184,19 +192,20 @@ async function capture(ambiance, look, moment, players, size) {
     await page.waitForTimeout(400)
   }
   const decor = decorName(ambiance, look)
-  const prefix = players === 3 ? `${decor}-enculette` : decor
+  const prefix = players === 3 ? `${decor}-enculette` : AS ? `${decor}-as-${AS}` : decor
+  const when = tricks ? `${moment}-t${tricks}` : moment
   if (PANEL) {
     await page.locator('[data-decor-open]').first().click()
     await page.locator('[role="dialog"]').waitFor()
     await picturesLoaded(page)
     await page.waitForTimeout(400)
     await loopsStopped(page)
-    await page.screenshot({ path: `${OUT}/${prefix}-${moment}-panel-${size.name}.png` })
+    await page.screenshot({ path: `${OUT}/${prefix}-${when}-panel-${size.name}.png` })
     await ctx.close()
     return
   }
   await loopsStopped(page)
-  await page.screenshot({ path: `${OUT}/${prefix}-${moment}-${size.name}.png` })
+  await page.screenshot({ path: `${OUT}/${prefix}-${when}-${size.name}.png` })
   await ctx.close()
 }
 
@@ -250,14 +259,16 @@ if (CATALOGUE !== 'only') {
         for (const back of BACKS) {
           const look = { felt, edge, back }
           for (const size of SIZES) {
-            for (const moment of COINCHE) {
-              await capture(ambiance, look, moment, 4, size)
-              n++
-            }
-            for (const moment of ENCULETTE) {
-              await capture(ambiance, look, moment, 3, size)
-              n++
-            }
+            for (const moment of COINCHE)
+              for (const tricks of moment === 'play' ? TRICKS : ['']) {
+                await capture(ambiance, look, moment, 4, size, tricks)
+                n++
+              }
+            for (const moment of ENCULETTE)
+              for (const tricks of moment === 'play' ? TRICKS : ['']) {
+                await capture(ambiance, look, moment, 3, size, tricks)
+                n++
+              }
             for (const kind of STRIKES) {
               await captureStrike(ambiance, look, kind, size)
               n++

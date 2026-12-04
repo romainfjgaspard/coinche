@@ -71,7 +71,7 @@ export function mountShowcase(selector: string): void {
       const [before, after] = enculetteTransition('game-end')
       show(before)
       setTimeout(() => show(after), THEN_DELAY_MS)
-    } else show(enculetteScene(request.moment))
+    } else show(enculetteScene(request.moment, { tricks: request.tricks }))
   } else {
     const show = (scene: CoincheScene) => {
       session.playerId = scene.playerId
@@ -84,7 +84,7 @@ export function mountShowcase(selector: string): void {
       const [before, after] = transitionScenes(request.then)
       show(before)
       setTimeout(() => show(after), THEN_DELAY_MS)
-    } else show(coincheScene(request.moment))
+    } else show(coincheScene(request.moment, { tricks: request.tricks, viewer: request.viewer }))
     const again = request.strike
     if (again) setTimeout(() => strike.play(again, STRIKERS[again]), THEN_DELAY_MS)
   }

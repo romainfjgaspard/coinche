@@ -6,7 +6,8 @@
 import { computed } from 'vue'
 import type { Card } from '../game/cards'
 import { HAND_SIZE } from '../game/deal'
-import { type PlayerId, playerAtSeat, seatOf } from '../game/players'
+import { type PlayerId, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
+import { pileOwner, trickPiles } from '../game/trickPiles'
 import type { Declaration } from '../game/bidding'
 import { currentDeal } from '../game/replay'
 import { type TableFacts, type TablePhase, coincheFacts } from '../decor/tableScene'
@@ -92,13 +93,32 @@ export function useTableState() {
     const spot = spotOf(session.toPlay)
     return trickAt.value[spot] ? null : spot
   })
-  /** Qui ramasse le pli posé sur le tapis : les cartes partent de son côté. */
-  const winnerSpot = computed<Spot | null>(() =>
-    session.shownTrick.winner ? spotOf(session.shownTrick.winner) : null,
-  )
   const trickWinnerCard = computed(
     () => session.shownTrick.plays.find((p) => p.player === session.shownTrick.winner)?.card ?? null,
   )
+
+  /**
+   * The piles of tricks gathered in the deal (docs/DECOR.md): one per team, in front of the
+   * seat of whoever of the team took its first trick. A trick still lying on the felt is in
+   * none yet.
+   */
+  const teamOf = (p: PlayerId) => teamOfPlayer(p, session.seating)
+  const piles = computed(() =>
+    trickPiles(
+      session.tricksTaken.map((t) => t.winner),
+      teamOf,
+    ).map((pile) => ({
+      spot: spotOf(pile.owner),
+      count: pile.count,
+      ours: teamOf(pile.owner) === session.myTeam,
+    })),
+  )
+  /** The seat of the pile the trick last gathered went onto. */
+  const lastPileSpot = (): Spot | null => {
+    const winners = session.tricksTaken.map((t) => t.winner)
+    const last = winners.at(-1)
+    return last ? spotOf(pileOwner(winners.slice(0, -1), last, teamOf)) : null
+  }
 
   const isTrump = (card: Card): boolean => {
     // Pendant les enchères il n'y a pas d'atout : sans cette garde, `endsWith('')`
@@ -198,7 +218,8 @@ export function useTableState() {
     trickWinnerCard,
     spotOf,
     turnSpot,
-    winnerSpot,
+    piles,
+    lastPileSpot,
     isTrump,
     canPlay,
     starsOf,
