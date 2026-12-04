@@ -1,15 +1,22 @@
 <script setup lang="ts">
 /**
- * The catalogue page of the showcase (`?vitrine=catalogue`, docs/DECOR.md): every felt and
- * every back at once, drawn by the table's own components. Each back is shown at the size
- * of the phone's opponents' backs (the smallest), lying on its side, and large.
+ * The catalogue page of the showcase (`?vitrine=catalogue`, docs/DECOR.md): every felt,
+ * every edge and every back at once, drawn by the table's own components. Each edge is a
+ * corner of the table, at the thickness of the phone's rail and of the PC's. Each back is
+ * shown at the size of the phone's opponents' backs (the smallest), lying on its side, and
+ * large.
  */
-import { BACKS, FELTS } from '../decor/catalog'
+import { BACKS, EDGES, FELTS } from '../decor/catalog'
 import CardBack from '../components/CardBack.vue'
 import TableSurface from '../components/TableSurface.vue'
 
 /** The phone's backs, the smallest on screen (`GameTable.vue`). */
 const PHONE_BACK = 30
+/** The rail's thickness on the phone (`TableSurface.vue`) and on a PC in 1920 × 1080. */
+const RAILS = [
+  { rim: 12, label: 'téléphone' },
+  { rim: 16, label: 'PC' },
+]
 
 /** How the back printing the table's name copes with other names, and with none. */
 const NAMES = [
@@ -21,7 +28,7 @@ const NAMES = [
 
 <template>
   <main class="min-h-full bg-table px-4 py-6 text-ivory lg:px-16 lg:py-10">
-    <h1 class="font-display text-3xl">Le décor : tapis et dos</h1>
+    <h1 class="font-display text-3xl">Le décor : tapis, bords et dos</h1>
     <p class="mt-1 text-sm text-sage">
       Vitrine de développement. Les dos à gauche ont la taille de ceux des adversaires sur téléphone.
     </p>
@@ -37,6 +44,23 @@ const NAMES = [
           <span v-if="felt.fun" class="text-xs text-sage">· pour rire</span>
         </p>
         <p class="font-mono text-[11px] text-dusk">{{ felt.id }}</p>
+      </li>
+    </ul>
+
+    <h2 class="mt-10 text-xs font-semibold tracking-[.2em] text-dusk uppercase">Bords</h2>
+    <ul class="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-6">
+      <li v-for="edge in EDGES" :key="edge.id" :data-edge="edge.id">
+        <div class="flex gap-2">
+          <div v-for="r in RAILS" :key="r.rim" class="relative h-24 grow overflow-hidden rounded-md lg:h-36">
+            <TableSurface shape="corner" felt="green" :edge="edge.id" :rim="r.rim" />
+            <span class="absolute bottom-1 left-1.5 text-[10px] text-mist">{{ r.label }}</span>
+          </div>
+        </div>
+        <p class="mt-2 text-sm">{{ edge.label }}</p>
+        <p class="font-mono text-[11px] text-dusk">
+          {{ edge.id }}<template v-if="edge.id === 'walnut'"> · celui du Classique</template
+          ><template v-if="edge.id === 'black-leather'"> · celui du Poker</template>
+        </p>
       </li>
     </ul>
 

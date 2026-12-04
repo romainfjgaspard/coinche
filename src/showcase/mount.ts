@@ -53,6 +53,7 @@ export function mountShowcase(selector: string): void {
   useDecor().impose({
     ambiance: request.ambiance,
     felt: request.felt,
+    edge: request.edge,
     deck: request.deck,
     back: request.back,
   })

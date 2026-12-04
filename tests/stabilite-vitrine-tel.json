@@ -274,6 +274,14 @@
           "target": "stay"
         },
         {
+          "click": "[data-decor-edge=\"black-leather\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-edge=\"none\"]",
+          "target": "stay"
+        },
+        {
           "click": "[data-decor-deck=\"presidentiel\"]",
           "target": "stay"
         },

@@ -1,8 +1,9 @@
 /**
- * The decor of a table: four settings that combine freely (docs/DECOR.md).
+ * The decor of a table: five settings that combine freely (docs/DECOR.md).
  *
  * - the ambiance sets the whole theme of the game, and the surface of the table;
  * - the felt is laid on the table in the ambiances that have one (Classic and Poker);
+ * - the edge runs around that felt: a wood, a quilted leather, brass, or none;
  * - the deck draws the faces of the cards, all 32 of them;
  * - the back is printed on every card seen from behind.
  *
@@ -39,6 +40,7 @@ export type BackId =
   | 'antifascisti'
   | 'marianne'
 export type DeckId = 'classic' | 'presidentiel'
+export type EdgeId = 'walnut' | 'oak' | 'black-leather' | 'burgundy-leather' | 'brass' | 'none'
 /**
  * The backs an ambiance draws for itself, shown by "matching the ambiance": they are never
  * chosen apart, so they are not in `BACKS`.
@@ -55,6 +57,8 @@ export interface Ambiance {
   hasFelt: boolean
   /** The back "matching the ambiance"; null while the ambiance's own is not drawn yet. */
   ownBack: DrawnBackId | null
+  /** The edge around its felt while the table has chosen none; null without a felt. */
+  ownEdge: EdgeId | null
   /**
    * Drawn: its theme, surface and objects exist. Only these are offered and shown; the
    * others stay in the catalogue, and a decor naming one shows as Classic.
@@ -75,6 +79,11 @@ export interface Back {
   fun: boolean
 }
 
+export interface Edge {
+  id: EdgeId
+  label: string
+}
+
 export interface Deck {
   id: DeckId
   label: string
@@ -83,13 +92,20 @@ export interface Deck {
 }
 
 export const AMBIANCES: readonly Ambiance[] = [
-  { id: 'classic', label: 'Classique', hasFelt: true, ownBack: 'red-lattice', drawn: true },
-  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino', drawn: true },
-  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: 'coaster', drawn: true },
-  { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null, drawn: false },
-  { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null, drawn: false },
-  { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null, drawn: false },
-  { id: 'chalet', label: 'Chalet', hasFelt: false, ownBack: null, drawn: false },
+  {
+    id: 'classic',
+    label: 'Classique',
+    hasFelt: true,
+    ownBack: 'red-lattice',
+    ownEdge: 'walnut',
+    drawn: true,
+  },
+  { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino', ownEdge: 'black-leather', drawn: true },
+  { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: 'coaster', ownEdge: null, drawn: true },
+  { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
+  { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
+  { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
+  { id: 'chalet', label: 'Chalet', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
 ]
 
 export const FELTS: readonly Felt[] = [
@@ -108,6 +124,19 @@ export const FELTS: readonly Felt[] = [
   { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
   { id: 'antifa-poster', label: 'Affiche antifasciste', fun: true },
+]
+
+/**
+ * The edges around the felt, drawn by the app (`edgeLooks.ts`): a varnished walnut, a pale
+ * oak, two quilted leathers, a thin brass frame on dark wood, or the felt to its very end.
+ */
+export const EDGES: readonly Edge[] = [
+  { id: 'walnut', label: 'Bois verni' },
+  { id: 'oak', label: 'Bois clair' },
+  { id: 'black-leather', label: 'Cuir noir matelassé' },
+  { id: 'burgundy-leather', label: 'Cuir bordeaux matelassé' },
+  { id: 'brass', label: 'Laiton' },
+  { id: 'none', label: 'Sans bord' },
 ]
 
 export const BACKS: readonly Back[] = [
@@ -135,17 +164,20 @@ export const DECKS: readonly Deck[] = [
 export interface Decor {
   ambiance: AmbianceId
   felt: FeltId
+  /** The edge chosen by the table; null while none is: each ambiance then shows its own. */
+  edge: EdgeId | null
   deck: DeckId
   back: BackId
 }
 
 /**
- * Today's table: Classic, the green felt, the Classic deck, the back matching the
- * ambiance (the red lattice).
+ * Today's table: Classic, the green felt, the ambiance's own edge (the walnut), the
+ * Classic deck, the back matching the ambiance (the red lattice).
  */
 export const CLASSIC_DECOR: Readonly<Decor> = {
   ambiance: 'classic',
   felt: 'green',
+  edge: null,
   deck: 'classic',
   back: 'matching',
 }
@@ -157,6 +189,8 @@ export interface ShownDecor {
   ambiance: AmbianceId
   /** The felt laid on the table; null in an ambiance that is its own surface. */
   felt: FeltId | null
+  /** The edge around the felt: the chosen one, or the ambiance's own; null without a felt. */
+  edge: EdgeId | null
   deck: DeckId
   /**
    * The back of the cards: "matching" shows the deck's own back, or else the ambiance's;
@@ -173,6 +207,7 @@ export interface DecorContext {
 
 export const ambianceOf = (id: AmbianceId): Ambiance => AMBIANCES.find((a) => a.id === id)!
 export const deckOf = (id: DeckId): Deck => DECKS.find((d) => d.id === id)!
+export const edgeOf = (id: EdgeId): Edge => EDGES.find((e) => e.id === id)!
 
 const known = <T extends string>(list: readonly { id: T }[], value: unknown): T | null =>
   list.find((x) => x.id === value)?.id ?? null
@@ -182,7 +217,8 @@ const known = <T extends string>(list: readonly { id: T }[], value: unknown): T 
  * catalogue, a typo in an address) falls back to Classic's, and so does an ambiance not
  * drawn yet; the felt is kept in an ambiance without one, so that it comes back on
  * leaving it; the back printing the table's name falls back to the matching one when the
- * game has no named table. A decor written before the decks existed has the Classic deck.
+ * game has no named table. A decor written before the decks existed has the Classic deck;
+ * one without an edge, or with an unknown one, shows the ambiance's own edge.
  */
 export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
   const fields = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
@@ -192,14 +228,16 @@ export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
       fields.ambiance,
     ) ?? CLASSIC_DECOR.ambiance
   const felt = known(FELTS, fields.felt) ?? CLASSIC_DECOR.felt
+  const edge = known(EDGES, fields.edge)
   const deck = known(DECKS, fields.deck) ?? CLASSIC_DECOR.deck
   const wanted = known(BACKS, fields.back) ?? CLASSIC_DECOR.back
   const back = wanted === 'table-name' && !context.namedTable ? CLASSIC_DECOR.back : wanted
   const a = ambianceOf(ambiance)
   return {
-    choice: { ambiance, felt, deck, back },
+    choice: { ambiance, felt, edge, deck, back },
     ambiance,
     felt: a.hasFelt ? felt : null,
+    edge: a.hasFelt ? (edge ?? a.ownEdge) : null,
     deck,
     back: back === 'matching' ? (deckOf(deck).ownBack ?? a.ownBack ?? 'matching') : back,
   }

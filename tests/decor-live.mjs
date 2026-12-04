@@ -6,8 +6,8 @@
  * Checks, each a line of the output (exit 1 when one fails):
  * - the home screen is Classic; the lobby's choice shows on both screens, the other one
  *   told who chose;
- * - the brush opens the panel in the middle of a deal: Roux changes the ambiance, Benel's
- *   screen follows, told, and nothing of his hand or his buttons moves;
+ * - the brush opens the panel in the middle of a deal: Roux changes the ambiance, then the
+ *   edge, Benel's screen follows, told, and nothing of his hand or his buttons moves;
  * - a bot coinches Benel's 160 in the middle of the bidding: the strike plays on Benel's
  *   screen, and nothing of his hand or his buttons moves while it plays;
  * - "Rejouer" keeps the decor, without Classic showing on the other screen in between;
@@ -300,6 +300,38 @@ try {
         "nothing of the other screen's hand or buttons moves",
         `${worst.toFixed(1)} px`,
       )
+      check(
+        (await store(benel, 'decor', 's.shown.edge')) === 'black-leather' &&
+          (await benel.locator('[data-table-edge="black-leather"]').count()) > 0,
+        "no edge chosen yet: Poker's own black leather",
+      )
+      // Roux chooses the oak edge, still in the middle of the deal.
+      await benel
+        .locator('[data-decor-mention]')
+        .waitFor({ state: 'detached', timeout: 7000 })
+        .catch(() => {})
+      await snapshot(benel)
+      await roux.locator('[data-decor-open]').click()
+      await roux.locator('[data-decor-edge="oak"]').click()
+      await roux.locator('[role="dialog"] button[aria-label="Fermer"]').click()
+      let benelEdge = null
+      for (let i = 0; i < 40 && benelEdge !== 'oak'; i++) {
+        benelEdge = await store(benel, 'decor', 's.shown.edge')
+        if (benelEdge !== 'oak') await benel.waitForTimeout(200)
+      }
+      check(
+        benelEdge === 'oak' && (await benel.locator('[data-table-edge="oak"]').count()) > 0,
+        "the edge's choice reaches the other screen",
+      )
+      const toldEdge = await mentionOn(benel)
+      check(toldEdge === 'Roux a choisi le bord Bois clair', 'told which edge', toldEdge)
+      await benel.waitForTimeout(600)
+      const worstEdge = await moved(benel)
+      check(
+        worstEdge <= TOLERANCE,
+        "a new edge moves nothing of the other screen's hand or buttons",
+        `${worstEdge.toFixed(1)} px`,
+      )
       await benel.screenshot({ path: `${OUT}/decor-live-02-pleine-donne-benel.png` })
     }
     // Benel answers once the strike is over: what moves then is the game going on.
@@ -371,6 +403,10 @@ try {
   check(
     field(next, 'deck') === 'presidentiel' && field(table, 'deck') === 'presidentiel',
     '"Rejouer" and the named table keep the deck',
+  )
+  check(
+    field(next, 'edge') === 'oak' && field(table, 'edge') === 'oak',
+    '"Rejouer" and the named table keep the edge',
   )
 
   // --- The read cost of the decor over the whole game, as Benel's screen measured it.

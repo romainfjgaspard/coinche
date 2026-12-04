@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * The decor panel (docs/DECOR.md), over the table, under a light veil: four rows of
- * thumbnails, the ambiance, the felt, the cards (the deck) and the back. A choice applies at once, on every
- * screen of the table, and shows behind the panel. The felt row is greyed in an ambiance
- * that is its own surface (the felt comes back on leaving it), the back printing the
- * table's name without a named table. Below, under "Sur cet appareil", this device's two
+ * The decor panel (docs/DECOR.md), over the table, under a light veil: five rows of
+ * thumbnails, the ambiance, the felt, the edge, the cards (the deck) and the back. A choice
+ * applies at once, on every screen of the table, and shows behind the panel. The felt and
+ * edge rows are greyed in an ambiance that is its own surface (they come back on leaving
+ * it), the back printing the table's name without a named table. While the table has
+ * chosen no edge, the ambiance's own is the one ringed. Below, under "Sur cet appareil", this device's two
  * sound switches, never shared with the table.
  *
  * Choosing only moves a ring around a thumbnail: nothing in the panel changes size.
@@ -15,10 +16,13 @@ import {
   type BackId,
   DECKS,
   type DeckId,
+  EDGES,
+  type EdgeId,
   FELTS,
   type FeltId,
   ambianceOf,
   deckOf,
+  edgeOf,
 } from '../decor/catalog'
 import type { Card } from '../game/cards'
 import { CHOOSABLE_AMBIANCES } from '../decor/shared'
@@ -46,6 +50,13 @@ const ambiance = computed(() => ambianceOf(choice.value.ambiance))
 const named = computed(() => session.tableName !== null)
 const feltLabel = computed(() => FELTS.find((f) => f.id === choice.value.felt)!.label)
 const backLabel = computed(() => BACKS.find((b) => b.id === choice.value.back)!.label)
+/**
+ * The edge ringed: the one chosen, or the one the ambiance shows while none is chosen (in
+ * the Foyer, which has none, the one Classic would show). Its thumbnails show the felt chosen.
+ */
+const edge = computed<EdgeId>(
+  () => choice.value.edge ?? ambiance.value.ownEdge ?? ambianceOf('classic').ownEdge!,
+)
 
 /** The back a thumbnail shows: "matching" is the deck's own, or else the ambiance's. */
 const drawnBack = (id: BackId) =>
@@ -55,6 +66,7 @@ const SAMPLE: readonly Card[] = ['Kh', 'Qs', 'Jd']
 const backDisabled = (id: BackId) => id === 'table-name' && !named.value
 
 const pickFelt = (id: FeltId) => void tableDecor.choose({ felt: id })
+const pickEdge = (id: EdgeId) => void tableDecor.choose({ edge: id })
 const pickDeck = (id: DeckId) => void tableDecor.choose({ deck: id })
 const pickBack = (id: BackId) => void tableDecor.choose({ back: id })
 
@@ -112,6 +124,32 @@ const ring = (on: boolean) =>
           @click="pickFelt(f.id)"
         >
           <TableSurface shape="swatch" :felt="f.id" />
+        </button>
+      </div>
+    </section>
+
+    <section class="mt-4" aria-labelledby="decor-edge">
+      <h3 id="decor-edge" class="truncate text-xs font-semibold tracking-wider text-mist">
+        BORD · <span class="text-ivory">{{ edgeOf(edge).label }}</span
+        ><span v-if="!ambiance.hasFelt" class="font-normal tracking-normal text-sage">
+          · sans bord au {{ ambiance.label }}</span
+        >
+      </h3>
+      <div class="mt-2 grid grid-cols-6 gap-2" :class="ambiance.hasFelt ? '' : 'opacity-40'">
+        <button
+          v-for="e in EDGES"
+          :key="e.id"
+          type="button"
+          class="relative aspect-[4/3] cursor-pointer overflow-hidden rounded-md transition disabled:cursor-default"
+          :class="ring(edge === e.id)"
+          :disabled="!ambiance.hasFelt"
+          :aria-pressed="edge === e.id"
+          :aria-label="`Bord ${e.label}`"
+          :title="e.label"
+          :data-decor-edge="e.id"
+          @click="pickEdge(e.id)"
+        >
+          <TableSurface shape="corner" :edge="e.id" :felt="choice.felt" />
         </button>
       </div>
     </section>

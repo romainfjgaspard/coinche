@@ -14,9 +14,10 @@ describe('decor store', () => {
   it("shows Classic by default and marks the page's root with it", () => {
     const decor = useDecor()
     expect(decor.shown).toEqual({
-      choice: { ambiance: 'classic', felt: 'green', deck: 'classic', back: 'matching' },
+      choice: { ambiance: 'classic', felt: 'green', edge: null, deck: 'classic', back: 'matching' },
       ambiance: 'classic',
       felt: 'green',
+      edge: 'walnut',
       deck: 'classic',
       back: 'red-lattice',
     })

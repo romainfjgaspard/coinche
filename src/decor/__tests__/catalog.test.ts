@@ -5,6 +5,7 @@ import {
   BACKS,
   CLASSIC_DECOR,
   DECKS,
+  EDGES,
   FELTS,
   ambianceOf,
   resolveDecor,
@@ -14,10 +15,11 @@ const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, fifteen felts, two decks and nine backs, each id short and unique', () => {
+  it('lists seven ambiances, fifteen felts, six edges, two decks and nine backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 7],
       [FELTS, 15],
+      [EDGES, 6],
       [DECKS, 2],
       [BACKS, 9],
     ] as const) {
@@ -74,8 +76,31 @@ describe('decor catalogue', () => {
     expect(AMBIANCES.filter((a) => a.hasFelt).map((a) => a.id)).toEqual(['classic', 'poker'])
   })
 
+  it('lists the six edges of the table, the woods, the quilted leathers, the brass, and none', () => {
+    expect(EDGES.map((e) => [e.id, e.label])).toEqual([
+      ['walnut', 'Bois verni'],
+      ['oak', 'Bois clair'],
+      ['black-leather', 'Cuir noir matelassé'],
+      ['burgundy-leather', 'Cuir bordeaux matelassé'],
+      ['brass', 'Laiton'],
+      ['none', 'Sans bord'],
+    ])
+  })
+
+  it('gives each ambiance with a felt its own edge: walnut in Classic, black leather at Poker', () => {
+    expect(ambianceOf('classic').ownEdge).toBe('walnut')
+    expect(ambianceOf('poker').ownEdge).toBe('black-leather')
+    for (const a of AMBIANCES.filter((x) => !x.hasFelt)) expect(a.ownEdge).toBeNull()
+  })
+
   it('starts from Classic, the green felt and the back matching the ambiance', () => {
-    expect(CLASSIC_DECOR).toEqual({ ambiance: 'classic', felt: 'green', deck: 'classic', back: 'matching' })
+    expect(CLASSIC_DECOR).toEqual({
+      ambiance: 'classic',
+      felt: 'green',
+      edge: null,
+      deck: 'classic',
+      back: 'matching',
+    })
     expect(AMBIANCES[0].id).toBe('classic')
     expect(FELTS[0].id).toBe('green')
     expect(BACKS[0].id).toBe('matching')
@@ -100,6 +125,7 @@ describe('resolveDecor', () => {
         choice: CLASSIC_DECOR,
         ambiance: 'classic',
         felt: 'green',
+        edge: 'walnut',
         deck: 'classic',
         back: 'red-lattice',
       })
@@ -107,11 +133,15 @@ describe('resolveDecor', () => {
   })
 
   it('replaces each unknown or malformed id by its Classic default', () => {
-    const shown = resolveDecor({ ambiance: 'disco', felt: 'tartan', deck: 'tarot', back: 7 }, noTable)
+    const shown = resolveDecor(
+      { ambiance: 'disco', felt: 'tartan', edge: 'marble', deck: 'tarot', back: 7 },
+      noTable,
+    )
     expect(shown.choice).toEqual(CLASSIC_DECOR)
     expect(resolveDecor({ ambiance: 'poker', felt: 'GREEN' }, noTable).choice).toEqual({
       ambiance: 'poker',
       felt: 'green',
+      edge: null,
       deck: 'classic',
       back: 'matching',
     })
@@ -119,13 +149,14 @@ describe('resolveDecor', () => {
 
   it('keeps each known id', () => {
     const shown = resolveDecor(
-      { ambiance: 'poker', felt: 'leopard', deck: 'presidentiel', back: 'art-deco' },
+      { ambiance: 'poker', felt: 'leopard', edge: 'oak', deck: 'presidentiel', back: 'art-deco' },
       noTable,
     )
     expect(shown).toEqual({
-      choice: { ambiance: 'poker', felt: 'leopard', deck: 'presidentiel', back: 'art-deco' },
+      choice: { ambiance: 'poker', felt: 'leopard', edge: 'oak', deck: 'presidentiel', back: 'art-deco' },
       ambiance: 'poker',
       felt: 'leopard',
+      edge: 'oak',
       deck: 'presidentiel',
       back: 'art-deco',
     })
@@ -135,6 +166,29 @@ describe('resolveDecor', () => {
     const shown = resolveDecor({ ambiance: 'foyer', felt: 'leopard', back: 'art-deco' }, noTable)
     expect(shown.felt).toBeNull()
     expect(shown.choice.felt).toBe('leopard')
+  })
+
+  it("shows the ambiance's own edge while none is chosen, or an unknown one", () => {
+    for (const edge of [undefined, null, 'marble', 'OAK', 3]) {
+      expect(resolveDecor({ ambiance: 'classic', edge }, noTable).edge).toBe('walnut')
+      const poker = resolveDecor({ ambiance: 'poker', edge }, noTable)
+      expect(poker.edge).toBe('black-leather')
+      expect(poker.choice.edge).toBeNull()
+    }
+  })
+
+  it('lays a chosen edge in Classic and at Poker alike, the absence of an edge too', () => {
+    for (const ambiance of ['classic', 'poker']) {
+      expect(resolveDecor({ ambiance, edge: 'burgundy-leather' }, noTable).edge).toBe('burgundy-leather')
+      expect(resolveDecor({ ambiance, edge: 'none' }, noTable).edge).toBe('none')
+    }
+  })
+
+  it('keeps the edge in the Foyer, whose table is its own surface, where it lays nothing', () => {
+    const shown = resolveDecor({ ambiance: 'foyer', edge: 'brass' }, noTable)
+    expect(shown.edge).toBeNull()
+    expect(shown.choice.edge).toBe('brass')
+    expect(resolveDecor({ ambiance: 'foyer' }, noTable).edge).toBeNull()
   })
 
   it('falls back from the table-name back to the matching one without a named table', () => {
@@ -170,6 +224,7 @@ describe('resolveDecor', () => {
       expect(shown.choice).toEqual({
         ambiance: 'classic',
         felt: 'leopard',
+        edge: null,
         deck: 'classic',
         back: 'matching',
       })
