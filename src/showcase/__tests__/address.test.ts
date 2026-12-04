@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { readShowcaseAddress } from '../address'
 
 describe('readShowcaseAddress', () => {
-  it('reads the ambiance, the moment, the felt, the deck and the back', () => {
+  it('reads the ambiance, the moment, the felt, the edge, the deck and the back', () => {
     expect(
-      readShowcaseAddress('?vitrine=foyer&moment=coinche&felt=leopard&deck=presidentiel&back=art-deco'),
+      readShowcaseAddress(
+        '?vitrine=foyer&moment=coinche&felt=leopard&edge=oak&deck=presidentiel&back=art-deco',
+      ),
     ).toEqual({
       ambiance: 'foyer',
       felt: 'leopard',
+      edge: 'oak',
       deck: 'presidentiel',
       back: 'art-deco',
       moment: 'coinche',
@@ -22,6 +25,7 @@ describe('readShowcaseAddress', () => {
     expect(readShowcaseAddress('?vitrine=classic')).toEqual({
       ambiance: 'classic',
       felt: null,
+      edge: null,
       deck: null,
       back: null,
       moment: 'play',

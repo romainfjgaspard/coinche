@@ -12,15 +12,17 @@ describe('nextChoice', () => {
     expect(nextChoice(null, { ambiance: 'foyer' })).toEqual({
       ambiance: 'foyer',
       felt: 'green',
+      edge: null,
       deck: 'classic',
       back: 'matching',
     })
     expect(
       nextChoice(
-        { ambiance: 'poker', felt: 'leopard', deck: 'presidentiel', back: 'art-deco' },
+        { ambiance: 'poker', felt: 'leopard', edge: 'oak', deck: 'presidentiel', back: 'art-deco' },
         { felt: 'starry' },
       ),
-    ).toEqual({ ambiance: 'poker', felt: 'starry', deck: 'presidentiel', back: 'art-deco' })
+    ).toEqual({ ambiance: 'poker', felt: 'starry', edge: 'oak', deck: 'presidentiel', back: 'art-deco' })
+    expect(nextChoice({ ambiance: 'poker' }, { edge: 'none' }).edge).toBe('none')
   })
 
   it('keeps the back printing the table name, which a screen without the name cannot show', () => {
@@ -31,12 +33,13 @@ describe('nextChoice', () => {
   it('cleans what it cannot show: unknown ids, an ambiance not drawn yet', () => {
     expect(
       nextChoice(
-        { ambiance: 'neon', felt: 'tartan', deck: 'tarot', back: 'casino' },
+        { ambiance: 'neon', felt: 'tartan', edge: 'marble', deck: 'tarot', back: 'casino' },
         { back: 'blue-lattice' },
       ),
     ).toEqual({
       ambiance: 'classic',
       felt: 'green',
+      edge: null,
       deck: 'classic',
       back: 'blue-lattice',
     })
@@ -44,19 +47,35 @@ describe('nextChoice', () => {
 })
 
 describe('decorRecord', () => {
-  it('writes the four ids and who chose, every id short enough for the rules', () => {
+  it('writes the five ids and who chose, every id short enough for the rules', () => {
     const record = decorRecord(
-      { ambiance: 'foyer', felt: 'antifascisti', deck: 'presidentiel', back: 'table-name' },
+      {
+        ambiance: 'foyer',
+        felt: 'antifascisti',
+        edge: 'burgundy-leather',
+        deck: 'presidentiel',
+        back: 'table-name',
+      },
       'roux',
     )
     expect(record).toEqual({
       ambiance: 'foyer',
       felt: 'antifascisti',
+      edge: 'burgundy-leather',
       deck: 'presidentiel',
       back: 'table-name',
       by: 'roux',
     })
-    for (const id of [record.ambiance, record.felt, record.deck, record.back]) expect(id).toMatch(DECOR_ID)
+    for (const id of [record.ambiance, record.felt, record.edge, record.deck, record.back])
+      expect(id).toMatch(DECOR_ID)
+  })
+
+  it('writes no edge while none is chosen: the ambiance keeps its own', () => {
+    const record = decorRecord(
+      { ambiance: 'poker', felt: 'green', edge: null, deck: 'classic', back: 'matching' },
+      'roux',
+    )
+    expect(record).not.toHaveProperty('edge')
   })
 })
 
@@ -77,6 +96,25 @@ describe('mentionOf', () => {
     expect(mentionOf(before, { ...before, back: 'blue-lattice', by: 'roux' }, 'romain')?.what).toBe(
       'le dos Treillis bleu',
     )
+  })
+
+  it('names the edge, after the felt and before the deck', () => {
+    expect(mentionOf(before, { ...before, edge: 'black-leather', by: 'roux' }, 'romain')?.what).toBe(
+      'le bord Cuir noir matelassé',
+    )
+    expect(mentionOf(before, { ...before, edge: 'none', by: 'roux' }, 'romain')?.what).toBe(
+      'la table sans bord',
+    )
+    expect(mentionOf(before, { ...before, felt: 'leopard', edge: 'oak', by: 'roux' }, 'romain')?.what).toBe(
+      'le tapis Léopard',
+    )
+    expect(
+      mentionOf(before, { ...before, edge: 'oak', deck: 'presidentiel', by: 'roux' }, 'romain')?.what,
+    ).toBe('le bord Bois clair')
+  })
+
+  it('says nothing when the edge chosen is the one the ambiance already showed', () => {
+    expect(mentionOf(before, { ...before, edge: 'walnut', by: 'roux' }, 'romain')).toBeNull()
   })
 
   it('names the deck, before the back it may bring along', () => {

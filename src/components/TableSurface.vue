@@ -1,19 +1,24 @@
 <script setup lang="ts">
 /**
- * The surface of the table, the one place that draws it (docs/DECOR.md): the felt, its
- * rim and its stitching, and above it the layer of the ambiance's objects, under the
- * cards. It is drawn first in its table, so that everything laid afterwards (cards,
- * names, buttons) stays above it.
+ * The surface of the table, the one place that draws it (docs/DECOR.md): the felt, the
+ * edge around it and its stitching, and above it the layer of the ambiance's objects,
+ * under the cards. It is drawn first in its table, so that everything laid afterwards
+ * (cards, names, buttons) stays above it.
  *
- * Four shapes: `phone`, the felt edge to edge under the header; `pc`, a flat felt with a
- * rounded wooden rim, placed by `useTableLayout`; `lobby`, the small table of the lobby;
- * `swatch`, a piece of felt filling its box (a thumbnail of the catalogue).
+ * Five shapes: `phone`, the felt edge to edge under the header, framed by a thin rail;
+ * `pc`, a flat felt in its rail, placed by `useTableLayout`; `lobby`, the small table of the
+ * lobby; `swatch`, a piece of felt filling its box (a thumbnail of the felts); `corner`, a
+ * corner of the table with its edge (a thumbnail of the edges).
  *
  * Its colours are the ambiance's (`--ambiance-*` in `style.css`); the felt is the decor's,
- * or the one given, drawn as `feltLooks.ts` says (its cloth through `--felt-cloth`). An
- * ambiance without a felt lays its own surface, and may reshape the PC table (the casino's
- * rounded table, its printed line); its objects stand in the free places of the table's
- * layout, given by the table with the facts of the game (`scene`).
+ * or the one given, drawn as `feltLooks.ts` says (its cloth through `--felt-cloth`); the
+ * edge is the decor's, or the one given, drawn by `TableEdge` in the rail's thickness
+ * (`--rim`). The rail never moves the felt: the cloth, its prints and everything laid on
+ * it keep their place whatever the edge, and without one (`none`) the cloth runs to the
+ * table's end. An ambiance without a felt lays its own surface in today's plain rim, and
+ * may reshape the PC table (the casino's rounded table, its printed line); its objects
+ * stand in the free places of the table's layout, given by the table with the facts of
+ * the game (`scene`).
  *
  * When the coinche strikes (`strike`), the surface alone jolts, the objects on it with it:
  * a transformation of this layer, never a change of layout, so that the hand, the buttons,
@@ -22,7 +27,8 @@
  * Without motion (`prefers-reduced-motion`), nothing jolts.
  */
 import { computed, ref, watch } from 'vue'
-import type { FeltId } from '../decor/catalog'
+import type { EdgeId, FeltId } from '../decor/catalog'
+import type { DrawnEdgeId } from '../decor/edgeLooks'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
 import type { AmbianceScene } from '../decor/tableScene'
 import { approachFrom, fistImpact, impactsOf } from '../decor/strike'
@@ -32,10 +38,15 @@ import type { Strike } from '../stores/strike'
 import BarMatPrint from './BarMatPrint.vue'
 import CoincheStrike from './CoincheStrike.vue'
 import FootballPitch from './FootballPitch.vue'
+import TableEdge from './TableEdge.vue'
 
 const props = defineProps<{
-  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  shape: 'phone' | 'pc' | 'lobby' | 'swatch' | 'corner'
   felt?: FeltId
+  /** The edge drawn by a corner thumbnail; the others draw the decor's. */
+  edge?: EdgeId
+  /** A corner thumbnail's rail thickness, in pixels (7 by default). */
+  rim?: number
   /** What the ambiance's objects stand on and show; absent, no object (the lobby, a thumbnail). */
   scene?: AmbianceScene
   /** The coinche striking the table, while it plays. */
@@ -57,6 +68,22 @@ const look = computed<FeltLook>(() => {
 const table = computed(() => (props.felt ? undefined : kit.value?.table))
 const corner = computed(() => (table.value?.corner ?? 44) * L.value.u)
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
+
+/**
+ * The edge around the felt: null in an ambiance that is its own surface (its table keeps
+ * today's plain rim); `none`, the cloth to the table's end.
+ */
+const edge = computed<EdgeId | null>(() => props.edge ?? decor.shown.edge)
+const rail = computed<DrawnEdgeId | null>(() => (edge.value && edge.value !== 'none' ? edge.value : null))
+const bare = computed(() => edge.value === 'none')
+/** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */
+const PHONE_RIM = 12
+const PHONE_FELT_CORNER = 12
+const LOBBY_RIM = 7
+/** A corner thumbnail: its rail, rounded like the PC table's (44 u outside a 16 u rail). */
+const cornerRim = computed(() => props.rim ?? 7)
+const cornerOuter = computed(() => `${Math.round(cornerRim.value * 2.75)}px`)
+const cornerInner = computed(() => `${Math.round(cornerRim.value * 1.75)}px`)
 
 /** The print of a bar mat, its suits sized for the shape. */
 const bar = computed(() => (look.value.markings?.kind === 'bar' ? look.value.markings.ink : null))
@@ -122,37 +149,85 @@ watch(
   },
 )
 
-const pcFelt = computed(() =>
+/**
+ * The PC table: its box and its rail's thickness are today's, whatever the edge, so that
+ * the felt and the blocks laid near its corners never move; the rail is painted by
+ * `TableEdge` over a transparent border, or the border keeps today's plain rim.
+ */
+const pcTable = computed(() =>
   props.shape === 'pc'
     ? {
-        ...cloth.value,
+        '--felt-cloth': look.value.cloth,
+        '--rim': px(L.value.rim),
         left: px(L.value.felt.x),
         top: px(L.value.felt.y),
         width: px(L.value.felt.w),
         height: px(L.value.felt.h),
         borderRadius: px(corner.value),
-        border: `${L.value.rim}px solid var(--color-rim)`,
+        border: `${L.value.rim}px solid ${edge.value === null ? 'var(--color-rim)' : 'transparent'}`,
       }
     : {},
 )
+/** The PC's cloth fills the rail's inside, or the whole table without an edge. */
+const pcCloth = computed(() => ({
+  ...cloth.value,
+  inset: bare.value ? px(-L.value.rim) : '0',
+  borderRadius: px(bare.value ? corner.value : corner.value - L.value.rim),
+}))
+
+/**
+ * The phone's cloth covers the surface; with a rail, a transparent border of the rail's
+ * thickness keeps it inside, painted from the surface's corner as without one.
+ */
+const phoneCloth = computed(() => ({
+  ...cloth.value,
+  ...(rail.value
+    ? {
+        border: 'var(--rim) solid transparent',
+        borderRadius: `calc(var(--rim) + ${PHONE_FELT_CORNER}px)`,
+        backgroundClip: 'padding-box',
+        backgroundOrigin: 'border-box',
+      }
+    : {}),
+}))
+
+/** The lobby's cloth, inside its rail, rounded like today's felt; to the end without one. */
+const lobbyCloth = computed(() => ({
+  ...cloth.value,
+  inset: bare.value ? `-${LOBBY_RIM}px` : '0',
+  borderRadius: bare.value ? '40%' : `calc(40% - ${(LOBBY_RIM * 0.2).toFixed(1)}px)`,
+}))
 </script>
 
 <template>
-  <!-- Edge to edge under the header -->
+  <!-- Edge to edge under the header, framed by a thin rail -->
   <div
     v-if="shape === 'phone'"
     ref="layer"
     data-table-surface
-    class="absolute inset-x-0 top-14 bottom-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]"
-    :style="cloth"
+    class="absolute inset-x-0 top-14 bottom-0"
+    :style="{ '--felt-cloth': look.cloth, '--rim': `${PHONE_RIM}px` }"
   >
-    <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
-    <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
-    <div
-      v-if="table && !bar"
-      class="pointer-events-none absolute border-2 border-(--ambiance-stitch)"
-      :style="{ inset: '12px 9px', borderRadius: '46% / 20%' }"
-    ></div>
+    <TableEdge
+      v-if="rail"
+      class="inset-0"
+      :edge="rail"
+      radius="0"
+      :inner-radius="`${PHONE_FELT_CORNER}px`"
+      :miter="`calc(var(--rim) + ${PHONE_FELT_CORNER}px)`"
+    />
+    <div class="absolute inset-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]" :style="phoneCloth"></div>
+    <!-- What is printed on the cloth stays on it, inside the rail -->
+    <div class="pointer-events-none absolute" :style="{ inset: rail ? 'var(--rim)' : '0' }">
+      <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" />
+      <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
+      <!-- The casino's oval: where it was before the rail, or just inside the rail -->
+      <div
+        v-if="table && !bar"
+        class="pointer-events-none absolute border-2 border-(--ambiance-stitch)"
+        :style="{ inset: rail ? '1px' : '12px 9px', borderRadius: '46% / 20%' }"
+      ></div>
+    </div>
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
       <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" :strike="strike" />
     </div>
@@ -164,15 +239,27 @@ const pcFelt = computed(() =>
       shape="phone"
     />
   </div>
-  <!-- A flat felt, its wooden rim, its gold edging and stitching -->
+  <!-- A flat felt in its rail, its gold edging and stitching -->
   <div
     v-else-if="shape === 'pc'"
     ref="layer"
     data-table-surface
     data-table-felt
-    class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3),0_22px_54px_rgba(0,0,0,.55)]"
-    :style="pcFelt"
+    class="absolute shadow-[0_22px_54px_rgba(0,0,0,.55)]"
+    :style="pcTable"
   >
+    <TableEdge
+      v-if="rail"
+      :style="{ inset: px(-L.rim) }"
+      :edge="rail"
+      :radius="px(corner)"
+      :inner-radius="px(corner - L.rim)"
+      :miter="px(corner)"
+    />
+    <div
+      class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]"
+      :style="pcCloth"
+    ></div>
     <!-- A printed mat has its own border, in place of the stitching; a reshaped table, its line -->
     <div
       v-if="table && !bar"
@@ -193,15 +280,50 @@ const pcFelt = computed(() =>
     </div>
     <CoincheStrike v-if="strike && scene" :key="strike.id" :strike="strike" :spots="scene.spots" shape="pc" />
   </div>
-  <!-- The lobby's small table, with its rim -->
+  <!-- The lobby's small table, in its rail -->
   <div
     v-else-if="shape === 'lobby'"
-    class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] border-rim shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge),0_10px_24px_rgba(0,0,0,.45)]"
-    :style="cloth"
+    class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] shadow-[0_10px_24px_rgba(0,0,0,.45)]"
+    :class="edge === null ? 'border-rim' : 'border-transparent'"
+    :style="{ '--felt-cloth': look.cloth, '--rim': `${LOBBY_RIM}px` }"
   >
+    <TableEdge
+      v-if="rail"
+      :style="{ inset: `-${LOBBY_RIM}px` }"
+      :edge="rail"
+      radius="40%"
+      :inner-radius="`calc(40% - ${(LOBBY_RIM * 0.2).toFixed(1)}px)`"
+      miter="30px"
+    />
+    <div class="absolute shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge)]" :style="lobbyCloth"></div>
     <FootballPitch v-if="look.markings?.kind === 'pitch'" :orientation="orientation" small />
     <BarMatPrint v-else-if="bar" :orientation="orientation" :ink="bar" :suit-size="suitSize" />
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
+  </div>
+  <!-- A corner of the table and its edge, seen from above, in the room -->
+  <div
+    v-else-if="shape === 'corner'"
+    class="absolute inset-0 overflow-hidden bg-table"
+    :style="{ '--rim': `${cornerRim}px` }"
+  >
+    <div class="absolute top-[30%] right-[-60%] bottom-[-60%] left-[26%]">
+      <TableEdge
+        v-if="rail"
+        class="inset-0"
+        :edge="rail"
+        :radius="cornerOuter"
+        :inner-radius="cornerInner"
+        :miter="cornerOuter"
+      />
+      <div
+        class="absolute shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge),inset_0_8px_16px_rgba(0,0,0,.3)]"
+        :style="{
+          ...cloth,
+          inset: rail ? 'var(--rim)' : '0',
+          borderRadius: rail ? cornerInner : cornerOuter,
+        }"
+      ></div>
+    </div>
   </div>
   <!-- A piece of felt filling its box -->
   <div v-else class="absolute inset-0 rounded-xl shadow-[inset_0_10px_30px_rgba(0,0,0,.3)]" :style="cloth">

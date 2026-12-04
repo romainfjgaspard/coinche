@@ -51,8 +51,10 @@ export async function copyDecor(
     ambiance: raw.ambiance,
     felt: raw.felt,
     back: raw.back,
-    // A decor written before the decks existed has none: the Classic deck, by resolution.
+    // A decor written before the decks existed has none: the Classic deck, by resolution;
+    // one without an edge leaves each ambiance its own.
     ...(raw.deck === undefined ? {} : { deck: raw.deck }),
+    ...(raw.edge === undefined ? {} : { edge: raw.edge }),
     by,
     at: serverTimestamp(),
   })

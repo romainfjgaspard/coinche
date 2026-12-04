@@ -8,16 +8,20 @@
  * so `sha256sum` of two folders proves a change leaves the rendering untouched.
  *
  * OUT_DIR sets the capture folder (captures by default); AMBIANCES the ambiances, comma
- * separated (classic by default); FELTS and BACKS felts and backs, comma separated, each
- * captured in turn (FELT and BACK: a single one); MOMENTS keeps only these moments;
- * TABLES keeps only `coinche` or `enculette`; SIZES only `tel` or `pc`; CATALOGUE=1 adds
+ * separated (classic by default); FELTS, EDGES and BACKS felts, edges and backs, comma
+ * separated, each captured in turn (FELT, EDGE and BACK: a single one); PHONE_RIM draws the
+ * phone's rail that many pixels thick instead of its own (a choice to weigh, named
+ * -rim<N> in the file); PANEL=1 opens the decor panel over each table and captures it
+ * (…-panel-<size>.png); MOMENTS keeps only these moments;
+ * TABLES keeps only `coinche` or `enculette`; SIZES only `tel`, `pc` or `tel360` (the phone
+ * at 360 × 740, taken only when named); CATALOGUE=1 adds
  * the catalogue page (catalogue-<tel|pc>.png, the whole page) and CATALOGUE=only takes
  * it alone. STRIKES=coinche,surcoinche adds, at the coinche table, the strike stopped at
  * its impact (the second one for a surcoinche), <decor>-<strike>-impact-<tel|pc>.png:
  * every animation of the page is stopped, the strike's at that time, the others at their
  * start, so that the capture is the same file every time. Files are named <ambiance>-<moment>-<tel|pc>.png, <ambiance>-enculette-<moment>-…
- * for the table of three; a felt or a back given goes after the ambiance
- * (classic-leopard-play-tel.png, classic-tartan-bidding-tel.png).
+ * for the table of three; a felt, an edge or a back given goes after the ambiance
+ * (classic-leopard-play-tel.png, classic-green-oak-play-pc.png).
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -30,11 +34,15 @@ const AMBIANCES = list(process.env.AMBIANCES, 'classic')
 /** '' stands for "the decor's own": no felt, no back in the address. */
 const orOwn = (values) => (values.length ? values : [''])
 const FELTS = orOwn(list(process.env.FELTS ?? process.env.FELT, ''))
+const EDGES = orOwn(list(process.env.EDGES ?? process.env.EDGE, ''))
 const BACKS = orOwn(list(process.env.BACKS ?? process.env.BACK, ''))
+const PHONE_RIM = process.env.PHONE_RIM
 const keep = (all, value) => (value ? all.filter((x) => value.split(',').includes(x.name ?? x)) : all)
-const SIZES = keep(
+/** The phone at 360 px, the narrowest it must hold, is taken only when SIZES names it. */
+const SIZES = (process.env.SIZES ? keep : (all) => all.filter((x) => x.name !== 'tel360'))(
   [
     { name: 'tel', width: 390, height: 844 },
+    { name: 'tel360', width: 360, height: 740 },
     { name: 'pc', width: 1920, height: 1080 },
   ],
   process.env.SIZES,
@@ -47,6 +55,7 @@ const ENCULETTE = TABLES.includes('enculette')
   ? keep(['lobby', 'play', 'deal-end', 'game-end'], process.env.MOMENTS)
   : []
 const CATALOGUE = process.env.CATALOGUE
+const PANEL = process.env.PANEL
 const STRIKES = list(process.env.STRIKES, '')
 /** Just after the impact, the second one for a surcoinche: the fist down, the stamp printed. */
 const IMPACT_MS = { coinche: 330, surcoinche: 640 }
@@ -70,6 +79,12 @@ const errors = []
 async function open(params, size, where) {
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
   const page = await ctx.newPage()
+  if (PHONE_RIM)
+    await page.addInitScript((rim) => {
+      const style = document.createElement('style')
+      style.textContent = `[data-table-surface]:not([data-table-felt]){--rim:${rim}px !important}`
+      document.addEventListener('DOMContentLoaded', () => document.head.appendChild(style))
+    }, PHONE_RIM)
   page.on('pageerror', (e) => errors.push(`${where}: ${e}`))
   page.on('console', (m) => {
     // Nothing listens to the database in the showcase; a read attempted by a screen
@@ -85,29 +100,43 @@ async function open(params, size, where) {
   return { ctx, page }
 }
 
-async function capture(ambiance, felt, back, moment, players, size) {
+/** A felt, an edge and a back of the address ('' for the decor's own), and how a file names them. */
+function decorParams(params, look) {
+  for (const key of ['felt', 'edge', 'back']) if (look[key]) params.set(key, look[key])
+}
+const decorName = (ambiance, look) =>
+  [ambiance, look.felt, look.edge, look.back, PHONE_RIM && `rim${PHONE_RIM}`].filter(Boolean).join('-')
+
+async function capture(ambiance, look, moment, players, size) {
   const params = new URLSearchParams({ vitrine: ambiance, moment })
   if (players === 3) params.set('players', '3')
-  if (felt) params.set('felt', felt)
-  if (back) params.set('back', back)
-  const where = `${ambiance} ${felt} ${back} ${players === 3 ? 'enculette ' : ''}${moment} ${size.name}`
+  decorParams(params, look)
+  const where = `${decorName(ambiance, look)} ${players === 3 ? 'enculette ' : ''}${moment} ${size.name}`
   const { ctx, page } = await open(params, size, where)
   // The end of the game shows the last deal first: the result is one click away.
   if (moment === 'game-end' && players === 4) {
     await page.getByRole('button', { name: 'Voir le résultat de la partie' }).click()
     await page.waitForTimeout(400)
   }
-  const decor = [ambiance, felt, back].filter(Boolean).join('-')
+  const decor = decorName(ambiance, look)
   const prefix = players === 3 ? `${decor}-enculette` : decor
+  if (PANEL) {
+    await page.locator('[data-decor-open]').first().click()
+    await page.locator('[role="dialog"]').waitFor()
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete))
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `${OUT}/${prefix}-${moment}-panel-${size.name}.png` })
+    await ctx.close()
+    return
+  }
   await page.screenshot({ path: `${OUT}/${prefix}-${moment}-${size.name}.png` })
   await ctx.close()
 }
 
-async function captureStrike(ambiance, felt, back, kind, size) {
+async function captureStrike(ambiance, look, kind, size) {
   const params = new URLSearchParams({ vitrine: ambiance, moment: 'coinche', strike: kind })
-  if (felt) params.set('felt', felt)
-  if (back) params.set('back', back)
-  const where = `${ambiance} ${felt} ${back} ${kind} impact ${size.name}`
+  decorParams(params, look)
+  const where = `${decorName(ambiance, look)} ${kind} impact ${size.name}`
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height } })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(`${where}: ${e}`))
@@ -130,8 +159,7 @@ async function captureStrike(ambiance, felt, back, kind, size) {
     }
   })
   await page.waitForTimeout(200)
-  const decor = [ambiance, felt, back].filter(Boolean).join('-')
-  await page.screenshot({ path: `${OUT}/${decor}-${kind}-impact-${size.name}.png` })
+  await page.screenshot({ path: `${OUT}/${decorName(ambiance, look)}-${kind}-impact-${size.name}.png` })
   await ctx.close()
 }
 
@@ -151,19 +179,22 @@ if (CATALOGUE) {
 if (CATALOGUE !== 'only') {
   for (const ambiance of AMBIANCES) {
     for (const felt of FELTS) {
-      for (const back of BACKS) {
-        for (const size of SIZES) {
-          for (const moment of COINCHE) {
-            await capture(ambiance, felt, back, moment, 4, size)
-            n++
-          }
-          for (const moment of ENCULETTE) {
-            await capture(ambiance, felt, back, moment, 3, size)
-            n++
-          }
-          for (const kind of STRIKES) {
-            await captureStrike(ambiance, felt, back, kind, size)
-            n++
+      for (const edge of EDGES) {
+        for (const back of BACKS) {
+          const look = { felt, edge, back }
+          for (const size of SIZES) {
+            for (const moment of COINCHE) {
+              await capture(ambiance, look, moment, 4, size)
+              n++
+            }
+            for (const moment of ENCULETTE) {
+              await capture(ambiance, look, moment, 3, size)
+              n++
+            }
+            for (const kind of STRIKES) {
+              await captureStrike(ambiance, look, kind, size)
+              n++
+            }
           }
         }
       }
