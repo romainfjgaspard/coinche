@@ -36,7 +36,8 @@ export type BackId =
   | 'melenchon'
   | 'antifascisti'
   | 'marianne'
-export type DeckId = 'classic' | 'presidentiel'
+  | 'canopee'
+export type DeckId = 'classic' | 'presidentiel' | 'canopee'
 export type EdgeId = 'walnut' | 'oak' | 'black-leather' | 'burgundy-leather' | 'brass' | 'none'
 /**
  * The backs an ambiance has for itself, shown by "matching the ambiance": they are never
@@ -143,6 +144,7 @@ export const BACKS: readonly Back[] = [
   { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
   { id: 'marianne', label: 'Marianne', fun: true },
+  { id: 'canopee', label: 'Canopée', fun: true },
 ]
 
 /**
@@ -152,6 +154,7 @@ export const BACKS: readonly Back[] = [
 export const DECKS: readonly Deck[] = [
   { id: 'classic', label: 'Classique', ownBack: null },
   { id: 'presidentiel', label: 'Présidentiel', ownBack: 'marianne' },
+  { id: 'canopee', label: 'Canopée', ownBack: 'canopee' },
 ]
 
 /** A decor as chosen by the table. */

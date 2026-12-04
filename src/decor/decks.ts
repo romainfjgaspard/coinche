@@ -24,7 +24,7 @@ const RANK_FILE: Record<Rank, string> = {
 const SUIT_FILE: Record<Suit, string> = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' }
 
 /** The paper of each pictured deck: the card's background, the same as the pictures'. */
-export const DECK_PAPER: Partial<Record<DeckId, string>> = { presidentiel: '#f8f0e4' }
+export const DECK_PAPER: Partial<Record<DeckId, string>> = { presidentiel: '#f8f0e4', canopee: '#ffefd2' }
 
 /** The file of a card in a deck, under `public/`; null in the Classic deck, which the app draws. */
 function deckFile(deck: DeckId, card: Card): string | null {

@@ -9,8 +9,13 @@
  * Without motion (`prefers-reduced-motion`): no fist, no ring; the stamp fades in and out.
  * Every movement is a Web Animation whose id starts with `strike`, so that a capture can
  * stop them all at the impact.
+ *
+ * The fist is a picture made with ChatGPT (`STRIKE_FIST`, loaded with the table); the app
+ * draws its shadow, the ring and the stamp. The drawn fist below it stays until the picture
+ * is validated on mock-ups.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { STRIKE_FIST, asset } from '../decor/pictures'
 import { type Point, approachFrom, durationOf, fistImpact, impactsOf, stampCenter } from '../decor/strike'
 import type { TableSpots } from '../decor/tableScene'
 import type { Strike } from '../stores/strike'
@@ -25,6 +30,13 @@ const size = ref<{ w: number; h: number } | null>(null)
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 const unit = computed(() => (props.shape === 'pc' ? props.spots.unit : 1))
+const fistPicture: string | null = asset(STRIKE_FIST)
+/**
+ * The picture's width, in fist widths: its hand, thumb included, is as wide as the drawn
+ * one's; its knuckles, at its top, where the drawn ones were, at the point of impact.
+ */
+const PICTURE_WIDTH = 0.85
+const PICTURE_TOP = 0.64
 /** The fist's width; its height, sleeve included, is 1.4 times that. */
 const fistSize = computed(() => Math.round((props.shape === 'pc' ? 118 : 62) * unit.value))
 const label = computed(() => (props.strike.kind === 'surcoinche' ? 'SURCOINCHE !' : 'COINCHE !'))
@@ -225,12 +237,25 @@ onBeforeUnmount(() => {
           }"
         >
           <!--
-            The fist seen from above as it strikes, little finger down: the back of the hand,
-            its knuckles in a row at the far end, the thumb folded along its side, the fingers
-            curled under it out of sight; its cuff and sleeve below; the knuckles at the
-            middle of the box.
+            The fist seen from above as it strikes, its knuckles at the middle of the box: the
+            picture, or the drawing until it is validated (the back of the hand, its knuckles in
+            a row at the far end, the thumb folded along its side, the fingers curled under it
+            out of sight; its cuff and sleeve below).
           -->
+          <img
+            v-if="fistPicture"
+            :src="fistPicture"
+            alt=""
+            draggable="false"
+            class="absolute max-w-none drop-shadow-[0_6px_6px_rgba(0,0,0,.45)]"
+            :style="{
+              left: px((fistSize * (1 - PICTURE_WIDTH)) / 2),
+              top: px(fistSize * PICTURE_TOP),
+              width: px(fistSize * PICTURE_WIDTH),
+            }"
+          />
           <svg
+            v-else
             viewBox="0 0 100 140"
             class="absolute inset-x-0 overflow-visible drop-shadow-[0_6px_6px_rgba(0,0,0,.45)]"
             :style="{ top: px(fistSize * 0.52), width: px(fistSize), height: px(fistSize * 1.4) }"

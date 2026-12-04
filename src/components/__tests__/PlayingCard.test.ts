@@ -124,6 +124,13 @@ describe('PlayingCard', () => {
     expect(pip.text()).toContain('9')
   })
 
+  it('draws the Canopée deck from its own pictures, on its cream paper', () => {
+    useDecor().impose({ deck: 'canopee' })
+    const w = mount(PlayingCard, { props: { card: 'Qs', width: 80 } })
+    expect(w.find('img').attributes('src')).toMatch(/cards\/canopee\/queen-spades\.webp$/)
+    expect(w.attributes('style')).toContain('background-color: #ffefd2')
+  })
+
   it('draws the deck it is given, whatever the table plays', () => {
     const w = mount(PlayingCard, { props: { card: 'Jd', width: 40, deck: 'presidentiel' } })
     expect(w.find('img').attributes('src')).toContain('presidentiel/jack-diamonds')

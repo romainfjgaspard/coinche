@@ -220,6 +220,14 @@
           "target": "stay"
         },
         {
+          "click": "[data-decor-deck=\"canopee\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-back=\"canopee\"]",
+          "target": "stay"
+        },
+        {
           "click": "[data-decor-back=\"blue-lattice\"]",
           "target": "stay"
         },

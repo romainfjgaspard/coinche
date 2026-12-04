@@ -1,13 +1,18 @@
 <script setup lang="ts">
 /**
  * The catalogue page of the showcase (`?vitrine=catalogue`, docs/DECOR.md): every felt,
- * every edge and every back at once, drawn by the table's own components. Each edge is a
- * corner of the table, at the thickness of the phone's rail and of the PC's. Each back is
- * shown at the size of the phone's opponents' backs (the smallest), lying on its side, and
- * large.
+ * every edge, every back and the 32 cards of every pictured deck at once, drawn by the
+ * table's own components. Each edge is a corner of the table, at the thickness of the
+ * phone's rail and of the PC's. Each back is shown at the size of the phone's opponents'
+ * backs (the smallest), lying on its side, and large. Each deck is shown at about the size
+ * of a hand, and its court cards and aces at the size of the phone's last trick.
  */
-import { BACKS, EDGES, FELTS } from '../decor/catalog'
+import { BACKS, DECKS, EDGES, FELTS } from '../decor/catalog'
+import { DECK_PAPER } from '../decor/decks'
+import { type Card, DECK } from '../game/cards'
+import { useLargeScreen } from '../composables/useLargeScreen'
 import CardBack from '../components/CardBack.vue'
+import PlayingCard from '../components/PlayingCard.vue'
 import TableSurface from '../components/TableSurface.vue'
 
 /** The phone's backs, the smallest on screen (`GameTable.vue`). */
@@ -24,11 +29,19 @@ const NAMES = [
   { name: 'a-la-belle-coinche-du-vendredi-soir', label: 'nom le plus long' },
   { name: 'potes', label: 'à la table « potes »' },
 ]
+
+const large = useLargeScreen()
+/** The decks made of pictures; the Classic deck, drawn by the app, is everywhere else. */
+const PICTURED = DECKS.filter((d) => DECK_PAPER[d.id])
+/** The phone's last trick (`GameTable.vue`), where a pip card turns into a mini card. */
+const LAST_TRICK = 34
+/** The court cards and the aces, shown at the last trick's size. */
+const SMALL: readonly Card[] = DECK.filter((c) => /^[JQKA]/.test(c))
 </script>
 
 <template>
   <main class="min-h-full bg-table px-4 py-6 text-ivory lg:px-16 lg:py-10">
-    <h1 class="font-display text-3xl">Le décor : tapis, bords et dos</h1>
+    <h1 class="font-display text-3xl">Le décor : tapis, bords, dos et cartes</h1>
     <p class="mt-1 text-sm text-sage">
       Vitrine de développement. Les dos à gauche ont la taille de ceux des adversaires sur téléphone.
     </p>
@@ -91,5 +104,19 @@ const NAMES = [
         <p class="font-mono text-[11px] text-dusk">{{ n.label }}</p>
       </li>
     </ul>
+
+    <h2 class="mt-10 text-xs font-semibold tracking-[.2em] text-dusk uppercase">Jeux de cartes</h2>
+    <section v-for="d in PICTURED" :key="d.id" class="mt-4" :data-deck="d.id">
+      <p class="text-sm">
+        {{ d.label }} <span class="font-mono text-[11px] text-dusk">{{ d.id }}</span>
+      </p>
+      <div class="mt-2 grid w-fit grid-cols-4 gap-1.5 lg:grid-cols-8 lg:gap-3">
+        <PlayingCard v-for="card in DECK" :key="card" :card="card" :deck="d.id" :width="large ? 96 : 80" />
+      </div>
+      <p class="mt-3 text-xs text-sage">Figures et as à la taille du dernier pli sur téléphone</p>
+      <div class="mt-1.5 flex flex-wrap gap-1.5">
+        <PlayingCard v-for="card in SMALL" :key="card" :card="card" :deck="d.id" :width="LAST_TRICK" />
+      </div>
+    </section>
   </main>
 </template>

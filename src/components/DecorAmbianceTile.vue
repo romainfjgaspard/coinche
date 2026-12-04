@@ -1,17 +1,30 @@
 <script setup lang="ts">
 /**
- * The thumbnail of an ambiance in the decor panel: its room, its table and what stands on
- * it, drawn small and flat, in the ambiance's own colours. Only the drawn ambiances have one.
+ * The thumbnail of an ambiance in the decor panel: its table seen from above with what
+ * stands on it, a picture made with ChatGPT (`AMBIANCE_TILES`), preloaded with the decor
+ * button, on its mean colour until it is there. The flat drawing below stays until the
+ * pictures are validated on mock-ups.
  */
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import type { AmbianceId } from '../decor/catalog'
+import { AMBIANCE_TILES, asset } from '../decor/pictures'
 
-defineProps<{ ambiance: AmbianceId }>()
+const props = defineProps<{ ambiance: AmbianceId }>()
 const lamp = `lamp-${useId()}`
+
+/** The mean colour of each thumbnail, shown under it until it is loaded. */
+const BASE: Partial<Record<AmbianceId, string>> = { classic: '#2b4e27', poker: '#183a1f', foyer: '#5c3315' }
+const picture = computed(() => {
+  const file = AMBIANCE_TILES[props.ambiance]
+  return file ? asset(file) : null
+})
 </script>
 
 <template>
-  <svg viewBox="0 0 120 72" class="block size-full" aria-hidden="true">
+  <span v-if="picture" class="block size-full" :style="{ backgroundColor: BASE[ambiance] }">
+    <img :src="picture" alt="" class="block size-full object-cover" draggable="false" />
+  </span>
+  <svg v-else viewBox="0 0 120 72" class="block size-full" aria-hidden="true">
     <template v-if="ambiance === 'poker'">
       <rect width="120" height="72" fill="#0b090a" />
       <rect x="8" y="8" width="104" height="56" rx="28" fill="#141012" />

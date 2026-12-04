@@ -14,13 +14,13 @@ import {
 const ID = /^[a-z0-9-]{1,24}$/
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, twelve felts, six edges, two decks and nine backs, each id short and unique', () => {
+  it('lists seven ambiances, twelve felts, six edges, three decks and ten backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 7],
       [FELTS, 12],
       [EDGES, 6],
-      [DECKS, 2],
-      [BACKS, 9],
+      [DECKS, 3],
+      [BACKS, 10],
     ] as const) {
       expect(list).toHaveLength(count)
       const ids = list.map((x) => x.id)
@@ -62,7 +62,17 @@ describe('decor catalogue', () => {
       'melenchon',
       'antifascisti',
       'marianne',
+      'canopee',
     ])
+  })
+
+  it('lists three decks, each pictured one with its own back, chosen apart too', () => {
+    expect(DECKS.map((d) => [d.id, d.label, d.ownBack])).toEqual([
+      ['classic', 'Classique', null],
+      ['presidentiel', 'Présidentiel', 'marianne'],
+      ['canopee', 'Canopée', 'canopee'],
+    ])
+    for (const d of DECKS.filter((x) => x.ownBack)) expect(BACKS.map((b) => b.id)).toContain(d.ownBack)
   })
 
   it('lays a felt in Classic and Poker only', () => {
@@ -209,6 +219,15 @@ describe('resolveDecor', () => {
     expect(resolveDecor({ ambiance: 'foyer', deck: 'classic' }).back).toBe('coaster')
     const chosen = resolveDecor({ deck: 'presidentiel', back: 'art-deco' })
     expect(chosen.back).toBe('art-deco')
+  })
+
+  it('shows the Canopée back with the Canopée deck in every ambiance, and keeps it as a choice', () => {
+    for (const ambiance of ['classic', 'poker', 'foyer'])
+      expect(resolveDecor({ ambiance, deck: 'canopee', back: 'matching' }).back).toBe('canopee')
+    expect(resolveDecor({ deck: 'canopee', back: 'red-lattice' }).back).toBe('red-lattice')
+    const apart = resolveDecor({ deck: 'presidentiel', back: 'canopee' })
+    expect(apart.choice).toMatchObject({ deck: 'presidentiel', back: 'canopee' })
+    expect(apart.back).toBe('canopee')
   })
 
   it("never takes an ambiance's own back as a choice: it falls back to the matching one", () => {

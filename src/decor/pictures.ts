@@ -75,13 +75,14 @@ export const RAIL_PICTURES: Readonly<Record<RailEdgeId, RailPicture>> = {
 /** Brass keeps its drawn dark wood around a thin frame of pictured brass. */
 export const BRASS_FRAME = 'decor/edges/brass.webp'
 
-/** The backs retouched with ChatGPT, full bleed, cut to the card. */
-export type RetouchedBackId = 'art-deco' | 'table-name' | 'casino' | 'coaster'
+/** The backs made with ChatGPT, full bleed, cut to the card; the Canopée deck's among them. */
+export type RetouchedBackId = 'art-deco' | 'table-name' | 'casino' | 'coaster' | 'canopee'
 export const BACK_PICTURES: Readonly<Record<RetouchedBackId, string>> = {
   'art-deco': 'decor/backs/art-deco.webp',
   'table-name': 'decor/backs/table-name.webp',
   casino: 'decor/backs/casino.webp',
   coaster: 'decor/backs/coaster.webp',
+  canopee: 'decor/backs/canopee.webp',
 }
 
 /** One chip per value, seen from three quarters, that the app piles up. */
@@ -100,10 +101,33 @@ export const FOYER_PICTURES = {
   ashtray: 'decor/foyer/ashtray.webp',
 } as const
 
-/** The pictures of an ambiance's own objects, loaded with its kit. */
+/**
+ * The foyer's table, old planks: a tile shown `FOYER_WOOD_TILE` px wide, its planks across
+ * on the PC's wide table (`landscape`), the same turned a quarter on the phone's upright one
+ * (`portrait`). Under it until it is loaded, its mean colour.
+ */
+export const FOYER_WOOD = {
+  landscape: 'decor/foyer/wood-x.webp',
+  portrait: 'decor/foyer/wood-y.webp',
+  cloth: '#3f2412',
+} as const
+export const FOYER_WOOD_TILE = 600
+
+/** The thumbnail of each ambiance offered in the decor panel, 5:3. */
+export const AMBIANCE_TILES: Readonly<Partial<Record<AmbianceId, string>>> = {
+  classic: 'decor/tiles/classic.webp',
+  poker: 'decor/tiles/poker.webp',
+  foyer: 'decor/tiles/foyer.webp',
+}
+
+/** The fist that strikes the table at a coinche, seen from above, on a transparent ground. */
+export const STRIKE_FIST = 'decor/strike/fist.webp'
+
+/** The pictures of an ambiance's own objects and surface, loaded with its kit. */
 export function ambiancePictures(ambiance: AmbianceId): string[] {
   if (ambiance === 'poker') return Object.values(CHIP_PICTURES)
-  if (ambiance === 'foyer') return Object.values(FOYER_PICTURES)
+  if (ambiance === 'foyer')
+    return [...Object.values(FOYER_PICTURES), FOYER_WOOD.landscape, FOYER_WOOD.portrait]
   return []
 }
 

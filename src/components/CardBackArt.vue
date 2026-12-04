@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The backs of the catalogue that are a picture (docs/DECOR.md): the backs retouched with
+ * The backs of the catalogue that are a picture (docs/DECOR.md): the backs made with
  * ChatGPT, `public/decor/backs/` (`pictures.ts`), already cut to the card, the table's name
  * written in the cartouche of its own; and four whole pictures (two portraits, a poster
  * and the Présidentiel deck's Marianne, `public/portraits/`), cut to the card. Laid on a

@@ -49,6 +49,7 @@ const ART_BASE: Readonly<Record<Art, string>> = {
   melenchon: '#37202c',
   antifascisti: '#f6f4ef',
   marianne: '#13254a',
+  canopee: '#525013',
 }
 const isArt = (id: DrawnBackId): id is Art => id in ART_BASE
 

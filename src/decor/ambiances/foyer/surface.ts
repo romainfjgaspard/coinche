@@ -1,10 +1,27 @@
 /**
- * The foyer's table (docs/DECOR.md): old stained wood, its planks and its grain, the
- * rings left by glasses, warm light falling from a hanging lamp on the middle and the
- * edges in the shade. Laid like a felt (`feltLooks.ts`): CSS backgrounds over a cloth;
- * the grain is an SVG filter in a tile, rasterized once and repeated. Pure.
+ * The foyer's table (docs/DECOR.md): old planks, a picture made with ChatGPT (its grain,
+ * its scratches and the faint rings of glasses are in it), repeated, under the warm light
+ * of a hanging lamp on the middle and the edges in the shade. Laid like a felt
+ * (`feltLooks.ts`): CSS backgrounds over a cloth. Pure.
  */
 import type { FeltLook, Orientation } from '../../feltLooks'
+import { FOYER_WOOD, FOYER_WOOD_TILE, asset } from '../../pictures'
+
+/** The hanging lamp's light on the middle, and the edges of the table in the shade. */
+const LAMP =
+  'radial-gradient(ellipse 58% 52% at 50% 46%, rgba(255,196,120,.24), rgba(255,170,90,.07) 55%, transparent 78%),' +
+  'radial-gradient(ellipse 90% 85% at 50% 46%, transparent 52%, rgba(8,4,2,.55) 100%)'
+
+export const WOOD: FeltLook = {
+  cloth: FOYER_WOOD.cloth,
+  layers: (o) => `${LAMP},url("${asset(FOYER_WOOD[o])}")`,
+  sizes: () => `auto,auto,${FOYER_WOOD_TILE}px ${FOYER_WOOD_TILE}px`,
+}
+
+/*
+ * The wood drawn by the app, shown until the picture is validated on mock-ups: SVG grain
+ * in a tile, rasterized once and repeated, its planks and rings drawn.
+ */
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 
@@ -44,7 +61,7 @@ const rings = svgUrl(
 const planks = (o: Orientation) =>
   `repeating-linear-gradient(${o === 'portrait' ? '90deg' : '0deg'}, rgba(0,0,0,.34) 0 2px, rgba(255,220,170,.05) 2px 3px, transparent 3px 97px)`
 
-export const WOOD: FeltLook = {
+export const DRAWN_WOOD: FeltLook = {
   cloth: '#4a3221',
   layers: (o) =>
     'radial-gradient(ellipse 58% 52% at 50% 46%, rgba(255,196,120,.24), rgba(255,170,90,.07) 55%, transparent 78%),' +
