@@ -174,11 +174,14 @@ service cloud.firestore {
     function decorId(v) {
       return v is string && v.matches('^[a-z0-9-]{1,24}$');
     }
-    // The five fields, nothing else; `by` is the writer's own seat, checked by the caller.
+    // The five fields, and the deck, nothing else; `by` is the writer's own seat, checked by
+    // the caller. The deck is optional: a screen older than the decks writes none, and
+    // shows the Classic deck.
     function validDecor(d) {
-      return d.keys().hasOnly(['ambiance', 'felt', 'back', 'by', 'at'])
+      return d.keys().hasOnly(['ambiance', 'felt', 'deck', 'back', 'by', 'at'])
              && d.keys().hasAll(['ambiance', 'felt', 'back', 'by', 'at'])
              && decorId(d.ambiance) && decorId(d.felt) && decorId(d.back)
+             && (!('deck' in d) || decorId(d.deck))
              && d.by is string
              && d.at == request.time;
     }

@@ -1,15 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { AMBIANCES, AMBIANCE_BACKS, BACKS, CLASSIC_DECOR, FELTS, ambianceOf, resolveDecor } from '../catalog'
+import {
+  AMBIANCES,
+  AMBIANCE_BACKS,
+  BACKS,
+  CLASSIC_DECOR,
+  DECKS,
+  FELTS,
+  ambianceOf,
+  resolveDecor,
+} from '../catalog'
 
 const ID = /^[a-z0-9-]{1,24}$/
 const noTable = { namedTable: false }
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, fourteen felts and eight backs, each id short and unique', () => {
+  it('lists seven ambiances, fifteen felts, two decks and nine backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 7],
-      [FELTS, 14],
-      [BACKS, 8],
+      [FELTS, 15],
+      [DECKS, 2],
+      [BACKS, 9],
     ] as const) {
       expect(list).toHaveLength(count)
       const ids = list.map((x) => x.id)
@@ -35,6 +45,7 @@ describe('decor catalogue', () => {
       'glucksmann',
       'melenchon',
       'antifascisti',
+      'antifa-poster',
     ])
     expect(FELTS.filter((f) => f.fun).map((f) => f.id)).toEqual([
       'football',
@@ -43,6 +54,7 @@ describe('decor catalogue', () => {
       'glucksmann',
       'melenchon',
       'antifascisti',
+      'antifa-poster',
     ])
   })
 
@@ -54,6 +66,7 @@ describe('decor catalogue', () => {
       'glucksmann',
       'melenchon',
       'antifascisti',
+      'marianne',
     ])
   })
 
@@ -62,7 +75,7 @@ describe('decor catalogue', () => {
   })
 
   it('starts from Classic, the green felt and the back matching the ambiance', () => {
-    expect(CLASSIC_DECOR).toEqual({ ambiance: 'classic', felt: 'green', back: 'matching' })
+    expect(CLASSIC_DECOR).toEqual({ ambiance: 'classic', felt: 'green', deck: 'classic', back: 'matching' })
     expect(AMBIANCES[0].id).toBe('classic')
     expect(FELTS[0].id).toBe('green')
     expect(BACKS[0].id).toBe('matching')
@@ -87,27 +100,33 @@ describe('resolveDecor', () => {
         choice: CLASSIC_DECOR,
         ambiance: 'classic',
         felt: 'green',
+        deck: 'classic',
         back: 'red-lattice',
       })
     }
   })
 
   it('replaces each unknown or malformed id by its Classic default', () => {
-    const shown = resolveDecor({ ambiance: 'disco', felt: 'tartan', back: 7 }, noTable)
+    const shown = resolveDecor({ ambiance: 'disco', felt: 'tartan', deck: 'tarot', back: 7 }, noTable)
     expect(shown.choice).toEqual(CLASSIC_DECOR)
     expect(resolveDecor({ ambiance: 'poker', felt: 'GREEN' }, noTable).choice).toEqual({
       ambiance: 'poker',
       felt: 'green',
+      deck: 'classic',
       back: 'matching',
     })
   })
 
   it('keeps each known id', () => {
-    const shown = resolveDecor({ ambiance: 'poker', felt: 'leopard', back: 'art-deco' }, noTable)
+    const shown = resolveDecor(
+      { ambiance: 'poker', felt: 'leopard', deck: 'presidentiel', back: 'art-deco' },
+      noTable,
+    )
     expect(shown).toEqual({
-      choice: { ambiance: 'poker', felt: 'leopard', back: 'art-deco' },
+      choice: { ambiance: 'poker', felt: 'leopard', deck: 'presidentiel', back: 'art-deco' },
       ambiance: 'poker',
       felt: 'leopard',
+      deck: 'presidentiel',
       back: 'art-deco',
     })
   })
@@ -131,6 +150,13 @@ describe('resolveDecor', () => {
     expect(resolveDecor({ ambiance: 'foyer', back: 'blue-lattice' }, noTable).back).toBe('blue-lattice')
   })
 
+  it("shows the deck's own back for the matching one, before the ambiance's", () => {
+    expect(resolveDecor({ ambiance: 'poker', deck: 'presidentiel' }, noTable).back).toBe('marianne')
+    expect(resolveDecor({ ambiance: 'foyer', deck: 'classic' }, noTable).back).toBe('coaster')
+    const chosen = resolveDecor({ deck: 'presidentiel', back: 'art-deco' }, noTable)
+    expect(chosen.back).toBe('art-deco')
+  })
+
   it("never takes an ambiance's own back as a choice: it falls back to the matching one", () => {
     const shown = resolveDecor({ ambiance: 'classic', back: 'casino' }, noTable)
     expect(shown.choice.back).toBe('matching')
@@ -141,7 +167,12 @@ describe('resolveDecor', () => {
     for (const ambiance of ['grandma', 'neon', 'guinguette', 'chalet']) {
       const shown = resolveDecor({ ambiance, felt: 'leopard', back: 'matching' }, noTable)
       expect(shown.ambiance).toBe('classic')
-      expect(shown.choice).toEqual({ ambiance: 'classic', felt: 'leopard', back: 'matching' })
+      expect(shown.choice).toEqual({
+        ambiance: 'classic',
+        felt: 'leopard',
+        deck: 'classic',
+        back: 'matching',
+      })
       expect(shown.back).toBe('red-lattice')
     }
   })

@@ -50,7 +50,12 @@ export function mountShowcase(selector: string): void {
 
   const session = useSession()
   session.tableName = SHOWCASE_TABLE
-  useDecor().impose({ ambiance: request.ambiance, felt: request.felt, back: request.back })
+  useDecor().impose({
+    ambiance: request.ambiance,
+    felt: request.felt,
+    deck: request.deck,
+    back: request.back,
+  })
   const strike = useStrike()
   strike.live = true
   useSound().start()

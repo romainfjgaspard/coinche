@@ -1,28 +1,33 @@
 <script setup lang="ts">
 /**
- * Une carte à jouer, à la française : index aux quatre coins, pointes disposées
- * selon le rang, illustration pour les figures.
- * Toutes les dimensions dérivent de `width`, pour servir aussi bien la main
- * que le pli ou les vignettes du dernier pli.
+ * A French playing card: indices in the four corners, pips laid out by rank, a picture for
+ * the court cards. In a pictured deck (docs/DECOR.md), every card is its picture.
+ * Every size derives from `width`, to serve the hand as well as the trick or the last
+ * trick's thumbnails.
  */
 import { computed } from 'vue'
 import { type Card, rankOf, suitOf } from '../game/cards'
 import { RANK_LABEL, cardLabel, courtCrop, courtImage, isRed, pipLayout } from '../game/display'
+import type { DeckId } from '../decor/catalog'
+import { DECK_PAPER, deckImage } from '../decor/decks'
+import { useDecor } from '../stores/decor'
 import SuitIcon from './SuitIcon.vue'
 
 const props = withDefaults(
   defineProps<{
     card: Card
     width?: number
-    /** Carte non jouable pour l'instant */
+    /** A card that cannot be played for now */
     dimmed?: boolean
-    /** Atout, mis en évidence */
+    /** A trump, set apart */
     trump?: boolean
-    /** Carte gagnante d'un pli */
+    /** The card winning a trick */
     winner?: boolean
     clickable?: boolean
+    /** The deck drawn; absent, the table's (a thumbnail of the decor panel gives its own). */
+    deck?: DeckId
   }>(),
-  { width: 54, dimmed: false, trump: false, winner: false, clickable: false },
+  { width: 54, dimmed: false, trump: false, winner: false, clickable: false, deck: undefined },
 )
 
 const emit = defineEmits<{ select: [card: Card] }>()
@@ -30,35 +35,44 @@ const emit = defineEmits<{ select: [card: Card] }>()
 const rank = computed(() => rankOf(props.card))
 const suit = computed(() => suitOf(props.card))
 const ink = computed(() => (isRed(suit.value) ? '#c0392b' : '#1f2937'))
+const decor = useDecor()
+const deck = computed(() => props.deck ?? decor.shown.deck)
 const image = computed(() => courtImage(props.card))
 const crop = computed(() => courtCrop(props.card))
 const pips = computed(() => pipLayout(rank.value))
 /**
- * En vignette (le dernier pli sur téléphone), les quatre index et les pointes ne tiennent
- * plus : leurs tailles minimales débordaient et la carte devenait illisible. Une mini-carte
- * suffit, comme dans les applis : le rang en grand, un seul symbole.
+ * As a thumbnail (the last trick on a phone), the four indices and the pips no longer fit:
+ * their minimum sizes overflowed and the card became unreadable. A mini card is enough, as
+ * in the apps: the rank large, a single suit sign.
  */
 const mini = computed(() => props.width < 44)
+/**
+ * The picture of a pictured deck. As a thumbnail, its small indices would not read: the
+ * pip cards go back to the mini card, on the deck's paper; the court cards keep their
+ * picture, as in the Classic deck.
+ */
+const deckPicture = computed(() => (mini.value && !image.value ? null : deckImage(deck.value, props.card)))
+const paper = computed(() => DECK_PAPER[deck.value] ?? '#ffffff')
 
 const s = computed(() => {
   const w = props.width
-  // Les pointes centrales dominent nettement celles de l'index, et gardent la même taille
-  // du 7 au 10, comme sur un vrai jeu : seul l'as porte un grand symbole. 0,18 est le plus
-  // grand qui tienne sur le 10, dont les pointes du milieu frôlent celles des côtés.
+  // The central pips clearly outsize the index's, and keep the same size from 7 to 10, as
+  // in a real deck: only the ace carries a large sign. 0.18 is the largest that fits the
+  // 10, whose middle pips nearly touch the side ones.
   return {
     width: `${w}px`,
     height: `${Math.round(w * 1.44)}px`,
     radius: `${Math.max(3, Math.round(w * 0.08))}px`,
     pad: `${Math.max(2, Math.round(w * 0.04))}px`,
     rankSize: `${Math.max(8, Math.round(w * 0.18))}px`,
-    // Les tracés remplissent leur cadre, là où un caractère de police laissait du vide
-    // autour : à encombrement égal, ils sont un peu plus petits.
+    // The paths fill their box, where a font character left room around it: for the same
+    // footprint, they are a little smaller.
     indexPip: `${Math.max(5, Math.round(w * 0.1))}px`,
     inset: `${Math.round(w * 0.22)}px`,
     bigPip: `${Math.round(w * 0.36)}px`,
     smallPip: `${Math.round(w * 0.18)}px`,
     band: `${Math.max(2, Math.round(w * 0.03))}px`,
-    // Le halo du gagnant suit la taille de la carte : fixe, il débordait des vignettes.
+    // The winner's halo follows the card's size: a fixed one overflowed the thumbnails.
     shadow: props.winner
       ? `0 0 0 ${Math.max(2, Math.round(w * 0.025))}px #d9a441, 0 0 ${Math.round(w * 0.15)}px ${Math.round(w * 0.03)}px rgba(217,164,65,.55)`
       : `0 0 0 1px rgba(0,0,0,.25), 0 ${Math.max(1, Math.round(w * 0.03))}px ${Math.max(3, Math.round(w * 0.08))}px rgba(0,0,0,.45)`,
@@ -71,26 +85,39 @@ const s = computed(() => {
     :is="clickable ? 'button' : 'div'"
     :type="clickable ? 'button' : undefined"
     :aria-label="clickable ? `Jouer le ${cardLabel(card)}` : cardLabel(card)"
-    class="relative block shrink-0 overflow-hidden bg-white p-0 transition duration-150"
+    class="relative block shrink-0 overflow-hidden p-0 transition duration-150"
     :class="clickable ? 'cursor-pointer' : ''"
-    :style="{ width: s.width, height: s.height, borderRadius: s.radius, boxShadow: s.shadow }"
+    :style="{
+      width: s.width,
+      height: s.height,
+      borderRadius: s.radius,
+      boxShadow: s.shadow,
+      backgroundColor: paper,
+    }"
     data-card
     @click="clickable && emit('select', card)"
   >
+    <!-- A pictured deck's card: the whole card, already cut to its proportions -->
+    <img
+      v-if="deckPicture"
+      :src="deckPicture"
+      alt=""
+      decoding="sync"
+      class="absolute inset-0 size-full max-w-none"
+      draggable="false"
+    />
     <!--
-      Figure : l'illustration porte déjà ses propres index (en haut à gauche, en bas à
-      droite). On n'en ajoute pas : deux index superposés rognaient le dessin.
-    -->
-    <!--
-      L'image dessine son propre contour de carte, et un cadre intérieur à 7 à 10 unités
-      du bord selon la figure. On garde le cadre, à la même marge sur les quatre côtés
-      (courtCrop), et le contour part : sinon deux bords se voyaient l'un dans l'autre.
-      Les SVG s'étirent (preserveAspectRatio="none") au format de la carte, écart de
-      quelques pour cent, invisible. Décodage synchrone (et figures préchargées au
-      démarrage) : sans lui, une figure posée sur le tapis restait blanche un instant.
+      A Classic court card: the picture carries its own indices (top left, bottom right),
+      none are added, two overlapping indices cut into the drawing. The picture draws its
+      own card outline and an inner frame 7 to 10 units from the edge: the frame is kept,
+      at the same margin on all four sides (courtCrop), and the outline goes, or two edges
+      would show one inside the other. The SVGs stretch (preserveAspectRatio="none") to
+      the card's proportions, a few percent off, unseen. Synchronous decoding (and the
+      court cards preloaded at start): without it, a court card laid on the felt stayed
+      blank for a moment.
     -->
     <img
-      v-if="image"
+      v-else-if="image"
       :src="image"
       alt=""
       decoding="sync"
@@ -117,7 +144,7 @@ const s = computed(() => {
     </template>
 
     <template v-else>
-      <!-- Index aux quatre coins : droits en haut, retournés en bas -->
+      <!-- Indices in the four corners: upright at the top, turned at the bottom -->
       <span
         v-for="corner in [
           { v: 'top', h: 'left', flip: false },
@@ -143,7 +170,7 @@ const s = computed(() => {
         />
       </span>
 
-      <!-- Pointes -->
+      <!-- Pips -->
       <span class="absolute" :style="{ left: s.inset, right: s.inset, top: '9%', bottom: '9%' }">
         <SuitIcon
           v-for="(pip, i) in pips"
@@ -163,8 +190,8 @@ const s = computed(() => {
     </template>
 
     <!--
-      Atout : un cadre doré tout autour, à l'intérieur de la carte. Un simple bandeau en
-      tête passait pour une bordure incomplète dans la main coupée par le bas.
+      Trump: a gold frame all around, inside the card. A mere band at the top looked like
+      an unfinished border in the hand, cut at the bottom.
     -->
     <span
       v-if="trump"
@@ -173,8 +200,8 @@ const s = computed(() => {
     ></span>
 
     <!--
-      Carte injouable : un voile opaque par-dessus, identique sur les figures et les
-      pointes. La transparence laissait voir la carte voisine à travers.
+      A card that cannot be played: an opaque veil over it, the same on court and pip
+      cards. Transparency let the next card show through.
     -->
     <span v-if="dimmed" class="pointer-events-none absolute inset-0 bg-[#0c2a20]/60"></span>
   </component>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The decor panel (docs/DECOR.md), over the table, under a light veil: three rows of
- * thumbnails, the ambiance, the felt and the back. A choice applies at once, on every
+ * The decor panel (docs/DECOR.md), over the table, under a light veil: four rows of
+ * thumbnails, the ambiance, the felt, the cards (the deck) and the back. A choice applies at once, on every
  * screen of the table, and shows behind the panel. The felt row is greyed in an ambiance
  * that is its own surface (the felt comes back on leaving it), the back printing the
  * table's name without a named table. Below, under "Sur cet appareil", this device's two
@@ -10,7 +10,17 @@
  * Choosing only moves a ring around a thumbnail: nothing in the panel changes size.
  */
 import { computed } from 'vue'
-import { BACKS, type BackId, FELTS, type FeltId, ambianceOf } from '../decor/catalog'
+import {
+  BACKS,
+  type BackId,
+  DECKS,
+  type DeckId,
+  FELTS,
+  type FeltId,
+  ambianceOf,
+  deckOf,
+} from '../decor/catalog'
+import type { Card } from '../game/cards'
 import { CHOOSABLE_AMBIANCES } from '../decor/shared'
 import { useDecor } from '../stores/decor'
 import { useSession } from '../stores/session'
@@ -18,6 +28,7 @@ import { useSound } from '../stores/sound'
 import { useTableDecor } from '../stores/tableDecor'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import CardBack from './CardBack.vue'
+import PlayingCard from './PlayingCard.vue'
 import DecorAmbianceTile from './DecorAmbianceTile.vue'
 import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
@@ -36,11 +47,15 @@ const named = computed(() => session.tableName !== null)
 const feltLabel = computed(() => FELTS.find((f) => f.id === choice.value.felt)!.label)
 const backLabel = computed(() => BACKS.find((b) => b.id === choice.value.back)!.label)
 
-/** The back a thumbnail shows: "matching" is the ambiance's own. */
-const drawnBack = (id: BackId) => (id === 'matching' ? (ambiance.value.ownBack ?? 'red-lattice') : id)
+/** The back a thumbnail shows: "matching" is the deck's own, or else the ambiance's. */
+const drawnBack = (id: BackId) =>
+  id === 'matching' ? (deckOf(choice.value.deck).ownBack ?? ambiance.value.ownBack ?? 'red-lattice') : id
+/** The three court cards a deck's thumbnail fans out. */
+const SAMPLE: readonly Card[] = ['Kh', 'Qs', 'Jd']
 const backDisabled = (id: BackId) => id === 'table-name' && !named.value
 
 const pickFelt = (id: FeltId) => void tableDecor.choose({ felt: id })
+const pickDeck = (id: DeckId) => void tableDecor.choose({ deck: id })
 const pickBack = (id: BackId) => void tableDecor.choose({ back: id })
 
 const ring = (on: boolean) =>
@@ -101,11 +116,36 @@ const ring = (on: boolean) =>
       </div>
     </section>
 
+    <section class="mt-4" aria-labelledby="decor-deck">
+      <h3 id="decor-deck" class="truncate text-xs font-semibold tracking-wider text-mist">
+        CARTES · <span class="text-ivory">{{ deckOf(choice.deck).label }}</span>
+      </h3>
+      <div class="mt-2 grid grid-cols-2 gap-2.5">
+        <button
+          v-for="d in DECKS"
+          :key="d.id"
+          type="button"
+          class="flex cursor-pointer flex-col items-start gap-1.5 rounded-lg bg-felt px-3 py-2 text-left transition lg:flex-row lg:items-center lg:gap-3"
+          :class="ring(choice.deck === d.id)"
+          :aria-pressed="choice.deck === d.id"
+          :data-decor-deck="d.id"
+          @click="pickDeck(d.id)"
+        >
+          <span class="flex shrink-0" aria-hidden="true">
+            <span v-for="(card, i) in SAMPLE" :key="card" :class="i ? (large ? '-ml-5' : '-ml-3.5') : ''">
+              <PlayingCard :card="card" :deck="d.id" :width="large ? 40 : 26" />
+            </span>
+          </span>
+          <span class="truncate text-[13px] font-semibold">{{ d.label }}</span>
+        </button>
+      </div>
+    </section>
+
     <section class="mt-4" aria-labelledby="decor-back">
       <h3 id="decor-back" class="truncate text-xs font-semibold tracking-wider text-mist">
         DOS · <span class="text-ivory">{{ backLabel }}</span>
       </h3>
-      <div class="mt-2 grid grid-cols-8 gap-1 lg:gap-2.5">
+      <div class="mt-2 grid grid-cols-9 gap-1 lg:gap-2.5">
         <button
           v-for="b in BACKS"
           :key="b.id"
@@ -119,7 +159,7 @@ const ring = (on: boolean) =>
           :data-decor-back="b.id"
           @click="pickBack(b.id)"
         >
-          <CardBack :width="large ? 44 : 27" :back="drawnBack(b.id)" />
+          <CardBack :width="large ? 44 : 24" :back="drawnBack(b.id)" />
         </button>
       </div>
     </section>

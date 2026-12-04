@@ -224,6 +224,26 @@ try {
     .waitFor({ state: 'detached', timeout: 7000 })
     .catch(() => {})
   check((await roux.locator('[data-decor-mention]').count()) === 0, 'the mention leaves after a few seconds')
+
+  // The Présidentiel deck, chosen by Benel: Roux's cards become its pictures.
+  await benel.locator('[data-decor-open]').click()
+  await benel.locator('[data-decor-deck="presidentiel"]').click()
+  await benel.locator('[role="dialog"] button[aria-label="Fermer"]').click()
+  let rouxDeck = null
+  for (let i = 0; i < 40 && rouxDeck !== 'presidentiel'; i++) {
+    rouxDeck = await store(roux, 'decor', 's.shown.deck')
+    if (rouxDeck !== 'presidentiel') await roux.waitForTimeout(200)
+  }
+  check(rouxDeck === 'presidentiel', "the deck's choice reaches the other screen")
+  check(
+    (await mentionOn(roux)) === 'Benel a choisi les cartes Présidentiel',
+    'told which deck',
+    await mentionOn(roux),
+  )
+  check(
+    (await store(roux, 'decor', 's.shown.back')) === 'marianne',
+    'the matching back follows the deck: Marianne',
+  )
   await benel.screenshot({ path: `${OUT}/decor-live-01-salon-benel.png` })
   await roux.screenshot({ path: `${OUT}/decor-live-01-salon-roux.png` })
 
@@ -348,6 +368,10 @@ try {
   )
   const table = await rest(`tables/${TABLE}/decor/current`)
   check(field(table, 'ambiance') === 'poker', 'the named table keeps the last choice')
+  check(
+    field(next, 'deck') === 'presidentiel' && field(table, 'deck') === 'presidentiel',
+    '"Rejouer" and the named table keep the deck',
+  )
 
   // --- The read cost of the decor over the whole game, as Benel's screen measured it.
   const reads = await benel.evaluate(() => window.__reads ?? {})

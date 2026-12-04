@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /**
  * The backs of the catalogue drawn in SVG (docs/DECOR.md): the art deco rosette, the
- * table's name, and three pictures (two portraits and a poster, whole,
- * `public/portraits/`). Drawn on a 100 × 144 card, scaled to the size of the back; bold
- * shapes and thick lines, so that they still read on the phone's smallest backs (30 px
- * wide). The phone shows only half of the opponents' backs (the partner's under the
+ * table's name, and four pictures (two portraits, a poster and the Présidentiel deck's
+ * Marianne, whole, `public/portraits/`). Drawn on a 100 × 144 card, scaled to the size of
+ * the back; bold shapes and thick lines, so that they still read on the phone's smallest
+ * backs (30 px wide). The phone shows only half of the opponents' backs (the partner's under the
  * header, the others off the edge): the name is printed in each half, like a two-way
  * deck. Lying in a side seat's stack, turned a quarter, its top towards the centre.
  */
 import { computed } from 'vue'
 import { sideBackTurn, type SideSeat } from '../decor/sideBackTurn'
 
-type Art = 'art-deco' | 'table-name' | 'glucksmann' | 'melenchon' | 'antifascisti'
+type Art = 'art-deco' | 'table-name' | 'glucksmann' | 'melenchon' | 'antifascisti' | 'marianne'
 
 const props = defineProps<{ art: Art; seat?: SideSeat; nameLines?: string[] | null }>()
 
@@ -53,6 +53,7 @@ const PICTURES: Partial<Record<Art, string>> = {
   glucksmann: 'portraits/glucksmann-card.webp',
   melenchon: 'portraits/melenchon-card.webp',
   antifascisti: 'portraits/antifascisti-card.webp',
+  marianne: 'portraits/marianne-card.webp',
 }
 const picture = computed(() => PICTURES[props.art] ?? null)
 const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`

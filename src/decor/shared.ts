@@ -3,7 +3,7 @@
  * written by any seated player, read by the four screens. Pure: what a choice writes, and
  * what the others are told when it arrives.
  *
- * A record holds the three ids and who chose (`by`, a player's id); the time (`at`) is
+ * A record holds the four ids and who chose (`by`, a player's id); the time (`at`) is
  * the server's. The ids are checked by pattern in the rules, never by list: a felt added
  * later needs no new rules, and an id a screen does not know shows as Classic there.
  */
@@ -13,6 +13,8 @@ import {
   type AmbianceId,
   BACKS,
   type BackId,
+  DECKS,
+  type DeckId,
   type Decor,
   FELTS,
   type FeltId,
@@ -40,7 +42,7 @@ export function nextChoice(raw: unknown, change: Partial<Decor>): Decor {
 }
 
 export function decorRecord(choice: Decor, by: PlayerId): DecorRecord {
-  return { ambiance: choice.ambiance, felt: choice.felt, back: choice.back, by }
+  return { ambiance: choice.ambiance, felt: choice.felt, deck: choice.deck, back: choice.back, by }
 }
 
 const AMBIANCE_PHRASES: Record<AmbianceId, string> = {
@@ -57,6 +59,7 @@ const AMBIANCE_PHRASES: Record<AmbianceId, string> = {
 export const phrase = {
   ambiance: (id: AmbianceId): string => AMBIANCE_PHRASES[id],
   felt: (id: FeltId): string => `le tapis ${FELTS.find((f) => f.id === id)!.label}`,
+  deck: (id: DeckId): string => `les cartes ${DECKS.find((d) => d.id === id)!.label}`,
   back: (id: BackId): string => `le dos ${BACKS.find((b) => b.id === id)!.label}`,
 }
 
@@ -68,7 +71,7 @@ export interface Mention {
 
 /**
  * What the others are told when a decor arrives: who chose, and what changed on the table
- * (the ambiance first, then the felt, then the back). Nothing to the one who chose, nor
+ * (the ambiance first, then the felt, then the deck, then the back). Nothing to the one who chose, nor
  * for a change that shows nothing new. A decor not written yet is Classic.
  */
 export function mentionOf(before: unknown, after: unknown, me: PlayerId | null): Mention | null {
@@ -78,6 +81,7 @@ export function mentionOf(before: unknown, after: unknown, me: PlayerId | null):
   const now = resolveDecor(after, { namedTable: true }).choice
   if (now.ambiance !== was.ambiance) return { by, what: phrase.ambiance(now.ambiance) }
   if (now.felt !== was.felt) return { by, what: phrase.felt(now.felt) }
+  if (now.deck !== was.deck) return { by, what: phrase.deck(now.deck) }
   if (now.back !== was.back) return { by, what: phrase.back(now.back) }
   return null
 }
