@@ -193,12 +193,6 @@ export interface ShownDecor {
   back: DrawnBackId
 }
 
-/** What the decor depends on outside itself. */
-export interface DecorContext {
-  /** The game is played at a named table (`?table=potes`), whose name a back can print. */
-  namedTable: boolean
-}
-
 export const ambianceOf = (id: AmbianceId): Ambiance => AMBIANCES.find((a) => a.id === id)!
 export const deckOf = (id: DeckId): Deck => DECKS.find((d) => d.id === id)!
 export const edgeOf = (id: EdgeId): Edge => EDGES.find((e) => e.id === id)!
@@ -210,11 +204,10 @@ const known = <T extends string>(list: readonly { id: T }[], value: unknown): T 
  * A decor read from anywhere, made showable: an unknown id (a screen older than the
  * catalogue, a typo in an address) falls back to Classic's, and so does an ambiance not
  * drawn yet; the felt is kept in an ambiance without one, so that it comes back on
- * leaving it; the back printing the table's name falls back to the matching one when the
- * game has no named table. A decor written before the decks existed has the Classic deck;
+ * leaving it. A decor written before the decks existed has the Classic deck;
  * one without an edge, or with an unknown one, shows the ambiance's own edge.
  */
-export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
+export function resolveDecor(raw: unknown): ShownDecor {
   const fields = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const ambiance =
     known(
@@ -224,8 +217,7 @@ export function resolveDecor(raw: unknown, context: DecorContext): ShownDecor {
   const felt = known(FELTS, fields.felt) ?? CLASSIC_DECOR.felt
   const edge = known(EDGES, fields.edge)
   const deck = known(DECKS, fields.deck) ?? CLASSIC_DECOR.deck
-  const wanted = known(BACKS, fields.back) ?? CLASSIC_DECOR.back
-  const back = wanted === 'table-name' && !context.namedTable ? CLASSIC_DECOR.back : wanted
+  const back = known(BACKS, fields.back) ?? CLASSIC_DECOR.back
   const a = ambianceOf(ambiance)
   return {
     choice: { ambiance, felt, edge, deck, back },

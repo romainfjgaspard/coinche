@@ -19,7 +19,6 @@ import { preloadDeck } from '../decor/decks'
 import { picturesOf } from '../decor/pictures'
 import { preloadPictures } from '../decor/preload'
 import type { AmbianceKit } from '../decor/ambiances/kit'
-import { useSession } from './session'
 
 const THEME_STYLE_ID = 'ambiance-theme'
 
@@ -40,10 +39,9 @@ function writeTheme(id: AmbianceId): void {
 }
 
 export const useDecor = defineStore('decor', () => {
-  const session = useSession()
   /** The decor as given, possibly malformed: `shown` makes it showable. */
   const chosen = ref<unknown>(null)
-  const shown = computed(() => resolveDecor(chosen.value, { namedTable: session.tableName !== null }))
+  const shown = computed(() => resolveDecor(chosen.value))
   /** The kit of the ambiance shown, once loaded; null in Classic. */
   const kit = shallowRef<AmbianceKit | null>(null)
 

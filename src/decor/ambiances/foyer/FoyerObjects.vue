@@ -58,7 +58,7 @@ const slateRatio = computed(() =>
   FOYER_PICTURES.slate ? 81 / 120 : (20 + facts.value.sides.length * 26) / 120,
 )
 const slate = computed(() => sized(spots.value.board, 118, 84, 1, slateRatio.value))
-const ashtray = computed(() => sized(spots.value.free[0], 84, 60, 1, 1.2))
+const ashtray = computed(() => sized(spots.value.free[0], 38, 30, 1, 1.2))
 </script>
 
 <template>

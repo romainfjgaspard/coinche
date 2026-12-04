@@ -15,9 +15,6 @@ import {
   picturesOf,
 } from '../pictures'
 
-const noTable = { namedTable: false }
-const table = { namedTable: true }
-
 describe('decor pictures', () => {
   it('gives a picture to the pieces retouched with ChatGPT, and only to them', () => {
     expect(Object.keys(FELT_PICTURES)).toEqual(['green', 'burgundy', 'midnight', 'black-gold'])
@@ -59,7 +56,7 @@ describe('decor pictures', () => {
   })
 
   it("loads the default Classic's felt, walnut and red lattice, nothing else", () => {
-    expect(picturesOf(resolveDecor(null, noTable))).toEqual([
+    expect(picturesOf(resolveDecor(null))).toEqual([
       'decor/felts/green.webp',
       'decor/edges/walnut-x.webp',
       'decor/edges/walnut-y.webp',
@@ -68,7 +65,7 @@ describe('decor pictures', () => {
   })
 
   it("adds a bar mat's medallion, the brass frame, and the ambiance's own pictures", () => {
-    const poker = picturesOf(resolveDecor({ ambiance: 'poker', felt: 'bar-blue', edge: 'brass' }, noTable))
+    const poker = picturesOf(resolveDecor({ ambiance: 'poker', felt: 'bar-blue', edge: 'brass' }))
     expect(poker).toEqual([
       'decor/felts/bar-blue-medallion.webp',
       'decor/edges/brass.webp',
@@ -79,12 +76,12 @@ describe('decor pictures', () => {
   })
 
   it('lays no felt nor edge in the Foyer, whose own pictures it loads', () => {
-    const foyer = picturesOf(resolveDecor({ ambiance: 'foyer', felt: 'burgundy', edge: 'oak' }, table))
+    const foyer = picturesOf(resolveDecor({ ambiance: 'foyer', felt: 'burgundy', edge: 'oak' }))
     expect(foyer).toEqual(['decor/backs/coaster.webp', ...Object.values(FOYER_PICTURES)])
   })
 
   it('loads nothing for a piece still drawn: a portrait felt, no edge, the Marianne back', () => {
-    const shown = resolveDecor({ felt: 'glucksmann', edge: 'none', deck: 'presidentiel' }, noTable)
+    const shown = resolveDecor({ felt: 'glucksmann', edge: 'none', deck: 'presidentiel' })
     expect(picturesOf(shown)).toEqual([])
   })
 })

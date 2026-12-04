@@ -33,10 +33,10 @@ describe('decor store', () => {
     expect(document.documentElement.dataset.ambiance).toBe('foyer')
   })
 
-  it('prints the table name on the backs only at a named table', () => {
+  it('keeps the back printing the table name with or without a named table', () => {
     const decor = useDecor()
     decor.impose({ back: 'table-name' })
-    expect(decor.shown.back).toBe('red-lattice')
+    expect(decor.shown.back).toBe('table-name')
     useSession().tableName = 'potes'
     expect(decor.shown.back).toBe('table-name')
   })

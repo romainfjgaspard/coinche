@@ -39,11 +39,10 @@ export interface DecorRecord extends Omit<Decor, 'edge'> {
 
 /**
  * The decor once a choice is applied to the one in place (possibly absent or malformed):
- * what is not shown is cleaned, but the back printing the table's name is kept, even from
- * a screen that does not know the name (a game joined by its code alone).
+ * what is not shown is cleaned.
  */
 export function nextChoice(raw: unknown, change: Partial<Decor>): Decor {
-  return { ...resolveDecor(raw, { namedTable: true }).choice, ...change }
+  return { ...resolveDecor(raw).choice, ...change }
 }
 
 export function decorRecord(choice: Decor, by: PlayerId): DecorRecord {
@@ -94,8 +93,8 @@ export interface Mention {
 export function mentionOf(before: unknown, after: unknown, me: PlayerId | null): Mention | null {
   const by = (after as { by?: unknown } | null)?.by
   if (typeof by !== 'string' || by === me) return null
-  const was = resolveDecor(before, { namedTable: true }).choice
-  const now = resolveDecor(after, { namedTable: true }).choice
+  const was = resolveDecor(before).choice
+  const now = resolveDecor(after).choice
   if (now.ambiance !== was.ambiance) return { by, what: phrase.ambiance(now.ambiance) }
   if (now.felt !== was.felt) return { by, what: phrase.felt(now.felt) }
   const edge = edgeShown(now)

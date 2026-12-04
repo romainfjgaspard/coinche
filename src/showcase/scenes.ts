@@ -32,8 +32,6 @@ export { TRANSITIONS }
 
 /** A code no real game can have: real codes leave out the I and the O. */
 export const SHOWCASE_CODE = 'VITR'
-/** The named table of the showcase, whose name a back can print. */
-export const SHOWCASE_TABLE = 'potes'
 /** Who the showcase is seen by. */
 export const ME: PlayerId = 'romain'
 

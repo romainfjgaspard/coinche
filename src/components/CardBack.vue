@@ -74,13 +74,11 @@ const own = computed(() => {
   return isAmbianceBack(id) && !BACK_PICTURES[id] && decor.kit ? decor.kit : null
 })
 /**
- * The back shown: the name's without a name, "matching" in an ambiance whose own back is
- * not drawn yet, and an ambiance's own drawn back until its kit is loaded, show the red
- * lattice.
+ * The back shown: "matching" in an ambiance whose own back is not drawn yet, and an
+ * ambiance's own drawn back until its kit is loaded, show the red lattice.
  */
 const drawn = computed<DrawnBackId>(() => {
   const id = wanted.value
-  if (id === 'table-name' && !nameLines.value) return 'red-lattice'
   if (BACK_PICTURES[id] || own.value) return id
   return id in LATTICES || id in ART_BASE ? id : 'red-lattice'
 })
