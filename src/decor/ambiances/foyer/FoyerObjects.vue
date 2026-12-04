@@ -47,9 +47,15 @@ const rippleDelay = (seat: (typeof AROUND)[number]) => {
   const steps = (AROUND.indexOf(seat) - from + 4) % 4
   return Math.min(steps, 4 - steps) * 70
 }
+/**
+ * A demi and the ashtray, at the phone's scale: half as big again on the PC, whose table
+ * has room for them; the ashtray about one and a half glasses wide, as in a café.
+ */
+const glassSize = computed(() => (pc.value ? 36 : 24))
+const ashtraySize = computed(() => (pc.value ? 57 : 38))
 const beers = computed(() =>
   facts.value.seats.flatMap((player) => {
-    const fit = sized(spots.value.seats[player.seat], 24, 18, 1, 1.6)
+    const fit = sized(spots.value.seats[player.seat], glassSize.value, 18, 1, 1.6)
     return fit ? [{ seat: player.seat, ...fit, ...glassOf(facts.value, player) }] : []
   }),
 )
@@ -58,7 +64,7 @@ const slateRatio = computed(() =>
   FOYER_PICTURES.slate ? 81 / 120 : (20 + facts.value.sides.length * 26) / 120,
 )
 const slate = computed(() => sized(spots.value.board, 118, 84, 1, slateRatio.value))
-const ashtray = computed(() => sized(spots.value.free[0], 38, 30, 1, 1.2))
+const ashtray = computed(() => sized(spots.value.free[0], ashtraySize.value, 30, 1, 1.2))
 </script>
 
 <template>
