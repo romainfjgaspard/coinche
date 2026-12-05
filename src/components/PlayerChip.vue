@@ -60,8 +60,10 @@ defineProps<{
       >
     </div>
     <!--
-    La dernière annonce, sous le nom et hors du flux : dans la pastille, elle
-    l'élargissait et la faisait déborder de l'écran sur les côtés.
+    The last call, under the name and out of the flow: inside the chip, it widened it past
+    the screen's sides. On a pill of the panels' colour, so that it reads over any line of
+    the table it lands on (the neon of the Arcade, on a short PC screen); in a wider title
+    font, smaller, so that the words of the players on the sides stay on the screen.
   -->
     <span
       v-if="thinking && !bidBeside"
@@ -71,11 +73,12 @@ defineProps<{
     >
     <span
       v-else-if="bid"
+      :data-pill="large ? '' : undefined"
       class="absolute flex items-center whitespace-nowrap"
       :class="[
         bidBeside ? 'top-1/2 left-full ml-2 -translate-y-1/2' : 'top-full left-1/2 -translate-x-1/2',
         large
-          ? `${bidBeside ? '' : 'mt-2'} gap-[7.4px] font-display text-[26.7px] leading-none`
+          ? `${bidBeside ? '' : 'mt-2'} gap-[7.4px] rounded-full bg-felt-dark/90 px-3 py-1 font-display text-[length:calc(26.7px/var(--ambiance-font-width))] leading-none`
           : `${bidBeside ? '' : 'mt-1'} gap-1 rounded-full bg-black/45 py-0.5 pr-0.5 pl-2 text-[15px] font-bold lg:text-xs`,
         bid.coinche ? 'pr-2.5 text-[#f0a293]' : bid.pass ? 'pr-2.5 text-sage' : 'text-gold',
       ]"

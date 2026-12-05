@@ -28,8 +28,11 @@ import type { AmbianceScene, Box } from '../decor/tableScene'
 import { pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
+/** The header's score, smaller past 1000, and in a wider title font (`--ambiance-font-width`). */
 const scoreSize = computed(() =>
-  Math.max(...(session.game?.scores ?? [0, 0])) >= 1000 ? 'text-[25px]' : 'text-[30px]',
+  Math.max(...(session.game?.scores ?? [0, 0])) >= 1000
+    ? 'text-[length:calc(25px/var(--ambiance-font-width))]'
+    : 'text-[length:calc(30px/var(--ambiance-font-width))]',
 )
 /** Toucher le contrat rouvre l'historique complet des enchères de la donne. */
 const bidsVisible = ref(false)

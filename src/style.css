@@ -45,6 +45,7 @@
   --ambiance-stitch: color-mix(in oklab, #d9a441 30%, transparent);
   --ambiance-font-display: 'DM Serif Display', Georgia, serif;
   --ambiance-font-sans: 'Outfit', system-ui, sans-serif;
+  --ambiance-font-width: 1;
   /* The cloth of the felt laid on the table: the green one */
   --felt-cloth: #15583f;
 }

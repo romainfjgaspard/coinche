@@ -202,7 +202,7 @@ function cancelAndLeave(): void {
   <div v-else class="mx-auto flex min-h-full max-w-5xl flex-col px-4 pt-3 pb-6 lg:px-8">
     <!-- En-tête -->
     <header class="flex items-center gap-3">
-      <h1 class="font-display text-2xl">Enculette</h1>
+      <h1 class="font-display text-[length:calc(24px/var(--ambiance-font-width))]">Enculette</h1>
       <span class="rounded-full border border-white/15 px-2.5 py-0.5 text-[13px] tracking-[.1em] text-mist">{{
         enc.code
       }}</span>
@@ -284,7 +284,9 @@ function cancelAndLeave(): void {
       <div class="mt-5 rounded-2xl border border-white/10 bg-white/4 p-4">
         <p class="text-[13px] tracking-[.08em] text-dusk">CODE DE LA PARTIE</p>
         <div class="mt-1 flex items-center gap-3">
-          <span class="font-display text-4xl tracking-[.15em]">{{ enc.code }}</span>
+          <span class="font-display text-[length:calc(36px/var(--ambiance-font-width))] tracking-[.15em]">{{
+            enc.code
+          }}</span>
           <button
             type="button"
             class="ml-auto cursor-pointer rounded-xl border border-white/20 px-3 py-1.5 text-[13px] text-mist hover:border-white/40"

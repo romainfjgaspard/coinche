@@ -13,5 +13,5 @@ Chaque fichier est coupé dans l'aperçu MP3 de son enregistrement, mis en mono,
 | `poker-loop.mp3` | une salle de casino | « G16-05-Casino Ambience.wav », craigsmith, [438129](https://freesound.org/people/craigsmith/sounds/438129/) (de 1 s à 19 s) | CC0 |
 | `foyer-loop.mp3` | un bar, sans musique | « Ambience_Bar_No_Music.wav », Dokuta_Gerovv, [661686](https://freesound.org/people/Dokuta_Gerovv/sounds/661686/) (de 5 s à 23 s) | CC0 |
 | `neon-hit.mp3` | le poing, et un bip de borne d'arcade | le poing ci-dessus, et « Retro, Hit.wav », LilMati, [523769](https://freesound.org/people/LilMati/sounds/523769/) (en entier) | CC0 |
-| `neon-loop.mp3` | une salle d'arcade, flippers et bornes | « Pinball Arcade Ambience », Ev-Dawg, [435514](https://freesound.org/people/Ev-Dawg/sounds/435514/) (de 333 s à 351 s) | CC0 |
+| `neon-loop.mp3` | une salle d'arcade, bornes et bips | « Arcade Ambience 2 », maxstcroix, [343150](https://freesound.org/people/maxstcroix/sounds/343150/) (de 90 s à 108 s) | CC0 |
 | `neon-life.mp3` | la vie perdue du monstre de l'Arcade | « 8-Bit Lose Life », Qvantor, [878326](https://freesound.org/people/Qvantor/sounds/878326/) (en entier) | CC0 |

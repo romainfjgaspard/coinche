@@ -23,14 +23,20 @@ export const THEME_VARS = [
   'stitch',
   'font-display',
   'font-sans',
+  'font-width',
 ] as const
 export type ThemeVar = (typeof THEME_VARS)[number]
-/** Panels (`felt`, `felt-dark`), text (`ivory` to `dusk`), the room and the table's edges, the fonts. */
+/**
+ * Panels (`felt`, `felt-dark`), text (`ivory` to `dusk`), the room and the table's edges, the
+ * fonts; `font-width`, how wide the title font is against the app's own: the tightest lines
+ * (the phone's header, the code of a table) divide their size by it, to keep to one line.
+ */
 export type AmbianceTheme = Record<ThemeVar, string>
 
 const FONTS = {
   'font-display': "'DM Serif Display', Georgia, serif",
   'font-sans': "'Outfit', system-ui, sans-serif",
+  'font-width': '1',
 }
 
 export const CLASSIC_THEME: AmbianceTheme = {
@@ -94,6 +100,7 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
     stitch: '#ff4fd8',
     'font-display': "'Silkscreen', ui-monospace, monospace",
     'font-sans': FONTS['font-sans'],
+    'font-width': '1.57',
   },
 }
 
@@ -102,8 +109,13 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
  * `LICENCE.md`): declared with its theme, so that the browser fetches one only when the
  * ambiance shows a text in it.
  */
-export const AMBIANCE_FONTS: Partial<Record<AmbianceId, { family: string; file: string }>> = {
+export const AMBIANCE_FONTS: Partial<Record<AmbianceId, AmbianceFont>> = {
   neon: { family: 'Silkscreen', file: 'fonts/silkscreen.ttf' },
+}
+
+export interface AmbianceFont {
+  family: string
+  file: string
 }
 
 /**
