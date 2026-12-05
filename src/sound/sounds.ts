@@ -9,11 +9,16 @@
  */
 import type { AmbianceId } from '../decor/catalog'
 
+/** A sound an ambiance plays once, when its table reacts to the game. */
+export type Cue = 'life'
+
 export interface AmbianceSounds {
   /** The strike on the table, played at each impact of the fist. */
   hit: string
   /** The loop of the room. */
   loop: string | null
+  /** Its own cues: the Arcade's monster losing a life. */
+  cues?: Partial<Record<Cue, string>>
 }
 
 /** The files, in `public/sounds/`. */
@@ -21,6 +26,7 @@ export const SOUNDS: Partial<Record<AmbianceId, AmbianceSounds>> = {
   classic: { hit: 'classic-hit.mp3', loop: 'classic-loop.mp3' },
   poker: { hit: 'poker-hit.mp3', loop: 'poker-loop.mp3' },
   foyer: { hit: 'foyer-hit.mp3', loop: 'foyer-loop.mp3' },
+  neon: { hit: 'neon-hit.mp3', loop: 'neon-loop.mp3', cues: { life: 'neon-life.mp3' } },
 }
 
 export interface SoundSettings {

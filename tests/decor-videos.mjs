@@ -45,6 +45,12 @@ const CLIPS = keep(
     'foyer-enculette-game-end',
     'classic-gather',
     'foyer-gather',
+    'neon-coinche',
+    'neon-surcoinche',
+    'neon-next-deal',
+    'neon-fall',
+    'neon-game-end',
+    'neon-enculette-game-end',
   ],
   process.env.CLIPS,
 )

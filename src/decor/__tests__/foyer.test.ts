@@ -59,12 +59,13 @@ describe('glassOf', () => {
       { seat: 'right', index: 3 },
     ],
     sides: [
-      { label: 'Nous', tone: 'us', score: 340, seat: null },
-      { label: 'Eux', tone: 'them', score: 260, seat: null },
+      { label: 'Nous', tone: 'us', score: 340, seat: null, initials: 'ROM VIV' },
+      { label: 'Eux', tone: 'them', score: 260, seat: null, initials: 'BEN ROU' },
     ],
     stake: { value: 80, multiplier: 2, taker: 'left' },
     dealWinner: null,
     winners: [],
+    falls: 0,
   }
   const glasses = (f: TableFacts) => f.seats.map((s) => glassOf(f, s))
 
@@ -111,9 +112,9 @@ describe('glassOf', () => {
         { seat: 'right', index: 2 },
       ],
       sides: [
-        { label: 'Romain', tone: 'player', score: 402, seat: 'me' },
-        { label: 'Benel', tone: 'player', score: 520, seat: 'left' },
-        { label: 'Viv', tone: 'player', score: 380, seat: 'right' },
+        { label: 'Romain', tone: 'player', score: 402, seat: 'me', initials: 'ROM' },
+        { label: 'Benel', tone: 'player', score: 520, seat: 'left', initials: 'BEN' },
+        { label: 'Viv', tone: 'player', score: 380, seat: 'right', initials: 'VIV' },
       ],
       stake: null,
       winners: [2],

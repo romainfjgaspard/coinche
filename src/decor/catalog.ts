@@ -43,7 +43,7 @@ export type EdgeId = 'walnut' | 'oak' | 'black-leather' | 'burgundy-leather' | '
  * The backs an ambiance has for itself, shown by "matching the ambiance": they are never
  * chosen apart, so they are not in `BACKS`.
  */
-export const AMBIANCE_BACKS = ['casino', 'coaster'] as const
+export const AMBIANCE_BACKS = ['casino', 'coaster', 'arcade'] as const
 export type AmbianceBackId = (typeof AMBIANCE_BACKS)[number]
 /** Every back a card can show: one of the catalogue, or an ambiance's own. */
 export type DrawnBackId = BackId | AmbianceBackId
@@ -101,7 +101,7 @@ export const AMBIANCES: readonly Ambiance[] = [
   { id: 'poker', label: 'Poker', hasFelt: true, ownBack: 'casino', ownEdge: 'black-leather', drawn: true },
   { id: 'foyer', label: 'Foyer', hasFelt: false, ownBack: 'coaster', ownEdge: null, drawn: true },
   { id: 'grandma', label: 'Chez mamie', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
-  { id: 'neon', label: 'Néon arcade', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
+  { id: 'neon', label: 'Arcade', hasFelt: false, ownBack: 'arcade', ownEdge: null, drawn: true },
   { id: 'guinguette', label: 'Guinguette', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
   { id: 'chalet', label: 'Chalet', hasFelt: false, ownBack: null, ownEdge: null, drawn: false },
 ]

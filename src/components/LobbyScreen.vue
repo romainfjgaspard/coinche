@@ -179,9 +179,10 @@ const myPartner = computed(() =>
       <!-- Sur une ligne, sans en faire un titre : il suffit de pouvoir le lire aux autres -->
       <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1.5">
         <span class="text-base text-sage lg:text-sm">Code de la partie :</span>
-        <span class="font-display text-[32px] tracking-[0.15em] leading-none lg:text-2xl">{{
-          session.code
-        }}</span>
+        <span
+          class="font-display text-[length:calc(32px/var(--ambiance-font-width))] tracking-[0.15em] leading-none lg:text-2xl"
+          >{{ session.code }}</span
+        >
         <button
           type="button"
           class="order-last basis-full cursor-pointer text-left text-[15px] text-sage underline underline-offset-4 transition hover:text-mist lg:order-none lg:basis-auto lg:self-center lg:rounded-full lg:border lg:border-white/20 lg:px-2.5 lg:py-0.5 lg:text-xs lg:font-semibold lg:text-mist lg:no-underline lg:hover:border-gold/60 lg:hover:text-gold"

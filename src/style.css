@@ -45,6 +45,7 @@
   --ambiance-stitch: color-mix(in oklab, #d9a441 30%, transparent);
   --ambiance-font-display: 'DM Serif Display', Georgia, serif;
   --ambiance-font-sans: 'Outfit', system-ui, sans-serif;
+  --ambiance-font-width: 1;
   /* The cloth of the felt laid on the table: the green one */
   --felt-cloth: #15583f;
 }
@@ -101,6 +102,26 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   .turn-reminder {
+    animation: none;
+  }
+}
+
+/* The Arcade's neon line (TableSurface, docs/DECOR.md): it breathes slowly, never
+   enough to draw the eye from the cards */
+.neon-breathe {
+  animation: neon-breathe 4.8s ease-in-out infinite;
+}
+@keyframes neon-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neon-breathe {
     animation: none;
   }
 }

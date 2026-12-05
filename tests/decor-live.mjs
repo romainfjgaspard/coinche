@@ -7,7 +7,9 @@
  * - the home screen is Classic; the lobby's choice shows on both screens, the other one
  *   told who chose;
  * - the brush opens the panel in the middle of a deal: Roux changes the ambiance, then the
- *   edge, Benel's screen follows, told, and nothing of his hand or his buttons moves;
+ *   edge, then chooses the Arcade (its score under the glass, no edge) and goes
+ *   back to Poker: each time Benel's screen follows, told, and nothing of his hand or his
+ *   buttons moves;
  * - a bot coinches Benel's 160 in the middle of the bidding: the strike plays on Benel's
  *   screen, and nothing of his hand or his buttons moves while it plays;
  * - the first trick gathered lies face down on one pile, in front of its taker's seat, on
@@ -372,6 +374,39 @@ try {
         `${worstEdge.toFixed(1)} px`,
       )
       await benel.screenshot({ path: `${OUT}/decor-live-02-pleine-donne-benel.png` })
+      // Roux chooses the Arcade, still in the middle of the deal, then goes back to Poker.
+      const choose = async (id) => {
+        await benel
+          .locator('[data-decor-mention]')
+          .waitFor({ state: 'detached', timeout: 7000 })
+          .catch(() => {})
+        await snapshot(benel)
+        await roux.locator('[data-decor-open]').click()
+        await roux.locator(`[data-decor-ambiance="${id}"]`).click()
+        await roux.locator('[role="dialog"] button[aria-label="Fermer"]').click()
+      }
+      await choose('neon')
+      check(await waitAmbiance(benel, 'neon', 8000), "the Arcade's choice reaches the other screen")
+      const toldArcade = await mentionOn(benel)
+      check(toldArcade === "Roux a choisi l'Arcade", 'told of the Arcade', toldArcade)
+      await benel.waitForTimeout(600)
+      const worstArcade = await moved(benel)
+      check(
+        worstArcade <= TOLERANCE,
+        "the Arcade moves nothing of the other screen's hand or buttons",
+        `${worstArcade.toFixed(1)} px`,
+      )
+      check(
+        (await benel.locator('[data-ambiance-object="score"]').count()) === 1,
+        "the Arcade's table on the other screen: its score under the glass",
+      )
+      check(
+        (await benel.locator('[data-table-edge]').count()) === 0,
+        'the Arcade draws no edge, even with one chosen',
+      )
+      await benel.screenshot({ path: `${OUT}/decor-live-02-arcade-benel.png` })
+      await choose('poker')
+      check(await waitAmbiance(benel, 'poker', 8000), 'back to Poker on the other screen')
     }
     // Benel answers once the strike is over: what moves then is the game going on.
     if (!(await striking(benel))) await drive(benel, { bidder: true })

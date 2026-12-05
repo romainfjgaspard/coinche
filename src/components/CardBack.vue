@@ -3,7 +3,8 @@
  * The back of a card (docs/DECOR.md): the decor's, or the one given (a thumbnail of the
  * catalogue), bordered in ivory like a real deck. The two lattices are woven in CSS; every
  * other back is a picture shown by `CardBackArt.vue`: the backs retouched with ChatGPT
- * (`pictures.ts`), an ambiance's own included, and the portraits.
+ * (`pictures.ts`), an ambiance's own included, the portraits, and the Arcade's neon back,
+ * drawn by the app (`arcadeArt.ts`).
  */
 import { computed } from 'vue'
 import type { DrawnBackId } from '../decor/catalog'
@@ -50,6 +51,7 @@ const ART_BASE: Readonly<Record<Art, string>> = {
   antifascisti: '#f6f4ef',
   marianne: '#13254a',
   canopee: '#525013',
+  arcade: '#07071a',
 }
 const isArt = (id: DrawnBackId): id is Art => id in ART_BASE
 

@@ -427,7 +427,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
             <span v-for="p in order" :key="p" class="flex items-baseline gap-1">
               <span class="text-[11px] text-mist lg:text-sm">{{ p === me ? 'toi' : nameOf(p) }}</span>
               <span
-                class="font-display text-[22px] leading-none tabular-nums lg:text-3xl"
+                class="font-display text-[length:calc(22px/var(--ambiance-font-width))] leading-none tabular-nums lg:text-3xl"
                 :class="p === me ? 'text-gold' : 'text-ivory'"
                 >{{ g.totals[p] ?? 0 }}</span
               >

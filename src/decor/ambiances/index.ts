@@ -14,4 +14,5 @@ const withPictures = (ambiance: AmbianceId, kit: Promise<{ default: AmbianceKit 
 export const KIT_LOADERS: Partial<Record<AmbianceId, () => Promise<AmbianceKit>>> = {
   poker: () => withPictures('poker', import('./poker')),
   foyer: () => withPictures('foyer', import('./foyer')),
+  neon: () => withPictures('neon', import('./neon')),
 }

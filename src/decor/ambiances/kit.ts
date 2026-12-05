@@ -21,5 +21,17 @@ export interface AmbianceKit {
    * the rounding of its corners, how far the blocks near them stand in from the edge, and
    * the inset of the line printed inside the rim. The phone draws the same line.
    */
-  table?: { corner: number; blockInset: number; line: number }
+  table?: AmbianceTable
+}
+
+export interface AmbianceTable {
+  corner: number
+  blockInset: number
+  line: number
+  /** How its line is drawn beyond its colour (`--ambiance-stitch`): a glow, a second line. */
+  lineStyle?: Partial<Record<'boxShadow' | 'outline' | 'outlineOffset', string>>
+  /** The rounding of the line on the phone; the casino's oval by default. */
+  phoneRadius?: string
+  /** The line breathes slowly, cut by `prefers-reduced-motion` (`neon-breathe`, `style.css`). */
+  breathes?: boolean
 }

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CHOOSABLE_AMBIANCES, DECOR_ID, decorRecord, mentionOf, nextChoice, phrase } from '../shared'
 
 describe('the ambiances a table can choose', () => {
-  it('are the drawn ones only: Classic, Poker and the Foyer', () => {
-    expect(CHOOSABLE_AMBIANCES.map((a) => a.id)).toEqual(['classic', 'poker', 'foyer'])
+  it('are the drawn ones only: Classic, Poker, the Foyer and the Arcade', () => {
+    expect(CHOOSABLE_AMBIANCES.map((a) => a.id)).toEqual(['classic', 'poker', 'foyer', 'neon'])
   })
 })
 
@@ -33,7 +33,7 @@ describe('nextChoice', () => {
   it('cleans what it cannot show: unknown ids, an ambiance not drawn yet', () => {
     expect(
       nextChoice(
-        { ambiance: 'neon', felt: 'tartan', edge: 'marble', deck: 'tarot', back: 'casino' },
+        { ambiance: 'chalet', felt: 'tartan', edge: 'marble', deck: 'tarot', back: 'casino' },
         { back: 'blue-lattice' },
       ),
     ).toEqual({
@@ -153,5 +153,6 @@ describe('phrase', () => {
     expect(phrase.ambiance('classic')).toBe('le Classique')
     expect(phrase.ambiance('poker')).toBe('le Poker')
     expect(phrase.ambiance('foyer')).toBe('le Foyer')
+    expect(phrase.ambiance('neon')).toBe("l'Arcade")
   })
 })

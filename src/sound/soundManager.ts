@@ -15,11 +15,13 @@
  */
 import type { AmbianceId } from '../decor/catalog'
 import { type StrikeKind, impactsOf } from '../decor/strike'
-import { SOUNDS } from './sounds'
+import { type Cue, SOUNDS } from './sounds'
 
 /** The loop's volume: a room heard from afar, under the game. */
 export const AMBIANCE_VOLUME = 0.15
 const STRIKE_VOLUME: Record<StrikeKind, number> = { coinche: 0.7, surcoinche: 0.95 }
+/** A cue of the table: under a strike, over the room. */
+const CUE_VOLUME = 0.55
 /** A strike whose file arrives this late after its impact is not played at all. */
 const LATE_S = 0.25
 const GESTURES = ['pointerdown', 'keydown', 'touchstart'] as const
@@ -47,6 +49,8 @@ export interface SoundState {
 export interface SoundManager {
   set(state: SoundState): void
   strike(kind: StrikeKind): void
+  /** A sound of the ambiance played at once, with the strikes: they are its table's noises. */
+  cue(name: Cue): void
   dispose(): void
 }
 
@@ -92,7 +96,8 @@ export function createSoundManager(deps: SoundDeps): SoundManager {
   function follow(): void {
     if (!ctx) return
     const files = SOUNDS[state.ambiance]
-    if (state.hits && files) void buffer(files.hit)
+    if (state.hits && files)
+      for (const file of [files.hit, ...Object.values(files.cues ?? {})]) void buffer(file)
     const wanted = state.loop && files?.loop ? files.loop : null
     if (loop?.url === wanted) return
     stopLoop()
@@ -136,6 +141,14 @@ export function createSoundManager(deps: SoundDeps): SoundManager {
           const at = start + ms / 1000
           if (context.currentTime <= at + LATE_S) play(sound, STRIKE_VOLUME[kind], at, false)
         }
+      })
+    },
+    cue(name) {
+      const file = SOUNDS[state.ambiance]?.cues?.[name]
+      if (!ctx || !state.hits || !file || !visible()) return
+      const context = ctx
+      void buffer(file).then((sound) => {
+        if (sound && ctx === context) play(sound, CUE_VOLUME, context.currentTime, false)
       })
     },
     dispose() {

@@ -113,10 +113,11 @@ describe('decor catalogue', () => {
     expect(ambianceOf('classic').ownBack).toBe('red-lattice')
   })
 
-  it('gives Poker a casino back and the Foyer a coaster, drawn for them and not chosen apart', () => {
+  it('gives Poker a casino back, the Foyer a coaster and the Arcade a neon one, never chosen apart', () => {
     expect(ambianceOf('poker').ownBack).toBe('casino')
     expect(ambianceOf('foyer').ownBack).toBe('coaster')
-    expect(AMBIANCE_BACKS).toEqual(['casino', 'coaster'])
+    expect(ambianceOf('neon').ownBack).toBe('arcade')
+    expect(AMBIANCE_BACKS).toEqual(['casino', 'coaster', 'arcade'])
     for (const id of AMBIANCE_BACKS) expect(BACKS.map((b) => b.id)).not.toContain(id)
   })
 })
@@ -222,7 +223,7 @@ describe('resolveDecor', () => {
   })
 
   it('shows the Canopée back with the Canopée deck in every ambiance, and keeps it as a choice', () => {
-    for (const ambiance of ['classic', 'poker', 'foyer'])
+    for (const ambiance of ['classic', 'poker', 'foyer', 'neon'])
       expect(resolveDecor({ ambiance, deck: 'canopee', back: 'matching' }).back).toBe('canopee')
     expect(resolveDecor({ deck: 'canopee', back: 'red-lattice' }).back).toBe('red-lattice')
     const apart = resolveDecor({ deck: 'presidentiel', back: 'canopee' })
@@ -237,7 +238,7 @@ describe('resolveDecor', () => {
   })
 
   it('shows an ambiance not drawn yet as Classic: kept in the catalogue, never shown', () => {
-    for (const ambiance of ['grandma', 'neon', 'guinguette', 'chalet']) {
+    for (const ambiance of ['grandma', 'guinguette', 'chalet']) {
       const shown = resolveDecor({ ambiance, felt: 'burgundy', back: 'matching' })
       expect(shown.ambiance).toBe('classic')
       expect(shown.choice).toEqual({
@@ -251,7 +252,14 @@ describe('resolveDecor', () => {
     }
   })
 
-  it('draws Classic, Poker and the Foyer: the ambiances a table can choose', () => {
-    expect(AMBIANCES.filter((a) => a.drawn).map((a) => a.id)).toEqual(['classic', 'poker', 'foyer'])
+  it('draws Classic, Poker, the Foyer and the Arcade: the ambiances a table can choose', () => {
+    expect(AMBIANCES.filter((a) => a.drawn).map((a) => a.id)).toEqual(['classic', 'poker', 'foyer', 'neon'])
+  })
+
+  it('shows the Arcade as its own surface, without a felt nor an edge, its neon back matching', () => {
+    const shown = resolveDecor({ ambiance: 'neon', felt: 'burgundy', edge: 'oak', back: 'matching' })
+    expect(shown).toMatchObject({ ambiance: 'neon', felt: null, edge: null, back: 'arcade' })
+    expect(shown.choice).toMatchObject({ felt: 'burgundy', edge: 'oak' })
+    expect(ambianceOf('neon').label).toBe('Arcade')
   })
 })

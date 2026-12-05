@@ -4,12 +4,14 @@
  * stands under a card, a place of the trick, a button or a line of text, nor outside the
  * screen; and nothing on the table moves while a card is played. A panel laid over the
  * table (`[data-overlay]`: the bidding panel, the count of a deal, a dialog) may hide an
- * object whole, never half of it. On the PC, nothing kept clear crosses the line printed
- * inside the felt (`[data-table-line]`: the stitching, a bar mat's border, the casino's
- * line), straight or rounded: a rounder table must push its blocks in. The piles of tricks
- * (`[data-trick-pile]`, the box of a whole deal's tricks, even empty) are kept clear like a
- * card, and lie themselves under no card, place of the trick, button or text. No two
- * objects lie on each other.
+ * object whole, never half of it. The header's buttons and every text stay on the
+ * screen, whatever the title font of the ambiance. On the PC, nothing kept clear crosses
+ * the line printed inside the felt (`[data-table-line]`: the stitching, a bar mat's
+ * border, the casino's line), straight or rounded: a rounder table must push its blocks
+ * in; a text on a pill of its own (`[data-pill]`, a player's word) may lie over a line,
+ * which the pill hides. The piles of tricks (`[data-trick-pile]`, the box of a whole
+ * deal's tricks, even empty) are kept clear like a card, and lie themselves under no card,
+ * place of the trick, button or text. No two objects lie on each other.
  *
  * While the coinche strikes the table (`&strike=`), frame after frame, nothing outside
  * the table's surface moves (the hand, the cards, the buttons, the panels, the header),
@@ -18,7 +20,7 @@
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
  *
- * AMBIANCES (poker,foyer by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
+ * AMBIANCES (poker,foyer,neon by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
  * SIZES (tel, tel-small, pc, pc-small, pc-laptop, pc-wide) and MOMENTS narrow the run; DUMP=1 prints what each screen keeps clear, to place objects.
  * Exits 1 on the first overlap list that is not empty.
  */
@@ -26,7 +28,7 @@ import { chromium } from 'playwright'
 
 const URL = 'http://localhost:5173/coinche/'
 const list = (value, fallback) => (value ?? fallback).split(',').filter(Boolean)
-const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer')
+const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer,neon')
 /** '' stands for the ambiance's own felt. */
 const FELTS = list(process.env.FELTS, '').length ? list(process.env.FELTS, '') : ['']
 const TABLES = list(process.env.TABLES, 'coinche,enculette')
@@ -115,6 +117,8 @@ function measure() {
           overlay: overlayOf(node.parentElement),
           /** Printed on the felt itself, like a bar mat's suits: part of the line's own drawing. */
           print: !!node.parentElement.closest('[data-table-felt]'),
+          /** On a pill of its own (a player's word on the PC), which hides the line under it. */
+          pill: !!node.parentElement.closest('[data-pill]'),
         })
   }
   const objects = [...document.querySelectorAll('[data-ambiance-object]')].map((el) =>
@@ -131,7 +135,14 @@ function measure() {
       { ...box(el.getBoundingClientRect(), 'line'), r: parseFloat(radius) || 0, felt: box(felt, 'felt') },
     ]
   })
-  return { kept, objects, panels, lines, width: innerWidth, height: innerHeight }
+  /** The header's buttons: an ambiance's title font must leave them all on the screen. */
+  const header = [...document.querySelectorAll('header button')].map((el) =>
+    box(
+      el.getBoundingClientRect(),
+      `header button "${(el.textContent.trim() || el.getAttribute('aria-label') || '').slice(0, 16)}"`,
+    ),
+  )
+  return { kept, objects, panels, lines, header, width: innerWidth, height: innerHeight }
 }
 
 /** Whether a box lies within another: what straddles the felt's own edge is the table's business. */
@@ -186,7 +197,7 @@ async function check(ambiance, felt, table, moment, size) {
   }
   for (const l of m.lines)
     for (const k of m.kept)
-      if (k.overlay < 0 && !k.print && within(k, l.felt) && crossesLine(k, l))
+      if (k.overlay < 0 && !k.print && !k.pill && within(k, l.felt) && crossesLine(k, l))
         failures.push(`${where}: ${k.what} crosses the table's line (${k.x},${k.y} ${k.w}×${k.h})`)
   for (const pile of m.kept.filter((k) => k.what === 'pile'))
     for (const k of m.kept)
@@ -198,6 +209,9 @@ async function check(ambiance, felt, table, moment, size) {
       if (overlaps(o, p) && !inside(o, p) && !inside(p, o))
         failures.push(`${where}: ${o.what} and ${p.what} lie on each other`)
   })
+  for (const b of [...m.header, ...m.kept.filter((k) => k.what.startsWith('text') && k.overlay < 0)])
+    if (b.w && (b.x < 0 || b.x + b.w > m.width))
+      failures.push(`${where}: ${b.what} leaves the screen (${b.x},${b.y} ${b.w}×${b.h})`)
   for (const o of m.objects) {
     if (o.x < 0 || o.y < 0 || o.x + o.w > m.width || o.y + o.h > m.height)
       failures.push(`${where}: ${o.what} leaves the screen (${o.x},${o.y} ${o.w}×${o.h})`)

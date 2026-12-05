@@ -50,6 +50,21 @@ describe('the theme of each ambiance', () => {
     expect(css).toContain(`--ambiance-font-display:${AMBIANCE_THEMES.poker!['font-display']};`)
   })
 
+  it("says how wide its title font is against the app's: 1, wider at the Arcade", () => {
+    expect(CLASSIC_THEME['font-width']).toBe('1')
+    expect(AMBIANCE_THEMES.foyer!['font-width']).toBe('1')
+    expect(Number(AMBIANCE_THEMES.neon!['font-width'])).toBeGreaterThan(1)
+  })
+
+  it('loads a font of its own with its theme only: the pixel font of the Arcade', () => {
+    const neon = themeCss('neon', AMBIANCE_THEMES.neon!)
+    expect(neon).toMatch(/^@font-face\{font-family:'[^']+';src:url\("[^"]+fonts\/[a-z0-9-]+\.ttf"\)/)
+    expect(neon).toContain('font-display:swap')
+    const family = /font-family:'([^']+)'/.exec(neon)![1]
+    expect(AMBIANCE_THEMES.neon!['font-display']).toContain(`'${family}'`)
+    expect(themeCss('poker', AMBIANCE_THEMES.poker!)).not.toContain('@font-face')
+  })
+
   const themes = { classic: CLASSIC_THEME, ...AMBIANCE_THEMES }
   for (const [id, theme] of Object.entries(themes)) {
     describe(id, () => {
