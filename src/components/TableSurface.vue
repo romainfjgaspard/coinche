@@ -226,11 +226,16 @@ const lobbyCloth = computed(() => ({
         :suit-size="suitSize"
         :medallion="asset(bar.medallion)"
       />
-      <!-- The casino's oval: where it was before the rail, or just inside the rail -->
+      <!-- The casino's oval, the arcade's neon: where it was before the rail, or just inside it -->
       <div
         v-if="table && !bar"
         class="pointer-events-none absolute border-2 border-(--ambiance-stitch)"
-        :style="{ inset: rail ? '1px' : '12px 9px', borderRadius: '46% / 20%' }"
+        :class="{ 'neon-breathe': table.breathes }"
+        :style="{
+          inset: rail ? '1px' : '12px 9px',
+          borderRadius: table.phoneRadius ?? '46% / 20%',
+          ...table.lineStyle,
+        }"
       ></div>
     </div>
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
@@ -270,7 +275,12 @@ const lobbyCloth = computed(() => ({
       v-if="table && !bar"
       data-table-line
       class="absolute border-2 border-(--ambiance-stitch)"
-      :style="{ inset: px(table.line * L.u), borderRadius: px(corner - L.rim - table.line * L.u) }"
+      :class="{ 'neon-breathe': table.breathes }"
+      :style="{
+        inset: px(table.line * L.u),
+        borderRadius: px(corner - L.rim - table.line * L.u),
+        ...table.lineStyle,
+      }"
     ></div>
     <div
       v-else-if="!bar"

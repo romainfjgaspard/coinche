@@ -8,6 +8,7 @@
  * change them. The contrast test checks them on the panels of every theme.
  */
 import type { AmbianceId } from './catalog'
+import { asset } from './pictures'
 
 export const THEME_VARS = [
   'felt',
@@ -76,10 +77,44 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
     stitch: 'transparent',
     ...FONTS,
   },
+  /**
+   * An arcade at night: blue-black panels, pale lilac text, the pink neon of the table's
+   * line; the titles in a pixel font, the running text in the app's own.
+   */
+  neon: {
+    felt: '#171a38',
+    'felt-dark': '#0f1128',
+    ivory: '#f5f3ff',
+    mist: '#d6d8f7',
+    sage: '#a3a9e0',
+    dusk: '#7a80b8',
+    table: '#05060f',
+    rim: '#0b0c1a',
+    'felt-edge': 'rgba(255, 79, 216, 0.35)',
+    stitch: '#ff4fd8',
+    'font-display': "'Silkscreen', ui-monospace, monospace",
+    'font-sans': FONTS['font-sans'],
+  },
 }
 
-/** The rule that gives an ambiance its values, outweighing Classic's `:root` wherever it lands. */
+/**
+ * The fonts an ambiance brings, served from `public/fonts/` (licences in its
+ * `LICENCE.md`): declared with its theme, so that the browser fetches one only when the
+ * ambiance shows a text in it.
+ */
+export const AMBIANCE_FONTS: Partial<Record<AmbianceId, { family: string; file: string }>> = {
+  neon: { family: 'Silkscreen', file: 'fonts/silkscreen.ttf' },
+}
+
+/**
+ * The rule that gives an ambiance its values, outweighing Classic's `:root` wherever it
+ * lands, after the font it brings, if any.
+ */
 export function themeCss(id: AmbianceId, theme: AmbianceTheme): string {
   const vars = THEME_VARS.map((name) => `--ambiance-${name}:${theme[name]};`).join('')
-  return `:root[data-ambiance='${id}']{${vars}}`
+  const font = AMBIANCE_FONTS[id]
+  const face = font
+    ? `@font-face{font-family:'${font.family}';src:url("${asset(font.file)}") format('truetype');font-display:swap}`
+    : ''
+  return `${face}:root[data-ambiance='${id}']{${vars}}`
 }

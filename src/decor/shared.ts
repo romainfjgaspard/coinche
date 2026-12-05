@@ -61,7 +61,7 @@ const AMBIANCE_PHRASES: Record<AmbianceId, string> = {
   poker: 'le Poker',
   foyer: 'le Foyer',
   grandma: 'Chez mamie',
-  neon: 'le Néon arcade',
+  neon: "l'Arcade",
   guinguette: 'la Guinguette',
   chalet: 'le Chalet',
 }

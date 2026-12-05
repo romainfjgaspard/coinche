@@ -3,12 +3,14 @@
  * The backs of the catalogue that are a picture (docs/DECOR.md): the backs made with
  * ChatGPT, `public/decor/backs/` (`pictures.ts`), already cut to the card, the table's name
  * written in the cartouche of its own; and four whole pictures (two portraits, a poster
- * and the Présidentiel deck's Marianne, `public/portraits/`), cut to the card. Laid on a
+ * and the Présidentiel deck's Marianne, `public/portraits/`), cut to the card; the Arcade's
+ * neon back, drawn by the app as an SVG of a whole card (`arcadeArt.ts`). Laid on a
  * 100 × 144 card, scaled to the size of the back. Lying in a side seat's stack, turned a
  * quarter, its top towards the centre.
  */
 import { computed } from 'vue'
 import type { DrawnBackId } from '../decor/catalog'
+import { arcadeBackSvg, svgUri } from '../decor/arcadeArt'
 import { BACK_PICTURES, asset } from '../decor/pictures'
 import { sideBackTurn, type SideSeat } from '../decor/sideBackTurn'
 
@@ -22,17 +24,19 @@ const CX = W / 2
 const CY = H / 2
 const f1 = (x: number) => Math.round(x * 10) / 10
 
-/** Each back's picture: a retouched back, or a whole picture cut to the card. */
-const PICTURES: Readonly<Record<Art, string>> = {
+/** The backs drawn by the app as a whole card. */
+const DRAWN: Readonly<Partial<Record<Art, string>>> = { arcade: svgUri(arcadeBackSvg()) }
+/** Each other back's picture: a retouched back, or a whole picture cut to the card. */
+const PICTURES: Readonly<Record<Exclude<Art, 'arcade'>, string>> = {
   ...BACK_PICTURES,
   glucksmann: 'portraits/glucksmann-card.webp',
   melenchon: 'portraits/melenchon-card.webp',
   antifascisti: 'portraits/antifascisti-card.webp',
   marianne: 'portraits/marianne-card.webp',
 }
-const picture = computed(() => asset(PICTURES[props.art]))
-/** A retouched back is already cut to the card; a whole picture is cut here. */
-const retouched = computed(() => props.art in BACK_PICTURES)
+const picture = computed(() => (props.art === 'arcade' ? DRAWN.arcade! : asset(PICTURES[props.art])))
+/** A retouched or drawn back is already cut to the card; a whole picture is cut here. */
+const retouched = computed(() => props.art in BACK_PICTURES || props.art in DRAWN)
 
 /**
  * The table's name in the cartouche of the pictured back: once, in the middle, as large as

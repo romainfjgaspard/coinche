@@ -11,6 +11,7 @@ import { pileOwner, trickPiles } from '../game/trickPiles'
 import type { Declaration } from '../game/bidding'
 import { currentDeal } from '../game/replay'
 import { type TableFacts, type TablePhase, coincheFacts } from '../decor/tableScene'
+import { nameOf } from '../stores/roster'
 import { useSession } from '../stores/session'
 
 export type Spot = 'me' | 'left' | 'top' | 'right'
@@ -194,6 +195,7 @@ export function useTableState() {
     const phase: TablePhase = !g || g.phase === 'cancelled' ? 'finished' : g.phase
     const done = [...currentDeal(session.events)].reverse().find((e) => e.type === 'deal_done')
     const over = [...session.events].reverse().find((e) => e.type === 'game_over')
+    const falls = session.events.filter((e) => e.type === 'deal_done' && e.status === 'down').length
     return coincheFacts({
       phase,
       dealNumber: g?.dealNumber ?? 0,
@@ -203,6 +205,8 @@ export function useTableState() {
       bidding: session.bidding,
       dealScores: done && done.type === 'deal_done' ? done.scores : null,
       winner: over && over.type === 'game_over' ? over.winner : null,
+      falls,
+      names: Object.fromEntries(session.seating.map((p) => [p, nameOf(p)])),
     })
   })
 

@@ -6,6 +6,7 @@
  */
 import type { BiddingState } from '../game/bidding'
 import { type PlayerId, type Seating, seatOf } from '../game/players'
+import { initialsOf } from './arcade'
 import { stakeOf } from './poker'
 
 /** A place around the table, seen from my seat. */
@@ -48,6 +49,8 @@ export interface Side {
   score: number
   /** The seat of the player, at the enculette; a side of the coinche has two. */
   seat: Seat | null
+  /** Its players' initials, as a high score table signs them: mine or the left one's first. */
+  initials: string
 }
 
 export interface TableFacts {
@@ -63,6 +66,8 @@ export interface TableFacts {
   dealWinner: number | null
   /** Once the game is over, the sides (indexes in `sides`) that won it. */
   winners: number[]
+  /** The deals of the game whose taker fell, so far: none at the enculette. */
+  falls: number
 }
 
 /** What a surface hands to its ambiance's objects. */
@@ -84,11 +89,17 @@ export function coincheFacts(input: {
   dealScores: [number, number] | null
   /** The team that won the game, once it is over. */
   winner: 0 | 1 | null
+  /** The deals of the game whose taker fell, so far. */
+  falls?: number
+  /** The players' names; a player without one is signed by their id. */
+  names?: Readonly<Partial<Record<PlayerId, string>>>
 }): TableFacts {
   const { seating } = input
   const mine = seatOf(input.me, seating)
   const myTeam = mine % 2
   const seatOfPlayer = (p: PlayerId): Seat => AROUND[(seatOf(p, seating) - mine + 4) % 4]
+  const at = (offset: number) => seating[(mine + offset) % 4]
+  const sign = (...players: PlayerId[]) => players.map((p) => initialsOf(input.names?.[p] ?? p)).join(' ')
   const stake = input.bidding && input.phase !== 'lobby' ? stakeOf(input.bidding) : null
   const scored = input.dealScores
   return {
@@ -97,12 +108,19 @@ export function coincheFacts(input: {
     dealNumber: input.dealNumber,
     seats: AROUND.map((seat, i) => ({ seat, index: (mine + i) % 4 })),
     sides: [
-      { label: 'Nous', tone: 'us', score: input.scores[myTeam], seat: null },
-      { label: 'Eux', tone: 'them', score: input.scores[1 - myTeam], seat: null },
+      { label: 'Nous', tone: 'us', score: input.scores[myTeam], seat: null, initials: sign(at(0), at(2)) },
+      {
+        label: 'Eux',
+        tone: 'them',
+        score: input.scores[1 - myTeam],
+        seat: null,
+        initials: sign(at(1), at(3)),
+      },
     ],
     stake: stake && { value: stake.value, multiplier: stake.multiplier, taker: seatOfPlayer(stake.taker) },
     dealWinner: !scored ? null : scored[myTeam] > 0 ? 0 : scored[1 - myTeam] > 0 ? 1 : null,
     winners: input.phase === 'finished' && input.winner !== null ? [input.winner === myTeam ? 0 : 1] : [],
+    falls: input.falls ?? 0,
   }
 }
 
@@ -128,7 +146,8 @@ export function enculetteFacts(input: {
     seats: order,
     sides: order.map(({ seat, index }) => {
       const p = input.seating[index]
-      return { label: input.names[p] ?? p, tone: 'player', score: input.totals[p] ?? 0, seat }
+      const label = input.names[p] ?? p
+      return { label, tone: 'player', score: input.totals[p] ?? 0, seat, initials: initialsOf(label) }
     }),
     stake: null,
     dealWinner: null,
@@ -136,6 +155,7 @@ export function enculetteFacts(input: {
       input.phase === 'finished'
         ? order.flatMap(({ index }, side) => (input.winners.includes(input.seating[index]) ? [side] : []))
         : [],
+    falls: 0,
   }
 }
 

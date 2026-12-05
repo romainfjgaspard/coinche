@@ -18,7 +18,7 @@
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
  *
- * AMBIANCES (poker,foyer by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
+ * AMBIANCES (poker,foyer,neon by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
  * SIZES (tel, tel-small, pc, pc-small, pc-laptop, pc-wide) and MOMENTS narrow the run; DUMP=1 prints what each screen keeps clear, to place objects.
  * Exits 1 on the first overlap list that is not empty.
  */
@@ -26,7 +26,7 @@ import { chromium } from 'playwright'
 
 const URL = 'http://localhost:5173/coinche/'
 const list = (value, fallback) => (value ?? fallback).split(',').filter(Boolean)
-const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer')
+const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer,neon')
 /** '' stands for the ambiance's own felt. */
 const FELTS = list(process.env.FELTS, '').length ? list(process.env.FELTS, '') : ['']
 const TABLES = list(process.env.TABLES, 'coinche,enculette')

@@ -7,7 +7,7 @@ import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import type { StrikeKind } from '../decor/strike'
 import { type SoundManager, createSoundManager } from '../sound/soundManager'
-import { SOUND_SETTINGS_KEY, type SoundSettings, readSoundSettings } from '../sound/sounds'
+import { type Cue, SOUND_SETTINGS_KEY, type SoundSettings, readSoundSettings } from '../sound/sounds'
 import { useDecor } from './decor'
 
 function stored(): string | null {
@@ -61,5 +61,10 @@ export const useSound = defineStore('sound', () => {
     manager?.strike(kind)
   }
 
-  return { settings, start, strike }
+  /** A sound of the table's ambiance, when its objects react to the game. */
+  function cue(name: Cue): void {
+    manager?.cue(name)
+  }
+
+  return { settings, start, strike, cue }
 })

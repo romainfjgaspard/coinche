@@ -8,7 +8,7 @@ La table prend l'allure que la tablée choisit : cinq réglages indépendants, q
 - **Le jeu de cartes** dessine les faces des 32 cartes : le Classique (dessiné par l'app, le portrait français pour les figures), le Présidentiel ou Canopée (32 images chacun).
 - **Le dos** s'imprime au dos de chaque carte vue de dos.
 
-Aujourd'hui, trois ambiances ont un rendu : le **Classique**, le **Poker** et le **Foyer** ; les **douze tapis, les six bords et les dix dos** existent, plus le dos propre du Poker et celui du Foyer, **dessinés par l'app ou en images faites avec ChatGPT** (« Les images », plus bas) ; **trois jeux de cartes**, le Classique, le Présidentiel et Canopée. Les quatre autres ambiances existent au catalogue sans rendu, cachées : un décor qui en nomme une s'affiche en Classique. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). **Le décor est un réglage partagé de la table** : n'importe quel joueur assis le choisit, à tout moment, et les quatre écrans le suivent (« Le décor partagé », plus bas) ; l'accueil reste en Classique.
+Aujourd'hui, quatre ambiances ont un rendu : le **Classique**, le **Poker**, le **Foyer** et **l'Arcade** ; les **douze tapis, les six bords et les dix dos** existent, plus le dos propre du Poker, celui du Foyer et celui de l'Arcade, **dessinés par l'app ou en images faites avec ChatGPT** (« Les images », plus bas) ; **trois jeux de cartes**, le Classique, le Présidentiel et Canopée. Les trois autres ambiances existent au catalogue sans rendu, cachées : un décor qui en nomme une s'affiche en Classique. **La coinche tape la table** (un poing, un sursaut, un tampon, la réaction de l'ambiance) et **chaque ambiance a ses sons** (le coup, une boucle). **Le décor est un réglage partagé de la table** : n'importe quel joueur assis le choisit, à tout moment, et les quatre écrans le suivent (« Le décor partagé », plus bas) ; l'accueil reste en Classique.
 
 ## Le catalogue (`src/decor/catalog.ts`)
 
@@ -20,7 +20,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 | Poker | `poker` | oui | `black-leather` | le sien : `casino` |
 | Foyer | `foyer` | non | aucun | le sien : `coaster` |
 | Chez mamie | `grandma` | non | aucun | le sien, à dessiner |
-| Néon arcade | `neon` | non | aucun | le sien, à dessiner |
+| Arcade | `neon` | non | aucun | le sien : `arcade` |
 | Guinguette | `guinguette` | non | aucun | le sien, à dessiner |
 | Chalet | `chalet` | non | aucun | le sien, à dessiner |
 
@@ -39,7 +39,7 @@ Pur et typé. Les identifiants sont courts et stables (`^[a-z0-9-]{1,24}$`), par
 - **un bord absent ou inconnu** reste « pas de bord choisi » (`choice.edge` vaut `null`) : chaque ambiance à tapis montre alors le sien (`ownEdge` : le noyer au Classique, le cuir noir au Poker) ; **un bord choisi** vaut pour le Classique et le Poker ; dans une ambiance sans tapis, le bord est gardé (`choice.edge`) mais n'y pose rien (`edge` vaut `null`) : le Foyer garde sa table ;
 - **un jeu inconnu, ou absent** (un décor écrit avant les jeux) est le jeu Classique ;
 - **« Au nom de la table » sans table nommée** (partie par code seul) écrit « COINCHE » dans son cartouche ;
-- **« Assorti »** devient le dos propre du jeu s'il en a un (`marianne` pour le Présidentiel, `canopee` pour Canopée : le jeu prime sur l'ambiance), sinon le dos propre de l'ambiance quand le catalogue l'a (`ownBack` : le treillis rouge en Classique, `casino` au Poker, `coaster` au Foyer) ; sinon `back` reste `matching`. Les dos propres des ambiances (`AMBIANCE_BACKS`) ne se choisissent pas : un `casino` brut redevient « Assorti ».
+- **« Assorti »** devient le dos propre du jeu s'il en a un (`marianne` pour le Présidentiel, `canopee` pour Canopée : le jeu prime sur l'ambiance), sinon le dos propre de l'ambiance quand le catalogue l'a (`ownBack` : le treillis rouge en Classique, `casino` au Poker, `coaster` au Foyer, `arcade` à l'Arcade) ; sinon `back` reste `matching`. Les dos propres des ambiances (`AMBIANCE_BACKS`) ne se choisissent pas : un `casino` brut redevient « Assorti ».
 
 Les tests sont dans `src/decor/__tests__/catalog.test.ts`.
 
@@ -79,7 +79,7 @@ Le bord est le rail qui court autour du tapis. `TableEdge` le pose en quatre cô
 
 **Tous les autres dos sont des images**, montrées par `CardBackArt` sur une carte de 100 × 144 mise à la taille du dos, sur leur couleur moyenne tant que l'image n'est pas là :
 
-- les dos faits avec ChatGPT (« Les images »), déjà coupés à la carte : la **rosace art déco** ; **Canopée**, le dos du jeu du même nom ; **« Au nom de la table »**, le nom écrit par l'app en or dans le cartouche de l'image, une seule fois, au milieu (le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus, `tableNameLines`, `src/decor/tableNameBack.ts`, testé ; sans nom, une partie par code seul, la plupart, « COINCHE ») ; le **casino**, dos propre du Poker, et le **sous-bock**, dos propre du Foyer ;
+- les dos faits avec ChatGPT (« Les images »), déjà coupés à la carte : la **rosace art déco** ; **Canopée**, le dos du jeu du même nom ; **« Au nom de la table »**, le nom écrit par l'app en or dans le cartouche de l'image, une seule fois, au milieu (le nom de la table nommée en capitales, ses tirets en espaces, ses mots rangés en trois lignes au plus, `tableNameLines`, `src/decor/tableNameBack.ts`, testé ; sans nom, une partie par code seul, la plupart, « COINCHE ») ; le **casino**, dos propre du Poker, et le **sous-bock**, dos propre du Foyer ; l'**arcade**, dos propre de l'Arcade, dessiné par l'app (`arcadeBackSvg`, `src/decor/arcadeArt.ts`) : un double néon rose et cyan sur du verre noir, le monstre au milieu ;
 - **Glucksmann**, **Mélenchon**, **Siamo tutti antifascisti**, **Marianne** : la photo, l'affiche ou le dessin entier, coupée aux proportions de la carte (`public/portraits/*-card.webp`, crédits dans `public/portraits/LICENCE.md`).
 
 Couchée dans la pile d'un joueur de côté, la carte tourne d'un quart, le haut vers le centre de la table : une image regarde le milieu des deux côtés (`sideBackTurn.ts`).
@@ -202,6 +202,9 @@ Les valeurs de chaque ambiance vivent dans `src/decor/themes.ts` (`AMBIANCE_THEM
 | --- | --- | --- | --- | --- |
 | Poker | `#211a1e`, `#151114` (noir de salle) | `#f6f1e7`, `#ddd5c6`, `#b3a68e`, `#857b6a` | `#0b090a`, `#141012` | or à 34 %, filet or plein |
 | Foyer | `#2e2017`, `#20160f` (brun de bistrot) | `#fbf2e2`, `#ead7bb`, `#c2a682`, `#957c60` | `#130d09`, `#2a1a10` | lueur chaude, sans couture |
+| Arcade | `#171a38`, `#0f1128` (nuit bleu-noir) | `#f5f3ff`, `#d6d8f7`, `#a3a9e0`, `#7a80b8` | `#05060f`, `#0b0c1a` | néon rose à 35 %, filet néon rose plein |
+
+**Une police propre** : une ambiance peut apporter la police de ses titres (`AMBIANCE_FONTS`, fichiers dans `public/fonts/`, licences dans son `LICENCE.md`) ; `themeCss` la déclare (`@font-face`, `font-display: swap`) avec le thème, et le navigateur ne la télécharge que quand un texte de l'ambiance s'y affiche. L'Arcade écrit ses titres (`--ambiance-font-display` : le score du bandeau, « Contrat réussi », « Partie gagnée ») en **Silkscreen**, une police en pixels sous licence OFL (32 ko) ; le texte courant reste celui de l'app.
 
 ## Une seule surface de table (`src/components/TableSurface.vue`)
 
@@ -234,7 +237,7 @@ Le dos du décor se voit autour des cartes. Tout se lit dans l'état déjà lu d
 
 ## Les ambiances et leurs objets (`src/decor/ambiances/`)
 
-Chaque ambiance dessinée est **un kit chargé à la demande** (`KIT_LOADERS`, un import dynamique par ambiance) : ses objets (`Objects`, un composant Vue), sa surface (`surface`, un `FeltLook`, s'il n'a pas de tapis) et la forme de sa table (`table`). Le Classique n'a pas de kit. Poids construit : Poker 7,0 ko de JS et 0,4 ko de CSS, Foyer 11,1 ko et 0,5 ko ; le paquet principal prend 11,5 ko (thèmes, calculs, branchements).
+Chaque ambiance dessinée est **un kit chargé à la demande** (`KIT_LOADERS`, un import dynamique par ambiance) : ses objets (`Objects`, un composant Vue), sa surface (`surface`, un `FeltLook`, s'il n'a pas de tapis) et la forme de sa table (`table`). Le Classique n'a pas de kit. Poids construit : Poker 7,0 ko de JS et 0,4 ko de CSS, Foyer 11,1 ko et 0,5 ko, Arcade 9,2 ko et 0,8 ko ; le paquet principal prend 11,5 ko (thèmes, calculs, branchements), et 2,6 ko compressés de plus pour l'Arcade (sa police pixel, son dos et sa vignette dessinés, son thème).
 
 **Ce que voient les objets** (`src/decor/tableScene.ts`, pur, testé) : chaque table construit une scène, `{ spots, facts }`, et la donne à `TableSurface` (`scene`), qui monte les objets du kit dans son calque.
 
@@ -260,6 +263,15 @@ Rien ne bouge pendant qu'on joue une carte : les objets ne suivent que la donne,
 - le score à la craie sur une ardoise (une image, ses proportions fixes ; trois lignes plus petites à l'enculette), Nous et Eux dans leurs couleurs ;
 - la table réagit au jeu (`glassOf`, testé) : le preneur qui chute vide son demi d'un coup au décompte (il est resservi à la donne suivante), et en fin de partie les perdants paient leur tournée, les demis des gagnants remplis à ras bord, la mousse qui déborde (à l'enculette aussi, pour chacun de ses gagnants).
 
+**Arcade** (`ambiances/neon/`, calculs dans `src/decor/arcade.ts` et `src/decor/pixels.ts`, dessins dans `src/decor/arcadeArt.ts`, testés ; **tout est dessiné par l'app**, aucune image à charger) :
+
+- la surface : une table cocktail vue de dessus, son plateau de verre noir sur un écran qui luit faiblement dessous, de fines lignes de balayage, un reflet et des bords dans l'ombre (`surface.ts`) ; au lieu de la couture, un néon rose qui luit, doublé d'un fin néon cyan, qui respire lentement (`neon-breathe`, `style.css`, coupé par `prefers-reduced-motion`) ; la table du PC garde ses coins d'aujourd'hui (le kit déclare `lineStyle`, `phoneRadius` et `breathes` en plus de la forme : `AmbianceTable`, `kit.ts`) ; sous le verre, les étoiles pixel de l'écran d'attente défilent très lentement (`starField`, `StarField.vue`, ni objet ni obstacle) ;
+- les dessins en pixels : chaque sprite est une liste de lignes de caractères, un caractère par couleur (`ARCADE_INK`), tracé net en rectangles (`spriteRuns`, `PixelArt.vue`) ; les chiffres et les lettres du score viennent d'une police pixel 3 × 5 de l'app (`pixelText`), pas de la police des titres ;
+- une pile de jetons d'arcade devant chaque joueur, une pièce dépensée à chaque donne, de dix à une (`coinsLeft`) ; en fin de partie, des étincelles montent au-dessus des piles des gagnants ;
+- le score sous la vitre, comme en haut d'un écran d'arcade : « NOUS 0340 », « EUX 0260 » dans leurs couleurs (les initiales de chaque joueur à l'enculette), les chiffres qui défilent quand le score monte (`rollScore`) ; « INSERT COIN » clignote un instant quand une donne commence sous les yeux (`newDealSeen`) ; en fin de partie, « HIGH SCORE », les initiales des gagnants (`initialsOf`, trois lettres sans accent par joueur, `Side.initials` de `tableScene.ts`) et leur score ;
+- le monstre, une créature de l'app (un œil, deux cornes, en cyan), et ses trois vies au-dessus de lui : il perd une vie à chaque chute d'un preneur dans la partie (`livesLeft`, les chutes comptées dans le journal, `falls` de `TableFacts`), en clignotant, avec son petit son (`cue('life')`) ; à zéro, il est KO jusqu'à la partie suivante ;
+- à la frappe de la coinche, le néon flashe autour du verre, le monstre saute, et le combo s'allume à la place du score : « ×2 », « ×4 COMBO » à la surcoinche (`comboOf`).
+
 **Le placement se vérifie** avec `npm run test:objets` (`tests/decor-objets.mjs`) : pour chaque ambiance, chaque moment, la coinche et l'enculette, en 390 × 844, 360 × 640, 1920 × 1080, 1366 × 768, 1536 × 864 et 2560 × 1440, aucun objet (`[data-ambiance-object]`) sous une carte, une place du pli (`[data-trick-spot]`, en développement seulement), un tas de plis (`[data-trick-pile]`, qui porte la place de son joueur : `me`, `left`, `top`, `right` ; sa boîte entière, même vide), un bouton ou un texte, ni hors de l'écran ; aucun tas sous une carte, une place du pli, un bouton ou un texte ; un panneau posé sur la table (`[data-overlay]`) peut cacher un objet entier, jamais à moitié ; et rien ne bouge quand une carte est jouée. Sur PC, rien de ce qui est posé sur le tapis (textes, boutons, cartes) ne croise le filet imprimé (`[data-table-line]` : la couture, le filet d'un tapis de bar, celui du casino), droit ou arrondi : une table aux coins plus ronds doit rentrer ses blocs. `FELTS` essaie des tapis tour à tour, `DUMP=1` liste ce que chaque écran garde libre.
 
 ## La coinche qui tape la table
@@ -276,7 +288,7 @@ Quand une coinche ou une surcoinche arrive, chaque écran la voit : un poing arr
 
 ## Les sons (`src/sound/`)
 
-Un coup par ambiance, joué à chaque impact du poing (deux fois, plus fort, à la surcoinche), qui mêle le poing sur la table et le bruit de l'ambiance (les jetons au Poker, les demis qui trinquent au Foyer) ; et une boucle d'ambiance discrète (un murmure de salle en Classique, une salle de casino, un bar). Les fichiers sont dans `public/sounds/`, chacun de moins de 100 ko, tous dans le domaine public (CC0), avec leur source dans `public/sounds/LICENCE.md`.
+Un coup par ambiance, joué à chaque impact du poing (deux fois, plus fort, à la surcoinche), qui mêle le poing sur la table et le bruit de l'ambiance (les jetons au Poker, les demis qui trinquent au Foyer, un bip de borne à l'Arcade) ; une boucle d'ambiance discrète (un murmure de salle en Classique, une salle de casino, un bar, une salle d'arcade) ; et les petits sons propres d'une ambiance (`cues`), joués une fois quand sa table réagit au jeu : la vie perdue du monstre de l'Arcade (`cue('life')`, avec les coups : l'interrupteur « Coups » les coupe aussi). Les fichiers sont dans `public/sounds/`, chacun de moins de 100 ko, tous dans le domaine public (CC0), avec leur source dans `public/sounds/LICENCE.md`.
 
 - **Le catalogue** (`sounds.ts`, pur, testé) : les fichiers de chaque ambiance (`SOUNDS` ; aucune autre ambiance n'a de son), et les deux interrupteurs de l'appareil, « Coups » (activé par défaut) et « Ambiance » (coupé par défaut), retenus dans `localStorage` (`coinche.sons`), jamais partagés avec la table (`readSoundSettings`).
 - **Le gestionnaire** (`soundManager.ts`, testé avec un faux contexte audio) : rien avant le premier geste sur la page (ni contexte audio, ni fichier chargé) ; chaque fichier chargé quand il sert pour la première fois ; la boucle à un volume bas fixé (`AMBIANCE_VOLUME`), sans curseur ; tout en pause quand l'onglet passe en arrière-plan.
@@ -328,4 +340,4 @@ Avant chaque capture, le script attend toutes les images du décor (les `<img>`,
 
 **Les vidéos** des mouvements : `npm run test:videos` (`tests/decor-videos.mjs`) enregistre en WebM, sur téléphone et PC, la coinche et la surcoinche qui tapent la table dans chaque ambiance (`classic-coinche`, `poker-surcoinche`…, vues arriver par le détecteur de la table), le pot qui glisse (`poker-deal-end`), le demi qui baisse entre deux donnes (`foyer-next-deal`), le demi du preneur vidé à la chute (`foyer-fall`), la tournée des perdants (`foyer-game-end`, `foyer-enculette-game-end`), le pli qui file vers son tas (`classic-gather`, `foyer-gather`) ; `OUT_DIR`, `CLIPS`, `SIZES`, et `REDUCED=1` pour les voir comme un appareil qui demande moins d'animations (fichiers en `-reduit`).
 
-**La stabilité aux clics** de la table se rejoue sur la vitrine avec le script du skill `frontend-interaction-stability`, sur `tests/stabilite-vitrine-tel.json` et `tests/stabilite-vitrine-pc.json` (dernier pli, historique des enchères, bulle du blitz au salon, enculette, et la frappe de la coinche et de la surcoinche, mesurée pendant qu'elle joue : sur PC par les boutons de la vitrine, sur téléphone par `strike=`), en Classique, au Poker et au Foyer : rien ne doit bouger. `npm run test:objets` vérifie en plus, image après image pendant chaque frappe, que rien hors de la surface de la table ne bouge d'un pixel, et que la surface, elle, sursaute.
+**La stabilité aux clics** de la table se rejoue sur la vitrine avec le script du skill `frontend-interaction-stability`, sur `tests/stabilite-vitrine-tel.json` et `tests/stabilite-vitrine-pc.json` (dernier pli, historique des enchères, bulle du blitz au salon, enculette, et la frappe de la coinche et de la surcoinche, mesurée pendant qu'elle joue : sur PC par les boutons de la vitrine, sur téléphone par `strike=`), en Classique, au Poker, au Foyer et à l'Arcade, et le choix de l'Arcade dans le panneau : rien ne doit bouger. `npm run test:objets` vérifie en plus, image après image pendant chaque frappe, que rien hors de la surface de la table ne bouge d'un pixel, et que la surface, elle, sursaute.

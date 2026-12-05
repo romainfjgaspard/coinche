@@ -36,8 +36,8 @@ describe('coincheFacts', () => {
 
   it('gives the two sides, mine first, with their scores', () => {
     expect(coincheFacts(base).sides).toEqual([
-      { label: 'Nous', tone: 'us', score: 340, seat: null },
-      { label: 'Eux', tone: 'them', score: 260, seat: null },
+      { label: 'Nous', tone: 'us', score: 340, seat: null, initials: 'VIV ROM' },
+      { label: 'Eux', tone: 'them', score: 260, seat: null, initials: 'ROU BEN' },
     ])
     expect(coincheFacts({ ...base, me: 'benel' }).sides.map((s) => s.score)).toEqual([260, 340])
   })
@@ -65,6 +65,16 @@ describe('coincheFacts', () => {
     expect(coincheFacts(over).winners).toEqual([0])
     expect(coincheFacts({ ...over, me: 'benel' }).winners).toEqual([1])
   })
+
+  it('signs each side with the initials of its players, from their names', () => {
+    const names = { romain: 'Romain', benel: 'Bénel', viv: 'Viv', roux: 'Roux' }
+    expect(coincheFacts({ ...base, names }).sides.map((s) => s.initials)).toEqual(['VIV ROM', 'ROU BEN'])
+  })
+
+  it('counts the falls of the game, none by default', () => {
+    expect(coincheFacts(base).falls).toBe(0)
+    expect(coincheFacts({ ...base, falls: 2 }).falls).toBe(2)
+  })
 })
 
 describe('enculetteFacts', () => {
@@ -89,11 +99,12 @@ describe('enculetteFacts', () => {
   it('gives one side per player, each at their seat, and never a stake', () => {
     const facts = enculetteFacts(enc)
     expect(facts.sides).toEqual([
-      { label: 'Benel', tone: 'player', score: 102, seat: 'me' },
-      { label: 'Viv', tone: 'player', score: 102, seat: 'left' },
-      { label: 'Romain', tone: 'player', score: 120, seat: 'right' },
+      { label: 'Benel', tone: 'player', score: 102, seat: 'me', initials: 'BEN' },
+      { label: 'Viv', tone: 'player', score: 102, seat: 'left', initials: 'VIV' },
+      { label: 'Romain', tone: 'player', score: 120, seat: 'right', initials: 'ROM' },
     ])
     expect(facts.stake).toBeNull()
+    expect(facts.falls).toBe(0)
     expect(facts.dealWinner).toBeNull()
     expect(facts.players).toBe(3)
   })

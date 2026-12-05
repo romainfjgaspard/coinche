@@ -120,7 +120,7 @@ describe('readSoundSettings', () => {
 
 describe('SOUNDS', () => {
   it('gives a strike and a loop to each ambiance drawn, and nothing to the others', () => {
-    for (const id of ['classic', 'poker', 'foyer'] as const) {
+    for (const id of ['classic', 'poker', 'foyer', 'neon'] as const) {
       expect(SOUNDS[id]?.hit).toMatch(/\.mp3$/)
       expect(SOUNDS[id]?.loop).toMatch(/\.mp3$/)
     }
@@ -214,9 +214,37 @@ describe('createSoundManager', () => {
     expect(ctx().played[1].stopped).toBe(true)
   })
 
+  it('plays a cue of the ambiance at once, loaded with its strike, and keeps quiet with the strikes', async () => {
+    const { manager, page, ctx, loaded, settle } = setUp()
+    manager.set({ ambiance: 'neon', hits: true, loop: false })
+    page.fire('pointerdown')
+    await settle()
+    expect(loaded).toEqual(['/s/neon-hit.mp3', '/s/neon-life.mp3'])
+    manager.cue('life')
+    await settle()
+    expect(ctx().played.map((p) => [p.url, p.at, p.loop])).toEqual([['/s/neon-life.mp3', 10, false]])
+    manager.set({ ambiance: 'neon', hits: false, loop: false })
+    manager.cue('life')
+    await settle()
+    expect(ctx().played).toHaveLength(1)
+  })
+
+  it('plays no cue in an ambiance that has none, nor in the background', async () => {
+    const { manager, page, ctx, settle } = setUp()
+    manager.set({ ambiance: 'foyer', hits: true, loop: false })
+    page.fire('pointerdown')
+    manager.cue('life')
+    await settle()
+    manager.set({ ambiance: 'neon', hits: true, loop: false })
+    page.hide()
+    manager.cue('life')
+    await settle()
+    expect(ctx().played).toEqual([])
+  })
+
   it('plays nothing in an ambiance without sounds', async () => {
     const { manager, page, ctx, loaded, settle } = setUp()
-    manager.set({ ambiance: 'neon', hits: true, loop: true })
+    manager.set({ ambiance: 'grandma', hits: true, loop: true })
     page.fire('pointerdown')
     manager.strike('coinche')
     await settle()
