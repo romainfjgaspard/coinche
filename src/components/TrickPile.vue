@@ -23,7 +23,7 @@ const props = withDefaults(
     /** The seat it lies in front of, as the table names it. */
     seat?: string
   }>(),
-  { most: 8 },
+  { most: 8, seat: '' },
 )
 
 const DEV = import.meta.env.DEV
@@ -41,7 +41,7 @@ const cards = computed(() =>
   <div
     class="pointer-events-none"
     :style="{ width: `${box.w}px`, height: `${box.h}px` }"
-    :data-trick-pile="DEV ? (seat ?? '') : undefined"
+    :data-trick-pile="DEV ? seat : undefined"
     :role="count ? 'img' : undefined"
     :aria-label="count ? `${label} : ${count} pli${count > 1 ? 's' : ''}` : undefined"
   >
