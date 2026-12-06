@@ -5,18 +5,18 @@
  * written in the cartouche of its own; and four whole pictures (two portraits, a poster
  * and the Présidentiel deck's Marianne, `public/portraits/`), cut to the card; the Arcade's
  * neon back, drawn by the app as an SVG of a whole card (`arcadeArt.ts`). Laid on a
- * 100 × 144 card, scaled to the size of the back. Lying in a side seat's stack, turned a
- * quarter, its top towards the centre.
+ * 100 × 144 card, scaled to the size of the back. In another player's hand, turned its top
+ * towards the centre: a quarter at a side seat, half a turn at my partner's.
  */
 import { computed } from 'vue'
 import type { DrawnBackId } from '../decor/catalog'
 import { arcadeBackSvg, svgUri } from '../decor/arcadeArt'
 import { BACK_PICTURES, asset } from '../decor/pictures'
-import { sideBackTurn, type SideSeat } from '../decor/sideBackTurn'
+import { type BackSeat, backTurn, lies } from '../decor/backTurn'
 
 type Art = Exclude<DrawnBackId, 'matching' | 'red-lattice' | 'blue-lattice'>
 
-const props = defineProps<{ art: Art; seat?: SideSeat; nameLines?: string[] | null }>()
+const props = defineProps<{ art: Art; seat?: BackSeat; nameLines?: string[] | null }>()
 
 const W = 100
 const H = 144
@@ -55,8 +55,8 @@ const cartouche = computed(() => {
   }))
 })
 
-const viewBox = computed(() => (props.seat ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`))
-const turn = computed(() => (props.seat ? sideBackTurn(props.seat, W, H) : undefined))
+const viewBox = computed(() => (lies(props.seat) ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`))
+const turn = computed(() => (props.seat ? backTurn(props.seat, W, H) : undefined))
 </script>
 
 <template>

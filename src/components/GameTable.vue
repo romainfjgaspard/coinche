@@ -415,6 +415,7 @@ const playing = computed(() => session.game?.phase !== 'bidding')
         v-for="i in remaining(around.top)"
         :key="i"
         :width="BACK"
+        seat="top"
         :style="{ marginLeft: i === 1 ? '0' : '-16px' }"
       />
     </div>
