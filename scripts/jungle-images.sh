@@ -77,7 +77,7 @@ ff -i "$SRC/Motif tropical symétrique en feuilles de monstera.png" -vf "scale=2
   $(webp 80) "$OUT/backs/foliage.webp"
 
 # Its thumbnail in the decor panel, cut to 5:3 like the others.
-ff -i "$SRC/Nature morte tropicale au coco et cartes.png" -vf "crop=1536:922:0:51,scale=400:240:flags=lanczos" \
+ff -i "$SRC/Ambiance jungle au coco et hibiscus.png" -vf "crop=1536:922:0:51,scale=400:240:flags=lanczos" \
   $(webp 80) "$OUT/tiles/jungle.webp"
 
 du -b "$OUT"/jungle/* "$OUT"/backs/foliage.webp "$OUT"/tiles/jungle.webp

@@ -18,7 +18,7 @@ const BASE: Partial<Record<AmbianceId, string>> = {
   poker: '#183a1f',
   foyer: '#5c3315',
   neon: '#07071a',
-  jungle: '#a67b49',
+  jungle: '#aa5a27',
 }
 /** The thumbnails drawn by the app. */
 const DRAWN: Partial<Record<AmbianceId, string>> = { neon: svgUri(arcadeTileSvg()) }
