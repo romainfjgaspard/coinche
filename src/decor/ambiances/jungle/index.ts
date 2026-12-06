@@ -1,5 +1,5 @@
 /**
- * The Jungle (docs/DECOR.md): a softened madras cloth in a bamboo rail, great leaves
+ * The Jungle (docs/DECOR.md): a warm madras cloth in a bamboo rail, great leaves
  * leaning in from the edges of the screen, a coconut in front of each player, a parrot
  * perched on a corner of the rail, fruits on the others, the score painted on a sign, the
  * sunlight through the leaves. Its pictures were made with ChatGPT (`pictures.ts`); the

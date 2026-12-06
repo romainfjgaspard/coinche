@@ -2,18 +2,16 @@
 /**
  * What lies on the Jungle's table (docs/DECOR.md): the sunlight through the leaves on the
  * cloth; a coconut in front of each player, its milk going down at every deal; the score
- * painted on a sign; on a PC, the parrot perched on the rail's top right corner, a fruit or
- * a flower on each other corner; the great leaves leaning in from the edges of the screen. Each
- * object on the cloth stands in a free place of the table (`scene.spots`), shrunk to fit
- * it, or is left out when the place is too small for it; the parrot and the fruits sit
- * across the rail's corners, where nothing of the game goes; the leaves in the margins,
- * free places at the edges of the screen. The levels change with
- * the deal and its count only, never while a card is played.
+ * painted on a sign; on a PC, fruits and a flower on the rail, near its corners; the great
+ * leaves leaning in from the edges of the screen. Each object on the cloth stands in a free
+ * place of the table (`scene.spots`), shrunk to fit it, or is left out when the place is
+ * too small for it; the fruits lie on the rail, where nothing of the game goes; the leaves
+ * in the margins, free places at the edges of the screen. The levels change with the deal
+ * and its count only, never while a card is played.
  *
  * The table reacts to the game (`coconutOf`): the taker who falls empties their coconut at
  * once; at the end of the game the parrot lands on a winner's coconut and fresh coconuts
- * are brought to the losers. When the coinche strikes the table, the parrot flies up with
- * a beat of its wings and comes back crying, and the coconuts hop. Without motion
+ * are brought to the losers. When the coinche strikes the table, the coconuts hop. Without motion
  * (`prefers-reduced-motion`), nothing sways, drifts nor flies.
  */
 import { computed } from 'vue'
@@ -65,24 +63,27 @@ const cocos = computed(() =>
 )
 /** The sign's picture, 120 × 62. */
 const sign = computed(() => sized(spots.value.board, 118, 84, 1, 62 / 120))
-/** The parrot, two thirds as wide as it is high, and a fruit, at the phone's scale. */
-const PARROT = 50
+/** A fruit's width, at the phone's scale. */
 const FRUIT = 36
 /**
- * The fruits across the rail's corners, but the top right one, where the parrot perches:
- * each one's corner, its picture, its size against a fruit's, its turn, and whether it lies
- * on a bottom corner (`low`).
+ * The fruits on the rail, each a little off a corner, along a side, as on ChatGPT's style
+ * board: the corner it is near, its picture, its size against a fruit's, its turn, and
+ * whether it lies on the bottom of the table (`low`).
  */
 const CORNER_FRUITS = [
   { corner: 'top-left', file: JUNGLE_PICTURES.mango, size: 1.1, turn: -28, low: false },
   { corner: 'bottom-left', file: JUNGLE_PICTURES.hibiscus, size: 1.15, turn: 12, low: true },
   { corner: 'bottom-right', file: JUNGLE_PICTURES.lime, size: 1, turn: 8, low: true },
 ] as const
-/** A corner of the cloth, as a position: the piece centred on the rail's corner. */
-const CORNER_AT: Record<(typeof CORNER_FRUITS)[number]['corner'], Record<string, string>> = {
-  'top-left': { left: '0', top: '0', transform: 'translate(-60%, -60%)' },
-  'bottom-left': { left: '0', bottom: '0', transform: 'translate(-60%, 60%)' },
-  'bottom-right': { right: '0', bottom: '0', transform: 'translate(60%, 60%)' },
+/**
+ * Where each fruit lies, in the cloth's frame: on the left rail below the top corner and
+ * above the bottom one, on the bottom rail left of its right corner; over the rail and the
+ * room, clear of the cloth, where the bidding's history and the contract lie.
+ */
+const NEAR_CORNER: Record<(typeof CORNER_FRUITS)[number]['corner'], Record<string, string>> = {
+  'top-left': { left: '0', top: '13%', transform: 'translate(-80%, -50%)' },
+  'bottom-left': { left: '0', bottom: '10%', transform: 'translate(-58%, 50%)' },
+  'bottom-right': { right: '5%', bottom: '0', transform: 'translate(50%, 58%)' },
 }
 /**
  * On a PC only: a phone's table reaches the edges of the screen, its corners under the
@@ -94,12 +95,14 @@ const fruits = computed(() =>
     .filter((f) => !(f.low && facts.value.phase === 'bidding'))
     .map((f) => ({
       ...f,
-      style: { ...CORNER_AT[f.corner], width: px(FRUIT * f.size * scale.value) },
+      style: { ...NEAR_CORNER[f.corner], width: px(FRUIT * f.size * scale.value) },
     })),
 )
 /**
- * At the end of the game, the parrot lands on a winner's coconut, mine first: centred on
- * it, a little lower than it, so that it stands within the coconut's own square.
+ * The parrot comes only at the end of the game: it lands on a winner's coconut, mine
+ * first, centred on it, a little lower than it, so that it stands within the coconut's own
+ * square. Its pictures stand it on a perch of their own, which on the rail would read as a
+ * stick laid on the table: it perches on the rail once it has pictures without one.
  */
 const parrot = computed(() => {
   const landing = parrotLandings(facts.value)
@@ -107,16 +110,10 @@ const parrot = computed(() => {
     .find((c) => !!c)
   if (landing) {
     const width = (landing.size / 1.5) * 0.92
-    return { box: landing.box, width, landed: true }
+    return { box: landing.box, width }
   }
-  return pc.value ? { box: null, width: PARROT * scale.value, landed: false } : null
+  return null
 })
-/** The parrot on the rail's top right corner: its perch on the rail, its body over the room. */
-const perched = computed(() => ({
-  right: '0',
-  top: '0',
-  transform: 'translate(45%, -88%)',
-}))
 /** The leaves, in the room's corners: as long as a third of the PC's height. */
 const leaves = computed(() => leafLayout(spots.value.margins, 380 * unit.value))
 
@@ -156,17 +153,8 @@ const DAPPLE_STRENGTH = 0.5
       :style="{ ...f.style, rotate: `${f.turn}deg` }"
       draggable="false"
     />
-    <div
-      v-if="parrot"
-      class="absolute flex justify-center"
-      :class="parrot.landed ? 'items-center' : 'items-end'"
-      :style="parrot.box ? at(parrot.box) : perched"
-    >
-      <Parrot
-        data-ambiance-object="perroquet"
-        :width="parrot.width"
-        :strike="parrot.landed ? null : strike"
-      />
+    <div v-if="parrot" class="absolute flex items-center justify-center" :style="at(parrot.box)">
+      <Parrot data-ambiance-object="perroquet" :width="parrot.width" />
     </div>
     <Leaf v-for="(l, i) in leaves" :key="`${l.margin.from} ${i}`" :place="l" :index="i" />
   </div>

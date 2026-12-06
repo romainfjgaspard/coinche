@@ -21,11 +21,13 @@ alpha() { echo -pix_fmt yuva420p; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# The madras of the cloth: it already repeats without a seam. Softened like a cloth washed
-# in the sun, so that the cards stand out on it (less saturated, a little darker), and
-# shown 320 px wide.
+# The madras of the cloth: it already repeats without a seam. Warmed a little, as on
+# ChatGPT's style board (a touch of red and yellow, a touch less blue), and shown 640 px
+# wide: large checks, as on the board. Scaled to 800 px: its weave is all fine detail,
+# which twice the size would only make three times as heavy.
 ff -i "$SRC/madras_jungle_seamless_1024.png" \
-  -vf "eq=saturation=0.72:brightness=-0.07:gamma=0.94,scale=640:640:flags=lanczos" $(webp 74) "$OUT/jungle/madras.webp"
+  -vf "eq=saturation=0.95:brightness=0.01,colorbalance=rm=0.06:gm=0.02:bm=-0.08,scale=800:800:flags=lanczos" \
+  $(webp 74) "$OUT/jungle/madras.webp"
 
 # The bamboo rail: three canes across, cut to their band and laid along the side; its
 # seam is cross-faded over 48 px with the band rolled by half (no node lies there). A copy

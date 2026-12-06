@@ -1,5 +1,5 @@
 /**
- * The Jungle's table (docs/DECOR.md): a softened madras cloth, a picture made with
+ * The Jungle's table (docs/DECOR.md): a warm madras cloth, a picture made with
  * ChatGPT (its weave is in it), repeated, under the shade the leaves cast on its edges.
  * Laid like a felt (`feltLooks.ts`): CSS backgrounds over a cloth. The spots of sunlight
  * coming through the leaves are drawn over it by its objects (`Dapples.vue`), which move.
