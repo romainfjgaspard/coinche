@@ -3,7 +3,7 @@ import type { ArchiveDeal } from '../archive'
 import type { BiddingEntry } from '../bidding'
 import type { Suit } from '../cards'
 import { DEFAULT_SEATING } from '../players'
-import { biddingOf, contractDeclaration, situationOf, takeSituation } from '../statsBids'
+import { biddingOf, contractDeclaration, situationOf, takeSituation, groupSituations } from '../statsBids'
 
 // Default seating: Romain and Viv against Benel and Roux.
 const S = DEFAULT_SEATING
@@ -108,25 +108,33 @@ describe('the situation of a take', () => {
   })
 })
 
-describe('opener and follower, with the success', () => {
+describe('own takes at the opening and in support, with the success', () => {
   const deals = [
-    // Romain opens, Viv follows and takes: made.
+    // Romain opens, Viv raises and takes: Viv's take, in support, made.
     dealOf([bid('romain', 80, 's'), pass('benel'), bid('viv', 100, 's')], 'made'),
-    // Romain alone in hearts: down. The old « alone » is an opener.
+    // Romain alone in hearts: his take, at the opening, down.
     dealOf(
       [bid('romain', 90, 'h'), bid('benel', 100, 'd'), pass('viv'), pass('roux'), bid('romain', 110, 'h')],
       'down',
     ),
-    // Benel opens, Roux follows: made.
+    // Benel opens, Roux raises and takes: Roux's take, in support, made.
     dealOf([bid('benel', 80, 'd'), pass('viv'), bid('roux', 90, 'd')], 'made'),
   ]
 
-  it('counts each player of the team that has the contract, with the contracts made', () => {
+  it('counts the takes of the taker only, by situation, with those made', () => {
     const b = biddingOf(deals, S)
-    expect(b.get('romain')).toMatchObject({ opener: 2, openerMade: 1, follower: 0, followerMade: 0 })
-    expect(b.get('viv')).toMatchObject({ opener: 0, follower: 1, followerMade: 1 })
-    expect(b.get('benel')).toMatchObject({ opener: 1, openerMade: 1 })
-    expect(b.get('roux')).toMatchObject({ follower: 1, followerMade: 1 })
+    expect(b.get('romain')).toMatchObject({ opening: 1, openingMade: 0, support: 0, supportMade: 0 })
+    expect(b.get('viv')).toMatchObject({ opening: 0, support: 1, supportMade: 1 })
+    expect(b.get('roux')).toMatchObject({ opening: 0, support: 1, supportMade: 1 })
+    // Benel opened the diamonds, but Roux took: nothing for Benel.
+    expect(b.get('benel')).toBeUndefined()
+  })
+
+  it('sums the takes of the group by situation, for the reference of each rate', () => {
+    expect(groupSituations([...biddingOf(deals, S).values()])).toEqual({
+      opening: { takes: 1, made: 0 },
+      support: { takes: 2, made: 2 },
+    })
   })
 })
 

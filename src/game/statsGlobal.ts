@@ -721,8 +721,9 @@ export function globalCalls(archives: Archive[]): Map<PlayerId, BidDistribution>
 }
 
 /**
- * Opener and follower, coinches and surcoinches of each player, all games together, read
- * from the deal summaries: a game without one is left aside, and counted in `unlogged`.
+ * Each player's own takes at the opening and in support, his coinches and surcoinches, all
+ * games together, read from the deal summaries: a game without one is left aside, and
+ * counted in `unlogged`.
  * The bots are read under the seating they had (`rawSeating`), so that each one counts
  * with his own partner, then grouped by level like everywhere else.
  */

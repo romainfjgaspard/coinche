@@ -3,10 +3,11 @@
  * Under the table of the duos or of the players, two grids of the same kind:
  *
  * - how high each one climbs: its contracts by tier (80 to 170, capot, générale), made or
- *   failed, ending with its stars, its contracts coinched by the opponents and its
- *   surcoinches;
+ *   failed, ending with its stars, how many of its contracts the opponents coinched, and
+ *   how many of those it surcoinched;
  * - how high each one coinches: its coinches by tier of the opposing contract, won when
- *   the contract fails.
+ *   the contract fails. On a computer it keeps the room of the count columns of the grid
+ *   above, so that the tiers of both fall one under the other.
  *
  * Rows follow the order of the table above. Phone and computer.
  */
@@ -29,6 +30,16 @@ const props = defineProps<{
 
 const GOLD = '#d9a441'
 const DIM = '#6f8f82'
+
+/**
+ * The duos' grids open the Duos tab, under its table, with its large titles; the players'
+ * grids open the Enchères tab, titled like its other blocks.
+ */
+const titleClass = computed(() =>
+  props.kind === 'duo'
+    ? ['mb-1 font-display text-xl', props.phone ? 'mt-6' : 'mt-9 font-normal']
+    : 'mt-5 text-[15px] font-semibold lg:text-[15px]',
+)
 
 const grids = computed(() => tierGrids(props.archives, props.kind))
 const colors = computed(() => colorsOf(playersOf(props.archives)))
@@ -61,8 +72,8 @@ const climbTrailing = computed<GridHead[]>(() => [
         ? 'étoiles de la honte : capots faits sans les avoir annoncés, une par capot de l’équipe'
         : 'étoiles de la honte : capots faits sans les avoir annoncés',
   },
-  { label: 'COINCHÉS', title: 'ses contrats coinchés par l’adversaire, sur tous ses contrats' },
-  { label: 'SURCOINCHES', title: 'surcoinches gagnées / tentées' },
+  { label: 'COINCHÉS', title: 'les contrats pris que l’adversaire a coinchés' },
+  { label: 'SURCOINCHÉS', title: 'les surcoinches posées en retour d’une coinche adverse' },
 ])
 
 const climb = computed<GridSeries[]>(() =>
@@ -80,16 +91,18 @@ const climb = computed<GridSeries[]>(() =>
         tip: `${plural(stars, 'étoile', 'étoiles')} de la honte : ${plural(stars, 'capot fait', 'capots faits')} sans l’avoir annoncé`,
       },
       {
-        text: c.loggedTakes ? `${c.coinched}/${c.loggedTakes}` : '—',
-        tip: c.loggedTakes
-          ? `${plural(c.coinched, 'contrat coinché', 'contrats coinchés')} par l’adversaire sur ${c.loggedTakes}, ${plural(c.coinchedMade, 'réussi', 'réussis')} quand même`
-          : 'aucun contrat dont on a le résumé des donnes',
+        text: c.loggedTakes ? String(c.coinched) : '—',
+        tip: !c.loggedTakes
+          ? 'aucun contrat dont on a le résumé des donnes'
+          : c.coinched
+            ? `${plural(c.coinched, 'contrat coinché', 'contrats coinchés')} par l’adversaire, ${plural(c.coinchedMade, 'réussi', 'réussis')} quand même`
+            : 'aucun contrat coinché par l’adversaire',
       },
       {
-        text: c.surcoinches ? `${c.surcoinchesWon}/${c.surcoinches}` : '—',
+        text: c.loggedTakes ? String(c.surcoinches) : '—',
         tip: c.surcoinches
-          ? `${plural(c.surcoinchesWon, 'surcoinche gagnée', 'surcoinches gagnées')} sur ${c.surcoinches} ${c.surcoinches > 1 ? 'tentées' : 'tentée'}`
-          : 'aucune surcoinche',
+          ? `${plural(c.surcoinches, 'surcoinche posée', 'surcoinches posées')} en retour d’une coinche, ${plural(c.surcoinchesWon, 'gagnée', 'gagnées')} : le contrat a tenu`
+          : 'aucun contrat surcoinché',
       },
     ]
     return [
@@ -133,15 +146,15 @@ const unlogged = computed(() => unloggedNote(grids.value.unlogged))
 <template>
   <section>
     <StatsTitle
-      class="mb-1 font-display text-xl"
-      :class="phone ? 'mt-6' : 'mt-9 font-normal'"
+      :class="titleClass"
       :title="`Jusqu'où ${kind === 'duo' ? 'chaque duo' : 'chacun'} peut monter`"
       :help="kind === 'duo' ? 'tiersDuo' : 'tiersPlayer'"
     />
     <p class="mb-2 text-[13px] text-sage lg:text-xs">
       En % de tous ses contrats : la ligne fait 100 %. Réussis et chutés gardent cette base : ensemble, ils
-      font tous.
-      <template v-if="unlogged">Coinchés et surcoinches : {{ unlogged }}</template>
+      font tous. En bout de ligne, COINCHÉS compte les contrats que l'adversaire a coinchés, SURCOINCHÉS les
+      surcoinches posées en retour.
+      <template v-if="unlogged">Coinchés et surcoinchés : {{ unlogged }}</template>
     </p>
     <DistributionGrid
       :series="climb"
@@ -155,12 +168,7 @@ const unlogged = computed(() => unloggedNote(grids.value.unlogged))
   </section>
 
   <section>
-    <StatsTitle
-      class="mb-1 font-display text-xl"
-      :class="phone ? 'mt-6' : 'mt-9 font-normal'"
-      title="Jusqu'où on coinche"
-      help="tiersCoinche"
-    />
+    <StatsTitle :class="titleClass" title="Jusqu'où on coinche" help="tiersCoinche" />
     <p class="mb-2 text-[13px] text-sage lg:text-xs">
       Le palier du contrat adverse coinché, en part de toutes ses coinches. Une coinche est gagnée quand le
       contrat chute ; les coinches de désespoir n'y sont pas.
@@ -172,6 +180,7 @@ const unlogged = computed(() => unloggedNote(grids.value.unlogged))
       share="de ses coinches"
       :outcome="{ label: 'Coinches', options: ['toutes', 'gagnées', 'perdues'], rate: 'Gagnées à ce palier' }"
       :summary-heads="coincheHeads"
+      :reserve-trailing="phone ? 0 : climbTrailing.length"
       empty="Aucune coinche pour l'instant."
     />
   </section>

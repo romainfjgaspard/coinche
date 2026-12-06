@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Thinking times as distributions: one coloured grid for bidding, one for playing a card, a
- * row per player, the average as summary column. Pauses are not in them.
+ * row per player, the average as summary column; `only` shows one of them. Pauses are not
+ * in them.
  *
  * Each grid counts the decisions that fell into a band of time, or the time spent in it
  * (the share of the player's whole thinking time): four thoughts of 30 s then weigh what
@@ -26,6 +27,8 @@ const props = defineProps<{
   players: PlayerId[]
   colors: Record<PlayerId, string>
   times: Map<PlayerId, Times>
+  /** One grid only: the time to bid sits with the bidding, the time to play with the play. */
+  only?: 'bids' | 'cards'
 }>()
 
 const categories = histogram([], TIME_BOUNDS, timeLabel).map((t) => `${t.label} s`)
@@ -77,7 +80,7 @@ const countLabel = (measure: TimeMeasure) => (n: number) =>
 </script>
 
 <template>
-  <section>
+  <section v-if="only !== 'cards'">
     <StatsTitle
       class="mt-6 text-[15px] font-semibold lg:text-[15px]"
       title="Temps pour annoncer"
@@ -99,7 +102,7 @@ const countLabel = (measure: TimeMeasure) => (n: number) =>
       empty="Aucun temps mesuré pour l'instant."
     />
   </section>
-  <section>
+  <section v-if="only !== 'bids'">
     <StatsTitle
       class="mt-6 text-[15px] font-semibold lg:text-[15px]"
       title="Temps pour jouer"

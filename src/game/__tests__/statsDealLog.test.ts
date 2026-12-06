@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { Archive, ArchiveDeal, PlayerArchive } from '../archive'
 import type { BiddingEntry } from '../bidding'
 import type { Seating } from '../players'
-import { PAUSE_MS, durations, floorOf, levels, playingTime, supportOf } from '../statsDealLog'
+import {
+  LEVEL_Z,
+  PAUSE_MS,
+  durations,
+  floorOf,
+  levelRange,
+  levels,
+  playingTime,
+  supportOf,
+} from '../statsDealLog'
 import { duoStats, groupBots, playerStats, streaksOf, takesWithStrength } from '../statsGlobal'
 
 const empty = (): PlayerArchive => ({
@@ -285,5 +294,18 @@ describe('le minimum à annoncer, pour le panache', () => {
     ])
     const unlogged = { ...a, dealLog: undefined }
     expect(takesWithStrength(groupBots([unlogged]))).toEqual([])
+  })
+})
+
+describe('the range of a contribution', () => {
+  it('spans 1.28 standard deviations on each side: eight chances in ten', () => {
+    expect(LEVEL_Z).toBe(1.28)
+    const { low, high } = levelRange({ player: 'romain', level: 15, sd: 10, deals: 40 })
+    expect(low).toBeCloseTo(2.2)
+    expect(high).toBeCloseTo(27.8)
+  })
+
+  it('is a point when nothing is uncertain', () => {
+    expect(levelRange({ player: 'viv', level: -3, sd: 0, deals: 1 })).toEqual({ low: -3, high: -3 })
   })
 })

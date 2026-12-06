@@ -19,7 +19,7 @@
           "target": "stay"
         },
         {
-          "click": "button:text-is(\"Temps\")",
+          "click": "button:text-is(\"Jeu\")",
           "target": "stay"
         },
         {
@@ -90,15 +90,11 @@
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Belotes, impasses, étoiles et réflexion : principe et calcul\"]",
+          "click": "button[aria-label=\"Stats perso : principe et calcul\"]",
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Belotes, impasses, étoiles et réflexion : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Le panache : principe et calcul\"]",
+          "click": "button[aria-label=\"Stats perso : principe et calcul\"]",
           "grows": true
         }
       ]
@@ -108,7 +104,11 @@
       "start": "?stats=toutes/encheres",
       "steps": [
         {
-          "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]",
+          "click": "button[aria-label=\"Jusqu'où chacun peut monter : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Jusqu'où chacun peut monter : principe et calcul\"]",
           "grows": true
         },
         {
@@ -116,11 +116,15 @@
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]",
+          "click": "button[aria-label=\"Répartition des annonces : principe et calcul\"]",
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Lanceur ou suiveur : principe et calcul\"]",
+          "click": "button[aria-label=\"Ouverture ou soutien : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Ouverture ou soutien : principe et calcul\"]",
           "grows": true
         },
         {
@@ -132,15 +136,31 @@
           "grows": true
         },
         {
-          "click": "button:text-is(\"Temps\")",
+          "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button:text-is(\"Jeu\")",
           "target": "stay"
         },
         {
-          "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]",
+          "click": "button[aria-label=\"Les impasses : principe et calcul\"]",
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Temps pour annoncer : principe et calcul\"]",
+          "click": "button[aria-label=\"Les impasses : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Temps pour jouer : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Temps pour jouer : principe et calcul\"]",
           "grows": true
         }
       ]
@@ -226,8 +246,8 @@
       ]
     },
     {
-      "name": "players-grid-switches",
-      "start": "?stats=toutes/joueurs",
+      "name": "climb-grid-switches",
+      "start": "?stats=toutes/encheres",
       "anchors": [
         "button:text-is(\"Accueil\")",
         "button:text-is(\"Duos\")",
@@ -316,12 +336,28 @@
         {
           "click": "section:has(> div > div > h2:has-text(\"Écart à l'annonce\")) button:text-is(\"tous\")",
           "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"par colonne\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"à l’échelle du tableau\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"les décisions\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"le temps passé\")",
+          "target": "stay"
         }
       ]
     },
     {
-      "name": "times-grid-switches",
-      "start": "?stats=toutes/temps",
+      "name": "play-times-grid-switches",
+      "start": "?stats=toutes/jeu",
       "anchors": [
         "button:text-is(\"Accueil\")",
         "button:text-is(\"Duos\")",
@@ -334,27 +370,11 @@
       ],
       "steps": [
         {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"par colonne\")",
-          "target": "stay"
-        },
-        {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"à l’échelle du tableau\")",
-          "target": "stay"
-        },
-        {
           "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"par colonne\")",
           "target": "stay"
         },
         {
           "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"à l’échelle du tableau\")",
-          "target": "stay"
-        },
-        {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"les décisions\")",
-          "target": "stay"
-        },
-        {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"le temps passé\")",
           "target": "stay"
         },
         {
@@ -368,15 +388,15 @@
       ]
     },
     {
-      "name": "panache-tooltips",
-      "start": "?stats=toutes/joueurs",
+      "name": "opening-support-tooltips",
+      "start": "?stats=toutes/encheres",
       "steps": [
         {
           "click": "div[aria-label^=\"Romain, en soutien\"]",
           "target": "stay"
         },
         {
-          "click": "div[aria-label^=\"Benel, en soutien\"]",
+          "click": "div[aria-label^=\"Benel, panache en soutien\"]",
           "target": "stay"
         },
         {

@@ -5,11 +5,11 @@
  */
 import { computed, ref } from 'vue'
 import { type PlayerId, nextPlayer, teamOfPlayer } from '../game/players'
-import type { BiddingEntry } from '../game/bidding'
-import { SUIT_GLYPH } from '../game/display'
+import type { BiddingEntry, Declaration } from '../game/bidding'
 import { type ReviewedDeal, reviewDeal } from '../game/review'
 import { nameOf } from '../stores/roster'
 import DealReview from './DealReview.vue'
+import SuitBadge from './SuitBadge.vue'
 import GameAnalysis from './GameAnalysis.vue'
 import { injectGameView } from '../composables/useGameView'
 
@@ -21,31 +21,25 @@ const us = game.us
 interface Row {
   number: number
   dealer: PlayerId
-  callList: { player: PlayerId; text: string; suitGlyph: string; red: boolean; coinche: boolean }[]
-  contract: { who: string; value: string; suitGlyph: string; red: boolean; multiplierN: number } | null
+  callList: { player: PlayerId; text: string; suit: Declaration | null; coinche: boolean }[]
+  contract: { who: string; value: string; suit: Declaration | null; multiplierN: number } | null
   result: string
   scores: [number, number] | null
 }
 
-/** Le symbole d'une annonce, et s'il s'écrit en rouge (cœur, carreau). */
-const suitGlyphOf = (x: string | null | undefined): { suitGlyph: string; red: boolean } =>
-  !x
-    ? { suitGlyph: '', red: false }
-    : x === 'sa' || x === 'ta'
-      ? { suitGlyph: x.toUpperCase(), red: false }
-      : { suitGlyph: SUIT_GLYPH[x as 's' | 'h' | 'd' | 'c'], red: x === 'h' || x === 'd' }
-const textOf = (b: BiddingEntry): { text: string; suitGlyph: string; red: boolean } => {
+/** The text of an announcement, and its colour, drawn in its ivory badge as at the table. */
+const textOf = (b: BiddingEntry): { text: string; suit: Declaration | null } => {
   switch (b.kind) {
     case 'pass':
-      return { text: 'Passe', suitGlyph: '', red: false }
+      return { text: 'Passe', suit: null }
     case 'contract':
-      return { text: String(b.value), ...suitGlyphOf(b.suit) }
+      return { text: String(b.value), suit: b.suit }
     case 'capot':
-      return { text: 'Capot', ...suitGlyphOf(b.declaration) }
+      return { text: 'Capot', suit: b.declaration }
     case 'generale':
-      return { text: 'Générale', ...suitGlyphOf(b.declaration) }
+      return { text: 'Générale', suit: b.declaration }
     default:
-      return { text: b.kind, suitGlyph: '', red: false }
+      return { text: b.kind, suit: null }
   }
 }
 const RESULT: Record<string, string> = {
@@ -76,15 +70,14 @@ const rows = computed<Row[]>(() => {
       currentOne.callList.push({
         player: e.player,
         text: e.type === 'coinche' ? 'Coinche' : 'Surcoinche',
-        suitGlyph: '',
-        red: false,
+        suit: null,
         coinche: true,
       })
     } else if (e.type === 'contract_set') {
       currentOne.contract = {
         who: nameOf(e.taker),
         value: e.generale ? 'Générale' : e.capot ? 'Capot' : String(e.value),
-        ...suitGlyphOf(e.declaration ?? e.trump),
+        suit: e.declaration ?? e.trump ?? null,
         multiplierN: e.multiplier,
       }
     } else if (e.type === 'deal_done') {
@@ -133,7 +126,7 @@ const color = (p: PlayerId): string =>
           <span class="grow truncate text-[15px] lg:text-[13px]">
             <template v-if="l.contract">
               {{ l.contract.who }} · {{ l.contract.value }}
-              <span :class="l.contract.red ? 'text-[#e8786a]' : ''">{{ l.contract.suitGlyph }}</span>
+              <SuitBadge v-if="l.contract.suit" :suit="l.contract.suit" :size="18" class="align-[-3px]" />
               <span v-if="l.contract.multiplierN > 1" class="text-[#f0a293]">
                 ×{{ l.contract.multiplierN }}</span
               >
@@ -176,11 +169,8 @@ const color = (p: PlayerId): string =>
                     ? 'text-sage'
                     : ['font-semibold', color(pa.player)]
               "
-              >{{ pa.text }}
-              <span v-if="pa.suitGlyph" :class="pa.red ? 'text-[#e8786a]' : ''">{{
-                pa.suitGlyph
-              }}</span></span
-            >
+              >{{ pa.text }} <SuitBadge v-if="pa.suit" :suit="pa.suit" :size="16" class="align-[-3px]"
+            /></span>
           </div>
           <button
             v-if="l.result !== 'blitz' && l.result !== 'passedOut' && l.result !== 'en cours'"

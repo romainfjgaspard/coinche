@@ -8,8 +8,7 @@ import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
 import { teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { type Timing, balance, cascade, averageBid, average } from '../game/stats'
-import { duration } from '../game/display'
+import { balance, cascade, averageBid } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
 import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
@@ -18,6 +17,7 @@ import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsDeals from './StatsDeals.vue'
 import StatsGameFinesses from './StatsGameFinesses.vue'
+import StatsSituations from './StatsSituations.vue'
 
 /** While a finished game is read: the sub-tabs and the place of the scoreboard, then the slot. */
 defineProps<{ pending?: boolean }>()
@@ -172,23 +172,6 @@ const takes = computed(() =>
     })
     .sort((a, b) => b.balance - a.balance),
 )
-
-/** Thinking time: the average to bid, to play, and the longest hesitation. */
-const thinkRows = computed(() =>
-  [...seating.value].map((p) => {
-    const r = game.thinkTimes.value.get(p)
-    const m = (c?: Timing) => (c ? average(c) : null)
-    const max = Math.max(r?.bids.max ?? 0, r?.cards.max ?? 0)
-    return {
-      id: p,
-      name: nameOf(p),
-      bid: m(r?.bids),
-      card: m(r?.cards),
-      max: max > 0 ? max : null,
-    }
-  }),
-)
-const noTimes = computed(() => thinkRows.value.every((t) => t.bid === null && t.card === null))
 
 /** "Roux ×2, Viv" rather than "Roux, Roux, Viv". */
 function byPlayer(players: PlayerId[]): string {
@@ -423,7 +406,7 @@ const playedTricks = computed(() => {
         <p v-else class="text-[15px] text-sage">Aucune donne terminée.</p>
       </section>
 
-      <section v-if="gameView === 'playing'">
+      <section v-if="gameView === 'score'">
         <StatsTitle class="mt-6 mb-1 text-[15px] font-semibold" title="Les prises" help="prises" />
         <!-- Headers, so that the average bid column reads as one -->
         <div
@@ -458,11 +441,6 @@ const playedTricks = computed(() => {
         </p>
       </section>
 
-      <StatsGameFinesses v-if="gameView === 'playing'" phone />
-
-      <template v-if="gameView === 'playing'">
-        <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
-      </template>
       <template v-if="gameView === 'bidding'">
         <StatsBidding
           :players="gamePlayers"
@@ -470,48 +448,15 @@ const playedTricks = computed(() => {
           :calls="gameCalls"
           :bidding="gameBidding"
         />
+        <StatsSituations :players="gamePlayers" :colors="gamePlayerColors" :bidding="gameBidding" phone />
+        <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="bids" />
       </template>
-      <section v-if="gameView === 'playing'">
-        <h2 class="mt-6 mb-1 text-[15px] font-semibold">Temps de réflexion</h2>
-        <p v-if="noTimes" class="text-[15px] text-sage">Pas encore mesuré sur cette partie.</p>
-        <template v-else>
-          <div
-            class="flex items-center gap-2.5 border-b border-white/15 pb-1 text-[12px] tracking-wider text-dusk uppercase"
-          >
-            <span class="w-16">Joueur</span>
-            <span class="grow text-right">Annoncer</span>
-            <span class="w-16 text-right">Jouer</span>
-            <span class="w-16 text-right">Max</span>
-          </div>
-          <div
-            v-for="t in thinkRows"
-            :key="t.id"
-            class="flex items-center gap-2.5 border-b border-white/8 py-2"
-          >
-            <span class="w-16 text-[15px] font-semibold">{{ t.name }}</span>
-            <span class="grow text-right text-[14px] tabular-nums text-mist">{{
-              t.bid === null ? '—' : duration(t.bid)
-            }}</span>
-            <span class="w-16 text-right text-[14px] tabular-nums text-mist">{{
-              t.card === null ? '—' : duration(t.card)
-            }}</span>
-            <span class="w-16 text-right text-[14px] tabular-nums text-mist">{{
-              t.max === null ? '—' : duration(t.max)
-            }}</span>
-          </div>
-          <p class="mt-2 text-[13px] leading-relaxed text-dusk">
-            Moyennes, mesurées sur l'écran de chacun depuis que c'est à lui ; « Max » est la plus longue
-            hésitation.
-          </p>
-        </template>
-      </section>
 
-      <StatsTimes
-        v-if="gameView === 'playing'"
-        :players="gamePlayers"
-        :colors="gamePlayerColors"
-        :times="gameTimes"
-      />
+      <template v-if="gameView === 'playing'">
+        <StatsGameFinesses phone />
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="cards" />
+      </template>
       <StatsDeals v-if="gameView === 'deals'" />
       <section v-if="gameView === 'deals'" class="lg:col-span-2">
         <h2 class="mt-6 mb-2 text-[15px] font-semibold">Ce qui s'est passé</h2>

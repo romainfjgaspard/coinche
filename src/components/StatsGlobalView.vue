@@ -32,7 +32,8 @@ import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 import StatsClimb from './StatsClimb.vue'
 import StatsDetails from './StatsDetails.vue'
-import StatsPanache from './StatsPanache.vue'
+import StatsSituations from './StatsSituations.vue'
+import StatsAllFinesses from './StatsAllFinesses.vue'
 
 const session = useSession()
 // Rechargé à chaque ouverture : une partie finie depuis la dernière visite doit apparaître.
@@ -52,7 +53,7 @@ const SUB_TABS = [
   { id: 'duos', label: 'Duos' },
   { id: 'players', label: 'Joueurs' },
   { id: 'bidding', label: 'Enchères' },
-  { id: 'times', label: 'Temps' },
+  { id: 'playing', label: 'Jeu' },
   { id: 'games', label: 'Parties' },
 ] as const
 /** La page ouverte, tenue par l'écran des stats : elle suit dans l'adresse. */
@@ -115,20 +116,12 @@ const playerRows = computed(() =>
             <StatsPodium :rows="playerRows" kind="player" phone />
             <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Joueur par joueur" help="players" />
             <StatsLines :rows="playerRows" kind="player" phone />
-            <StatsClimb :archives="archives" :rows="playerRows" kind="player" phone />
             <StatsLevel :archives="archives" phone />
+            <StatsDetails :players="players" phone />
           </section>
 
-          <StatsDetails
-            v-if="view === 'players'"
-            :players="players"
-            :untallied-tens="untalliedTens(archives)"
-            phone
-          />
-
-          <StatsPanache v-if="view === 'players'" :players="players" :archives="archives" phone />
-
           <template v-if="view === 'bidding'">
+            <StatsClimb :archives="archives" :rows="playerRows" kind="player" phone />
             <StatsBidding
               :players="thePlayers"
               :colors="colors"
@@ -136,9 +129,21 @@ const playerRows = computed(() =>
               :bidding="bidding.lines"
               :unlogged="bidding.unlogged"
             />
+            <StatsSituations
+              :players="thePlayers"
+              :colors="colors"
+              :bidding="bidding.lines"
+              :unlogged="bidding.unlogged"
+              :panache="{ players, archives }"
+              phone
+            />
             <StatsGaps :players="thePlayers" :colors="colors" :gaps="gaps" />
+            <StatsTimes :players="thePlayers" :colors="colors" :times="times" only="bids" />
           </template>
-          <StatsTimes v-if="view === 'times'" :players="thePlayers" :colors="colors" :times="times" />
+          <template v-if="view === 'playing'">
+            <StatsAllFinesses :players="players" :untallied-tens="untalliedTens(archives)" phone />
+            <StatsTimes :players="thePlayers" :colors="colors" :times="times" only="cards" />
+          </template>
           <StatsGames
             v-if="view === 'games'"
             :archives="archives"

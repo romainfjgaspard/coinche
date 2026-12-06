@@ -38,9 +38,14 @@ describe('the page of the statistics in the address', () => {
     writeStatsAddress({ tab: 'global', view: 'games', game: { code: 'KDVA', view: 'deals' } })
     expect(location.search).toBe('?code=MSEV&stats=toutes/parties/KDVA/donnes')
     expect(readStatsAddress()?.game).toEqual({ code: 'KDVA', view: 'deals' })
-    writeStatsAddress({ tab: 'global', view: 'times' })
-    expect(location.search).toBe('?code=MSEV&stats=toutes/temps')
+    writeStatsAddress({ tab: 'global', view: 'playing' })
+    expect(location.search).toBe('?code=MSEV&stats=toutes/jeu')
     writeStatsAddress(null)
     expect(location.search).toBe('?code=MSEV')
+  })
+
+  it('opens the times of an earlier link in « Jeu », where they live now', () => {
+    visit('?stats=toutes/temps')
+    expect(readStatsAddress()).toEqual({ tab: 'global', view: 'playing' })
   })
 })

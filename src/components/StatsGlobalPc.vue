@@ -13,7 +13,8 @@ import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 import StatsClimb from './StatsClimb.vue'
 import StatsDetails from './StatsDetails.vue'
-import StatsPanache from './StatsPanache.vue'
+import StatsSituations from './StatsSituations.vue'
+import StatsAllFinesses from './StatsAllFinesses.vue'
 /**
  * Statistiques de toutes les parties, sur grand écran — la maquette validée
  * « Stats — toutes les parties — ordinateur ». Dessinée pour 1920 px ; le parent la
@@ -29,7 +30,7 @@ const props = defineProps<{ archives: Archive[]; view: string; cameFrom?: string
 /** A game opened from the Parties sub-tab. */
 const emit = defineEmits<{ open: [code: string] }>()
 
-// --- Bidding and times: the same sections as on a phone, full width; the games on two columns.
+// --- Bidding and play: the same sections as on a phone, full width; the games on two columns.
 const thePlayers = computed(() => playersOf(props.archives))
 const playerColors = computed(() => colorsOf(thePlayers.value))
 const calls = computed(() => globalCalls(props.archives))
@@ -94,25 +95,32 @@ const playerRows = computed(() =>
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="playerRows" kind="player" />
-      <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
       <StatsLevel :archives="archives" />
-
-      <StatsDetails :players="players" :untallied-tens="untalliedTens(archives)" />
-
-      <StatsPanache :players="players" :archives="archives" with-titles />
+      <StatsDetails :players="players" />
     </template>
     <div v-else-if="view === 'bidding'" class="mt-4">
+      <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
       <StatsBidding
         :players="thePlayers"
         :colors="playerColors"
         :calls="calls"
         :bidding="bidding.lines"
         :unlogged="bidding.unlogged"
+        :align-trailing="3"
+      />
+      <StatsSituations
+        :players="thePlayers"
+        :colors="playerColors"
+        :bidding="bidding.lines"
+        :unlogged="bidding.unlogged"
+        :panache="{ players, archives }"
       />
       <StatsGaps :players="thePlayers" :colors="playerColors" :gaps="gaps" />
+      <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" only="bids" />
     </div>
-    <div v-else-if="view === 'times'" class="mt-4">
-      <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" />
+    <div v-else-if="view === 'playing'" class="mt-4">
+      <StatsAllFinesses :players="players" :untallied-tens="untalliedTens(archives)" />
+      <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" only="cards" />
     </div>
     <div v-else class="mt-4 grid grid-cols-2 items-start gap-x-10">
       <StatsGames

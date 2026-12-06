@@ -295,7 +295,7 @@ try {
       break
     }
   }
-  await benel.getByRole('button', { name: 'Stats' }).waitFor({ timeout: 60000 })
+  await benel.getByRole('button', { name: 'Stats', exact: true }).waitFor({ timeout: 60000 })
   await watchStrikes(benel)
 
   // --- The game: Benel bids 160 each deal (a bot opponent coinches it, more often than not).

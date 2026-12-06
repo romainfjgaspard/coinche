@@ -623,7 +623,7 @@ describe('shame stars in the tables', () => {
   })
 })
 
-describe('opener and follower, coinches and surcoinches, all games together', () => {
+describe('takes at the opening and in support, coinches and surcoinches, all games together', () => {
   // Romain and Viv against Benel and Roux; the hearts of `bid` are the colour of every contract.
   const ONE = game({ code: 'B1', seating: A, scores: [1010, 600] })
   ONE.dealLog = [
@@ -637,17 +637,17 @@ describe('opener and follower, coinches and surcoinches, all games together', ()
   TWO.dealLog = [logged(1, 'romain', 90, 'made', [bid('romain', 90)])]
   const OLD = game({ code: 'B0', seating: A, scores: [1010, 600] })
 
-  it('adds up the games, with the success of the contracts by role', () => {
+  it('adds up the games, with the success of his own takes by situation', () => {
     const { lines, unlogged } = globalBidding([ONE, TWO])
     expect(unlogged).toBe(0)
     expect(lines.get('romain')).toMatchObject({
-      opener: 3,
-      openerMade: 2,
-      follower: 0,
+      opening: 2,
+      openingMade: 1,
+      support: 0,
       surcoinches: 1,
       surcoinchesWon: 0,
     })
-    expect(lines.get('viv')).toMatchObject({ opener: 0, follower: 1, followerMade: 1 })
+    expect(lines.get('viv')).toMatchObject({ opening: 0, support: 1, supportMade: 1 })
     expect(lines.get('benel')).toMatchObject({ coinches: 1, coinchesWon: 0 })
     expect(lines.get('roux')).toMatchObject({ coinches: 1, coinchesWon: 1 })
   })
@@ -655,7 +655,7 @@ describe('opener and follower, coinches and surcoinches, all games together', ()
   it('leaves aside a game without its deal log, and says how many', () => {
     const { lines, unlogged } = globalBidding([ONE, OLD])
     expect(unlogged).toBe(1)
-    expect(lines.get('romain')).toMatchObject({ opener: 2 })
+    expect(lines.get('romain')).toMatchObject({ opening: 1 })
   })
 
   it('reads the bots by the seating they had, then groups them by level', () => {
@@ -666,13 +666,13 @@ describe('opener and follower, coinches and surcoinches, all games together', ()
       scores: [1010, 600],
     })
     bots.bots = ['bot-basic-1', 'bot-basic-2']
-    // The bot of Roux's side opens, Roux follows: the other bot is no partner of Roux.
+    // The bot of Roux's side opens, Roux raises and takes: the other bot is no partner of Roux.
     bots.dealLog = [
       logged(1, 'roux', 100, 'made', [bid('bot-basic-2', 80), bid('roux', 100), coinche('bot-basic-1')]),
     ]
     const { lines } = globalBidding(groupBots([bots]))
-    expect(lines.get('bot-basic')).toMatchObject({ opener: 1, openerMade: 1, follower: 0, coinches: 1 })
-    expect(lines.get('roux')).toMatchObject({ follower: 1 })
+    expect(lines.get('bot-basic')).toMatchObject({ opening: 0, support: 0, coinches: 1 })
+    expect(lines.get('roux')).toMatchObject({ support: 1, supportMade: 1 })
     expect(lines.get('viv')).toBeUndefined()
   })
 })
