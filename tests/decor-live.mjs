@@ -7,9 +7,10 @@
  * - the home screen is Classic; the lobby's choice shows on both screens, the other one
  *   told who chose;
  * - the brush opens the panel in the middle of a deal: Roux changes the ambiance, then the
- *   edge, then chooses the Arcade (its score under the glass, no edge) and goes
- *   back to Poker: each time Benel's screen follows, told, and nothing of his hand or his
- *   buttons moves;
+ *   edge, then chooses the Arcade (its score under the glass, no edge), the Jungle (a
+ *   coconut before each player, its own bamboo rail whatever the edge chosen, no leaf on
+ *   the phone) and goes back to Poker: each time Benel's screen follows, told, and
+ *   nothing of his hand or his buttons moves;
  * - a bot coinches Benel's 160 in the middle of the bidding: the strike plays on Benel's
  *   screen, and nothing of his hand or his buttons moves while it plays;
  * - the first trick gathered lies face down on one pile, in front of its taker's seat, on
@@ -374,7 +375,8 @@ try {
         `${worstEdge.toFixed(1)} px`,
       )
       await benel.screenshot({ path: `${OUT}/decor-live-02-pleine-donne-benel.png` })
-      // Roux chooses the Arcade, still in the middle of the deal, then goes back to Poker.
+      // Roux chooses the Arcade, then the Jungle, still in the middle of the deal, then goes
+      // back to Poker.
       const choose = async (id) => {
         await benel
           .locator('[data-decor-mention]')
@@ -405,6 +407,27 @@ try {
         'the Arcade draws no edge, even with one chosen',
       )
       await benel.screenshot({ path: `${OUT}/decor-live-02-arcade-benel.png` })
+      await choose('jungle')
+      check(await waitAmbiance(benel, 'jungle', 8000), "the Jungle's choice reaches the other screen")
+      const toldJungle = await mentionOn(benel)
+      check(toldJungle === 'Roux a choisi la Jungle', 'told of the Jungle', toldJungle)
+      await benel.waitForTimeout(600)
+      const worstJungle = await moved(benel)
+      check(
+        worstJungle <= TOLERANCE,
+        "the Jungle moves nothing of the other screen's hand or buttons",
+        `${worstJungle.toFixed(1)} px`,
+      )
+      check(
+        (await benel.locator('[data-ambiance-object^="coco "]').count()) === 4,
+        "the Jungle's table on the other screen: a coconut before each player",
+      )
+      check(
+        (await benel.locator('[data-table-edge="bamboo"]').count()) > 0,
+        'the Jungle keeps its bamboo rail, even with an edge chosen',
+      )
+      check((await benel.locator('[data-ambiance-overhang]').count()) === 0, 'no leaf on the phone')
+      await benel.screenshot({ path: `${OUT}/decor-live-02-jungle-benel.png` })
       await choose('poker')
       check(await waitAmbiance(benel, 'poker', 8000), 'back to Poker on the other screen')
     }
