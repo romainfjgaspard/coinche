@@ -3,10 +3,9 @@
  * its milk going down at every deal, emptied at once by the taker who falls, fresh ones
  * brought to the losers at the end of the game; a parrot perched on the edge, landing in
  * front of the winners; the score painted on a sign, its figures painted again when they
- * change; a tropical shower now and then, at the same moment on every screen; the leaves
- * leaning in from the edges of the screen; the light coming through them. Pure: the
- * drawing is `ambiances/jungle/`. Nothing here moves while a card is played: the levels
- * change with the deal and its count only, the shower with the clock.
+ * change; the leaves leaning in from the edges of the screen; the light coming through
+ * them. Pure: the drawing is `ambiances/jungle/`. Nothing here moves while a card is
+ * played: the levels change with the deal and its count only.
  */
 import { type Margin, type Seat, type Side, type TableFacts, sideOfSeat } from './tableScene'
 
@@ -91,27 +90,6 @@ export function signLines(sides: readonly Side[]): SignLine[] {
 /** The figures painted again: those that changed under the screen's eyes, never on opening. */
 export function repainted(before: readonly number[] | null, now: readonly number[]): boolean[] {
   return now.map((score, i) => before !== null && before[i] !== score)
-}
-
-/** A shower every period, for a while: the same moment on every screen, by the clock. */
-export const SHOWER_PERIOD_MS = 6 * 60_000
-export const SHOWER_MS = 30_000
-/** The shower comes and goes over this long. */
-export const SHOWER_FADE_MS = 4_000
-
-const phaseOf = (nowMs: number) => ((nowMs % SHOWER_PERIOD_MS) + SHOWER_PERIOD_MS) % SHOWER_PERIOD_MS
-
-/** Whether it rains at this time, and how hard (0 to 1, rising and falling over the fade). */
-export function showerAt(nowMs: number): { raining: boolean; strength: number } {
-  const t = phaseOf(nowMs)
-  if (t >= SHOWER_MS) return { raining: false, strength: 0 }
-  return { raining: true, strength: Math.min(1, t / SHOWER_FADE_MS, (SHOWER_MS - t) / SHOWER_FADE_MS) }
-}
-
-/** How long until the shower starts, or stops. */
-export function nextWeatherChange(nowMs: number): number {
-  const t = phaseOf(nowMs)
-  return t < SHOWER_MS ? SHOWER_MS - t : SHOWER_PERIOD_MS - t
 }
 
 export type LeafKind = 'monstera' | 'palm' | 'banana'
@@ -208,24 +186,6 @@ function sequence(seed: number): () => number {
     s = (s * 1103515245 + 12345) % 2147483648
     return s / 2147483648
   }
-}
-
-export interface RainDrop {
-  /** Across its box, 0 to 1. */
-  x: number
-  /** When it first falls, and how long it takes, in milliseconds. */
-  delay: number
-  duration: number
-}
-
-/** The drops of the shower, the same on every screen. */
-export function rainDrops(count: number): RainDrop[] {
-  const next = sequence(0x51a7)
-  return Array.from({ length: count }, () => ({
-    x: next(),
-    delay: Math.round(next() * 1400),
-    duration: Math.round(520 + next() * 380),
-  }))
 }
 
 export interface Dapple {

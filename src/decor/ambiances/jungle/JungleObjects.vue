@@ -11,22 +11,18 @@
  * The table reacts to the game (`coconutOf`): the taker who falls empties their coconut at
  * once; at the end of the game the parrot lands on a winner's coconut and fresh coconuts
  * are brought to the losers. When the coinche strikes the table, the parrot flies up with
- * a beat of its wings and comes back crying, and the coconuts hop. Now and then, the same
- * moment on every screen, a shower falls (`showerAt`): drops on the leaves and the rail,
- * never on a card, the sun gone a while, the rain heard with the room. Without motion
- * (`prefers-reduced-motion`), nothing sways, drifts nor falls.
+ * a beat of its wings and comes back crying, and the coconuts hop. Without motion
+ * (`prefers-reduced-motion`), nothing sways, drifts nor flies.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { coconutOf, leafLayout, nextWeatherChange, parrotLandings, showerAt } from '../../jungle'
+import { computed } from 'vue'
+import { coconutOf, leafLayout, parrotLandings } from '../../jungle'
 import { type AmbianceScene, type Box, type Seat, firstClear, fitIn } from '../../tableScene'
 import type { Strike } from '../../../stores/strike'
-import { useWeather } from '../../../stores/weather'
 import Coconut from './Coconut.vue'
 import Dapples from './Dapples.vue'
 import Fruits from './Fruits.vue'
 import Leaf from './Leaf.vue'
 import Parrot from './Parrot.vue'
-import RailRain from './RailRain.vue'
 import Sign from './Sign.vue'
 
 const props = defineProps<{
@@ -92,26 +88,6 @@ const fruits = computed(() => {
 })
 /** The leaves, in the room's corners: as long as a third of the PC's height. */
 const leaves = computed(() => leafLayout(spots.value.margins, 380 * unit.value))
-/** The rail around the cloth: outside the layer on the PC, inside it on the phone. */
-const rail = computed(() =>
-  pc.value ? { rim: 16 * unit.value, inset: -16 * unit.value } : { rim: 12, inset: 0 },
-)
-
-/** The shower, by the clock, the same moment on every screen; the showcase decides alone. */
-const weather = useWeather()
-const now = ref(Date.now())
-const raining = computed(() => weather.forced ?? showerAt(now.value).raining)
-let tick: ReturnType<typeof setTimeout> | undefined
-function follow(): void {
-  now.value = Date.now()
-  tick = setTimeout(follow, nextWeatherChange(now.value) + 50)
-}
-watch(raining, (r) => (weather.raining = r), { immediate: true })
-onMounted(follow)
-onBeforeUnmount(() => {
-  clearTimeout(tick)
-  weather.raining = false
-})
 
 /** The light through the leaves: a soft touch, under the cards. */
 const DAPPLE_STRENGTH = 0.5
@@ -119,8 +95,7 @@ const DAPPLE_STRENGTH = 0.5
 
 <template>
   <div class="absolute inset-0 rounded-[inherit]">
-    <Dapples :raining="raining" :strength="DAPPLE_STRENGTH" />
-    <RailRain v-if="raining" :rim="rail.rim" :inset="rail.inset" />
+    <Dapples :strength="DAPPLE_STRENGTH" />
     <div
       v-for="c in cocos"
       :key="c.seat"
@@ -154,6 +129,6 @@ const DAPPLE_STRENGTH = 0.5
         :strike="parrot.landed ? null : strike"
       />
     </div>
-    <Leaf v-for="(l, i) in leaves" :key="l.margin.from" :place="l" :index="i" :raining="raining" />
+    <Leaf v-for="(l, i) in leaves" :key="l.margin.from" :place="l" :index="i" />
   </div>
 </template>

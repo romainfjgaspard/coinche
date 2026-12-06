@@ -5,7 +5,7 @@
  * to the side that scored, the demis going down between two deals, the taker's demi
  * downed when the contract falls, the losers' round at the end of the game (at the
  * enculette too), the last card of a trick and the trick gathered onto its pile, the
- * Jungle's coconuts going down, emptied, brought fresh, and its shower. One WebM
+ * Jungle's coconuts going down, emptied, brought fresh. One WebM
  * per clip and size, named <clip>-<tel|pc>.webm.
  *
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
@@ -30,10 +30,7 @@ const SIZES = keep(
   ],
   process.env.SIZES,
 )
-/**
- * <ambiance>-<change>, or <ambiance>-enculette-<change> at the table of three; the change
- * `rain` is the Jungle's shower starting (`&rain=soon`).
- */
+/** <ambiance>-<change>, or <ambiance>-enculette-<change> at the table of three. */
 const CLIPS = keep(
   [
     'classic-coinche',
@@ -61,7 +58,6 @@ const CLIPS = keep(
     'jungle-fall',
     'jungle-game-end',
     'jungle-enculette-game-end',
-    'jungle-rain',
   ],
   process.env.CLIPS,
 )
@@ -93,8 +89,7 @@ for (const clip of CLIPS) {
       reducedMotion: REDUCED ? 'reduce' : 'no-preference',
     })
     const page = await ctx.newPage()
-    const change = then === 'rain' ? 'rain=soon' : `then=${then}`
-    await page.goto(`${URL}?vitrine=${ambiance}&${change}${three ? '&players=3' : ''}`, {
+    await page.goto(`${URL}?vitrine=${ambiance}&then=${then}${three ? '&players=3' : ''}`, {
       waitUntil: 'load',
     })
     await page.waitForTimeout(LENGTH_MS)

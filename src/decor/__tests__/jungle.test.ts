@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   MILK_FLOOR,
-  SHOWER_FADE_MS,
-  SHOWER_MS,
-  SHOWER_PERIOD_MS,
   coconutLevel,
   coconutOf,
   dappleSpots,
   type LeafPlace,
   leafLayout,
   milkSurface,
-  nextWeatherChange,
   parrotLandings,
-  rainDrops,
   repainted,
-  showerAt,
   signLines,
 } from '../jungle'
 import type { Margin, TableFacts } from '../tableScene'
@@ -159,35 +153,6 @@ describe('repainted', () => {
   })
 })
 
-describe('showerAt', () => {
-  it('rains now and then: once a period, for a while, the same moment on every screen', () => {
-    const start = 7 * SHOWER_PERIOD_MS
-    expect(showerAt(start - 1).raining).toBe(false)
-    expect(showerAt(start + 1).raining).toBe(true)
-    expect(showerAt(start + SHOWER_MS - 1).raining).toBe(true)
-    expect(showerAt(start + SHOWER_MS).raining).toBe(false)
-    expect(SHOWER_MS).toBeLessThan(SHOWER_PERIOD_MS / 4)
-  })
-
-  it('comes and goes softly: its strength rises and falls over the fade', () => {
-    const start = 3 * SHOWER_PERIOD_MS
-    expect(showerAt(start).strength).toBe(0)
-    expect(showerAt(start + SHOWER_FADE_MS / 2).strength).toBeCloseTo(0.5, 5)
-    expect(showerAt(start + SHOWER_MS / 2).strength).toBe(1)
-    expect(showerAt(start + SHOWER_MS - SHOWER_FADE_MS / 2).strength).toBeCloseTo(0.5, 5)
-    expect(showerAt(start + SHOWER_MS + 10).strength).toBe(0)
-  })
-})
-
-describe('nextWeatherChange', () => {
-  it('says how long until the shower starts, or until it stops', () => {
-    const start = 5 * SHOWER_PERIOD_MS
-    expect(nextWeatherChange(start - 1000)).toBe(1000)
-    expect(nextWeatherChange(start + 1000)).toBe(SHOWER_MS - 1000)
-    expect(nextWeatherChange(start + SHOWER_MS)).toBe(SHOWER_PERIOD_MS - SHOWER_MS)
-  })
-})
-
 describe('leafLayout', () => {
   /** The corners of a leaf laid out, in its margin's frame: its stem, its tip, its width. */
   const corners = (l: LeafPlace) => {
@@ -239,21 +204,6 @@ describe('leafLayout', () => {
     expect(side.angle).toBe(90)
     const [small] = leafLayout([{ box: { x: 0, y: 0, w: 900, h: 900 }, from: 'top-left' }], 200)
     expect(small.length).toBe(200)
-  })
-})
-
-describe('rainDrops', () => {
-  it('scatters the same drops on every screen, each in its box, falling at its own pace', () => {
-    const drops = rainDrops(30)
-    expect(drops).toHaveLength(30)
-    expect(rainDrops(30)).toEqual(drops)
-    for (const d of drops) {
-      expect(d.x).toBeGreaterThanOrEqual(0)
-      expect(d.x).toBeLessThan(1)
-      expect(d.delay).toBeGreaterThanOrEqual(0)
-      expect(d.duration).toBeGreaterThan(0)
-    }
-    expect(new Set(drops.map((d) => d.delay)).size).toBeGreaterThan(20)
   })
 })
 

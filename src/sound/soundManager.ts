@@ -6,8 +6,7 @@
  * - Each file is loaded when it is first needed: the strike of the ambiance shown while
  *   the strikes are on, its loop while the ambiance is on.
  * - The loop plays at a low volume, set once and for all, and everything pauses while the
- *   tab is in the background. While it rains on the table (the Jungle's shower), the rain
- *   loops over it, with the loop only.
+ *   tab is in the background.
  * - The strike lands on each impact of the fist: once for a coinche, twice and louder for
  *   a surcoinche.
  *
@@ -20,8 +19,6 @@ import { type Cue, SOUNDS } from './sounds'
 
 /** The loop's volume: a room heard from afar, under the game. */
 export const AMBIANCE_VOLUME = 0.15
-/** The shower over the room: as loud as the room. */
-export const RAIN_VOLUME = 0.15
 const STRIKE_VOLUME: Record<StrikeKind, number> = { coinche: 0.7, surcoinche: 0.95 }
 /** A cue of the table: under a strike, over the room. */
 const CUE_VOLUME = 0.55
@@ -47,8 +44,6 @@ export interface SoundState {
   ambiance: AmbianceId
   hits: boolean
   loop: boolean
-  /** It rains on the table: the ambiance's shower is heard, with its loop. */
-  rain?: boolean
 }
 
 export interface SoundManager {
@@ -63,13 +58,7 @@ export function createSoundManager(deps: SoundDeps): SoundManager {
   let ctx: AudioContext | null = null
   let state: SoundState = { ambiance: 'classic', hits: true, loop: false }
   const buffers = new Map<string, Promise<AudioBuffer | null>>()
-  /** The room's loop, and the rain over it: each a file looping, once it is loaded. */
-  interface Looping {
-    url: string
-    source: AudioBufferSourceNode | null
-  }
-  let loop: Looping | null = null
-  let rain: Looping | null = null
+  let loop: { url: string; source: AudioBufferSourceNode | null } | null = null
 
   const visible = () => deps.page.visibilityState !== 'hidden'
 
@@ -98,34 +87,26 @@ export function createSoundManager(deps: SoundDeps): SoundManager {
     return source
   }
 
-  /**
-   * Turns a looping file to the one wanted, or to silence: the one playing is stopped, the
-   * new one starts once it is loaded, unless another has been wanted meanwhile.
-   */
-  function looping(playing: Looping | null, wanted: string | null, volume: number): Looping | null {
-    if (playing?.url === wanted) return playing
-    playing?.source?.stop()
-    if (!wanted) return null
-    const current: Looping = { url: wanted, source: null }
-    void buffer(wanted).then((sound) => {
-      if (sound && (loop === current || rain === current)) current.source = play(sound, volume, 0, true)
-    })
-    return current
+  function stopLoop(): void {
+    loop?.source?.stop()
+    loop = null
   }
 
-  function stopLoops(): void {
-    loop = looping(loop, null, 0)
-    rain = looping(rain, null, 0)
-  }
-
-  /** Loads what the state needs, and plays the loop it asks for, and the rain over it. */
+  /** Loads what the state needs, and plays the loop it asks for. */
   function follow(): void {
     if (!ctx) return
     const files = SOUNDS[state.ambiance]
     if (state.hits && files)
       for (const file of [files.hit, ...Object.values(files.cues ?? {})]) void buffer(file)
-    loop = looping(loop, state.loop && files?.loop ? files.loop : null, AMBIANCE_VOLUME)
-    rain = looping(rain, state.loop && state.rain && files?.rain ? files.rain : null, RAIN_VOLUME)
+    const wanted = state.loop && files?.loop ? files.loop : null
+    if (loop?.url === wanted) return
+    stopLoop()
+    if (!wanted) return
+    const current = { url: wanted, source: null as AudioBufferSourceNode | null }
+    loop = current
+    void buffer(wanted).then((sound) => {
+      if (sound && loop === current) current.source = play(sound, AMBIANCE_VOLUME, 0, true)
+    })
   }
 
   function wake(): void {
@@ -173,7 +154,7 @@ export function createSoundManager(deps: SoundDeps): SoundManager {
     dispose() {
       for (const type of GESTURES) deps.page.removeEventListener(type, wake)
       deps.page.removeEventListener('visibilitychange', onVisibility)
-      stopLoops()
+      stopLoop()
       void ctx?.close()
       ctx = null
     },

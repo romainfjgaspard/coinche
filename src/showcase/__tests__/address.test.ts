@@ -20,7 +20,6 @@ describe('readShowcaseAddress', () => {
       strike: null,
       tricks: null,
       viewer: null,
-      rain: null,
     })
   })
 
@@ -38,7 +37,6 @@ describe('readShowcaseAddress', () => {
       strike: null,
       tricks: null,
       viewer: null,
-      rain: null,
     })
   })
 
@@ -96,12 +94,5 @@ describe('readShowcaseAddress', () => {
     expect(readShowcaseAddress('?vitrine=classic&as=roux').viewer).toBe('roux')
     expect(readShowcaseAddress('?vitrine=classic&as=roux&players=3').viewer).toBeNull()
     expect(readShowcaseAddress('?vitrine=classic&as=nobody').viewer).toBeNull()
-  })
-
-  it("lets the Jungle's shower fall from the opening, or a moment after it, and never otherwise", () => {
-    expect(readShowcaseAddress('?vitrine=jungle&rain=on').rain).toBe('on')
-    expect(readShowcaseAddress('?vitrine=jungle&rain=soon&players=3').rain).toBe('soon')
-    expect(readShowcaseAddress('?vitrine=jungle&rain=1').rain).toBeNull()
-    expect(readShowcaseAddress('?vitrine=jungle').rain).toBeNull()
   })
 })

@@ -5,16 +5,15 @@
  * very slightly about its stem. It keeps to its margin, a free place at the edge of the
  * screen, extended off the screen past the screen's own edges: what would leave it is cut
  * (under the header, on the PC). Off the screen, it hides nothing: `data-ambiance-overhang`
- * tells the placement checks to judge only what shows. While
- * the shower falls, drops run down over it. Without motion (`prefers-reduced-motion`),
- * it neither sways nor runs with drops.
+ * tells the placement checks to judge only what shows. Without motion
+ * (`prefers-reduced-motion`), it does not sway.
  */
 import { computed } from 'vue'
-import { type LeafKind, type LeafPlace, rainDrops } from '../../jungle'
+import type { LeafKind, LeafPlace } from '../../jungle'
 import { JUNGLE_PICTURES, asset } from '../../pictures'
 import { type BoxSide, openSides } from '../../tableScene'
 
-const props = defineProps<{ place: LeafPlace; index: number; raining: boolean }>()
+const props = defineProps<{ place: LeafPlace; index: number }>()
 
 const PICTURES: Record<LeafKind, string> = {
   monstera: JUNGLE_PICTURES.leafMonstera,
@@ -37,7 +36,6 @@ const frame = computed(() => {
       height: px(box.h + top + bottom),
     },
     stem: { x: props.place.stem.x + left, y: props.place.stem.y + top },
-    height: box.h + top + bottom,
   }
 })
 const leaf = computed(() => ({
@@ -49,7 +47,6 @@ const leaf = computed(() => ({
   animationDelay: `${-props.index * 2.3}s`,
   animationDuration: `${8 + props.index * 1.3}s`,
 }))
-const drops = rainDrops(28)
 </script>
 
 <template>
@@ -67,18 +64,6 @@ const drops = rainDrops(28)
       :style="leaf"
       draggable="false"
     />
-    <div v-if="raining" class="leaf-rain absolute inset-0" :style="{ '--fall': px(frame.height) }">
-      <span
-        v-for="(d, i) in drops"
-        :key="i"
-        class="absolute top-0 h-[18px] w-[2px] rounded-full bg-gradient-to-b from-transparent to-white/90 shadow-[0_0_2px_rgba(0,30,60,.5)]"
-        :style="{
-          left: `${(d.x * 100).toFixed(1)}%`,
-          animationDelay: `${d.delay}ms`,
-          animationDuration: `${d.duration}ms`,
-        }"
-      ></span>
-    </div>
   </div>
 </template>
 
@@ -95,21 +80,9 @@ const drops = rainDrops(28)
     transform: rotate(calc(var(--turn) + 1.1deg));
   }
 }
-.leaf-rain span {
-  animation: leaf-drop 700ms linear infinite;
-  transform: translateY(-20px);
-}
-@keyframes leaf-drop {
-  to {
-    transform: translateY(var(--fall));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .leaf-sway {
     animation: none;
-  }
-  .leaf-rain {
-    display: none;
   }
 }
 </style>
