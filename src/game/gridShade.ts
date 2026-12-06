@@ -4,8 +4,9 @@
  *
  * - On the table scale, a cell is measured against the largest cell of the grid: it
  *   compares rows with one another.
- * - Per column, a cell is measured against the sum of its column: each column makes
- *   100 %, which shows who "holds" a category.
+ * - Per column, the tints of each column stretch from its smallest non-empty cell (the
+ *   faintest tint) to its largest (the strongest): a column that only goes from 10 to 30 %
+ *   still shows who is above the others in it.
  *
  * Gold reads all the contracts, green the made ones (or the won coinches), red the
  * failed ones. Pure: no Vue, so that it is tested on its own.
@@ -29,15 +30,27 @@ export const EMPTY_CELL = 'rgba(255,255,255,.03)'
 const MIN_ALPHA = 0.1
 const MAX_ALPHA = 0.85
 
-/** The intensity of every cell, between 0 and 1, on the chosen scale. */
+/** The intensity of the smallest non-empty cell of a column, per column: tinted, but barely. */
+export const FAINTEST = 0.001
+
+/** The intensity of every cell, between 0 and 1, on the chosen scale; an empty cell is 0. */
 export function intensities(values: number[][], scale: ShadeScale): number[][] {
   if (scale === 'table') {
     const max = Math.max(0, ...values.flat())
     return values.map((row) => row.map((v) => (max > 0 ? v / max : 0)))
   }
   const width = Math.max(0, ...values.map((row) => row.length))
-  const sums = Array.from({ length: width }, (_, i) => values.reduce((s, row) => s + (row[i] ?? 0), 0))
-  return values.map((row) => row.map((v, i) => (sums[i] > 0 ? v / sums[i] : 0)))
+  const ranges = Array.from({ length: width }, (_, i) => {
+    const filled = values.map((row) => row[i] ?? 0).filter((v) => v > 0)
+    return { min: Math.min(...filled), max: Math.max(...filled) }
+  })
+  return values.map((row) =>
+    row.map((v, i) => {
+      if (v <= 0) return 0
+      const { min, max } = ranges[i]
+      return max === min ? 1 : Math.max(FAINTEST, (v - min) / (max - min))
+    }),
+  )
 }
 
 export interface Shade {

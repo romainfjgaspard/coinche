@@ -3,7 +3,7 @@
  *
  * Creates a game, seats the four players, deals, then opens both statistics tabs and
  * captures every sub-tab from top to bottom: Score, Enchères, Jeu and Donnes for the game
- * in progress; Duos, Joueurs, Enchères, Temps and Parties for all games. The archives of
+ * in progress; Duos, Joueurs, Enchères, Jeu and Parties for all games. The archives of
  * the previous games are already in the database (npm run seed:stats).
  *
  * Needs the emulator (npm run emu) and the dev server (npm run dev:emu).
@@ -29,7 +29,7 @@ const GLOBAL_VIEWS = [
   ['duos', 'Duos'],
   ['players', 'Joueurs'],
   ['bidding', 'Enchères'],
-  ['times', 'Temps'],
+  ['playing', 'Jeu'],
   ['games', 'Parties'],
 ]
 

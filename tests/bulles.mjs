@@ -1,6 +1,6 @@
 /**
  * The help bubbles of the statistics, opened one by one, on a phone and on a PC: the game
- * in progress (Score, Enchères, Jeu, Donnes) and all games (Duos, Joueurs, Enchères, Temps,
+ * in progress (Score, Enchères, Jeu, Donnes) and all games (Duos, Joueurs, Enchères, Jeu,
  * Parties).
  *
  * For each ⓘ it checks the rule of the bubbles (docs/STATISTIQUES.md): the bubble is as wide
@@ -37,7 +37,7 @@ const GLOBAL_VIEWS = [
   ['duos', 'Duos'],
   ['players', 'Joueurs'],
   ['bidding', 'Enchères'],
-  ['times', 'Temps'],
+  ['playing', 'Jeu'],
   ['games', 'Parties'],
 ]
 /** Sub-pixel layout moves boxes by less than a pixel: two is the smallest visible move. */
@@ -111,6 +111,9 @@ for (const size of SIZES) {
     for (let i = 0; i < count; i++) {
       const button = buttons.nth(i)
       await button.scrollIntoViewIfNeeded()
+      // The pointer left where the previous button was: after the scroll it may rest on a
+      // visual whose hover tooltip would open, then close at the click and count as a move.
+      await page.mouse.move(1, 1)
       await page.waitForTimeout(200)
       const name = (await button.getAttribute('aria-label')).replace(' : principe et calcul', '')
       const closed = await button.evaluate(boxesBefore)

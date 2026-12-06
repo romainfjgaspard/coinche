@@ -17,7 +17,12 @@ export interface StatsPage {
 const TAB_WORDS: Record<StatsTab, string> = { game: 'partie', global: 'toutes' }
 const VIEW_WORDS: Record<StatsTab, Record<string, string>> = {
   game: { score: 'score', bidding: 'encheres', playing: 'jeu', deals: 'donnes' },
-  global: { duos: 'duos', players: 'joueurs', bidding: 'encheres', times: 'temps', games: 'parties' },
+  global: { duos: 'duos', players: 'joueurs', bidding: 'encheres', playing: 'jeu', games: 'parties' },
+}
+/** Words of earlier addresses, still opened: the times now live in « Jeu ». */
+const OLD_WORDS: Record<StatsTab, Record<string, string>> = {
+  game: {},
+  global: { temps: 'playing' },
 }
 const PARAM = 'stats'
 /** A game code: four capital letters. */
@@ -26,7 +31,11 @@ const CODE = /^[A-Z]{4}$/
 /** The view of the given words, or the first one of the tab. */
 const viewOf = (tab: StatsTab, word: string | undefined): string => {
   const views = VIEW_WORDS[tab]
-  return Object.keys(views).find((v) => views[v] === word) ?? Object.keys(views)[0]
+  return (
+    Object.keys(views).find((v) => views[v] === word) ??
+    (word ? OLD_WORDS[tab][word] : undefined) ??
+    Object.keys(views)[0]
+  )
 }
 
 /** La page des stats demandée par l'adresse, ou null. Une page inconnue mène à la première. */

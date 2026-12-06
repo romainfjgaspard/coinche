@@ -54,8 +54,9 @@ export async function openTable(browser, size, errors) {
       break
     }
   }
-  // The table is reached once its Stats button shows (the deal label varies with the width).
-  await benel.getByRole('button', { name: 'Stats' }).waitFor({ timeout: 30000 })
+  // The table is reached once its Stats button shows (the deal label varies with the width);
+  // the lobby's « stats » link is not it.
+  await benel.getByRole('button', { name: 'Stats', exact: true }).waitFor({ timeout: 30000 })
   await benel.waitForTimeout(1500)
   return { benel, others }
 }

@@ -9,7 +9,9 @@
  *   column making 100 %), and, when the data have an outcome, all / made / failed (gold,
  *   green, red). A cell is always a share of all the row's entries, so that made + failed
  *   make all, cell by cell. Switching changes neither the bar nor the height of the grid.
- * - Summary columns come right after the name, in bold; count columns end the row.
+ * - Summary columns come right after the name, in bold; count columns end the row. A gap
+ *   sets both apart from the categories. A grid can reserve the room of count columns it
+ *   does not have, so that its categories fall under those of the grid above it.
  * - Hovering a cell (or tapping it, on a phone) opens a tooltip over the grid: its value,
  *   its count and, with an outcome, the success rate of its category.
  * - On a phone the grid slides sideways, the name and the summary columns staying fixed on
@@ -81,12 +83,18 @@ const props = withDefaults(
     trailingHeads?: GridHead[]
     /** The least width of a category column, when its labels are longer than a bid tier's */
     categoryWidth?: string
+    /**
+     * The count columns to reserve at the end of the row, even empty: a grid laid under
+     * another one with as many keeps its categories aligned with those of the other.
+     */
+    reserveTrailing?: number
     empty?: string
   }>(),
   {
     outcome: undefined,
     measures: undefined,
     categoryWidth: undefined,
+    reserveTrailing: 0,
     countLabel: (n: number) => String(n),
     summaryHeads: () => [],
     trailingHeads: () => [],
@@ -140,11 +148,17 @@ const rows = computed(() => {
     }
   })
 })
+/** The count columns at the end of the row: those given, then the empty ones reserved. */
+const trailingSlots = computed(() => Math.max(props.trailingHeads.length, props.reserveTrailing))
 /** The least width of the table: below it, the grid slides sideways. */
 const minWidth = computed(
   () =>
-    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + ${props.categories.length} * var(--cat) + ${props.trailingHeads.length} * var(--trail))`,
+    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + var(--gap) + ${props.categories.length} * var(--cat) + ${trailingSlots.value ? `var(--gap) + ${trailingSlots.value} * var(--trail)` : '0px'})`,
 )
+/** The last column before the categories (the name when there is no summary) carries the gap. */
+const lastSummary = computed(() => props.summaryHeads.length - 1)
+const GAP_AFTER = { paddingRight: 'calc(var(--gap) + 1px)' }
+const GAP_BEFORE = { paddingLeft: 'calc(var(--gap) + 1px)' }
 const stickyLeft = (i: number): string => `calc(var(--name) + ${i} * var(--sum))`
 
 // --- The tooltip: over the grid, never in the flow, so that opening it moves nothing.
@@ -163,14 +177,22 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
 
     <div class="-mx-5 overflow-x-auto max-[380px]:-mx-4 lg:mx-0" @scroll.passive="hide">
       <table
-        class="w-full table-fixed border-collapse text-[13px] tabular-nums [--cat:2.75rem] [--name:7.25rem] [--sum:3.25rem] [--trail:3.6rem] max-[380px]:[--name:7rem] lg:text-xs lg:[--cat:3rem] lg:[--name:11rem] lg:[--sum:5rem] lg:[--trail:5.5rem]"
+        class="w-full table-fixed border-collapse text-[13px] tabular-nums [--cat:2.75rem] [--gap:.5rem] [--name:7.25rem] [--sum:3.25rem] [--trail:3.6rem] max-[380px]:[--name:7rem] lg:text-xs lg:[--cat:3rem] lg:[--gap:1rem] lg:[--name:11rem] lg:[--sum:5rem] lg:[--trail:5.5rem]"
         :style="{ minWidth, ...(categoryWidth ? { '--cat': categoryWidth } : {}) }"
       >
         <colgroup>
-          <col :style="{ width: 'var(--name)' }" />
-          <col v-for="h in summaryHeads" :key="h.label" :style="{ width: 'var(--sum)' }" />
+          <col :style="{ width: summaryHeads.length ? 'var(--name)' : 'calc(var(--name) + var(--gap))' }" />
+          <col
+            v-for="(h, i) in summaryHeads"
+            :key="h.label"
+            :style="{ width: i === lastSummary ? 'calc(var(--sum) + var(--gap))' : 'var(--sum)' }"
+          />
           <col v-for="c in categories" :key="c" />
-          <col v-for="h in trailingHeads" :key="h.label" :style="{ width: 'var(--trail)' }" />
+          <col
+            v-for="i in trailingSlots"
+            :key="`t${i}`"
+            :style="{ width: i === 1 ? 'calc(var(--trail) + var(--gap))' : 'var(--trail)' }"
+          />
         </colgroup>
         <thead>
           <tr class="text-[11px] tracking-[.04em] text-sage lg:text-[10px]">
@@ -179,8 +201,7 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
               v-for="(h, i) in summaryHeads"
               :key="h.label"
               class="sticky z-[1] bg-felt-dark px-0.5 pb-1 text-center font-semibold"
-              :class="{ 'border-r border-white/10': i === summaryHeads.length - 1 }"
-              :style="{ left: stickyLeft(i) }"
+              :style="{ left: stickyLeft(i), ...(i === lastSummary ? GAP_AFTER : {}) }"
               :title="h.title"
             >
               {{ h.label }}
@@ -193,12 +214,13 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
               {{ c }}
             </th>
             <th
-              v-for="h in trailingHeads"
-              :key="h.label"
+              v-for="i in trailingSlots"
+              :key="`t${i}`"
               class="px-0.5 pb-1 text-center font-semibold"
-              :title="h.title"
+              :style="i === 1 ? GAP_BEFORE : undefined"
+              :title="trailingHeads[i - 1]?.title"
             >
-              {{ h.label }}
+              {{ trailingHeads[i - 1]?.label }}
             </th>
           </tr>
         </thead>
@@ -206,7 +228,7 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
           <tr v-for="r in rows" :key="r.id">
             <td
               class="sticky left-0 z-[1] bg-felt-dark py-0.5 pr-1.5 pl-5 leading-tight font-semibold max-[380px]:pl-4 lg:pr-2 lg:pl-0"
-              :class="{ 'border-r border-white/10': !summaryHeads.length }"
+              :style="summaryHeads.length ? undefined : { paddingRight: 'var(--gap)' }"
             >
               <span class="flex items-center">
                 <span
@@ -221,8 +243,7 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
               v-for="(t, i) in r.summary ?? []"
               :key="`s${i}`"
               class="sticky z-[1] bg-felt-dark p-[1px]"
-              :class="{ 'border-r border-white/10': i === summaryHeads.length - 1 }"
-              :style="{ left: stickyLeft(i) }"
+              :style="{ left: stickyLeft(i), ...(i === lastSummary ? GAP_AFTER : {}) }"
             >
               <div
                 class="flex h-9 items-center justify-center rounded-[4px] bg-white/4 font-bold whitespace-nowrap text-ivory lg:h-8"
@@ -247,7 +268,12 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
                 {{ c.text }}
               </div>
             </td>
-            <td v-for="(t, i) in r.trailing ?? []" :key="`t${i}`" class="p-[1px]">
+            <td
+              v-for="(t, i) in r.trailing ?? []"
+              :key="`t${i}`"
+              class="p-[1px]"
+              :style="i === 0 ? GAP_BEFORE : undefined"
+            >
               <div
                 class="flex h-9 items-center justify-center whitespace-nowrap text-mist lg:h-8"
                 :style="t.ink ? { color: t.ink } : undefined"
@@ -259,6 +285,11 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
                 {{ t.text }}
               </div>
             </td>
+            <td
+              v-for="i in trailingSlots - (r.trailing?.length ?? 0)"
+              :key="`e${i}`"
+              :style="!r.trailing?.length && i === 1 ? GAP_BEFORE : undefined"
+            ></td>
           </tr>
         </tbody>
       </table>

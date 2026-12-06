@@ -44,6 +44,23 @@ export interface FinesseTally {
 const empty = (): FinesseTally => ({ tried: 0, passed: 0, tenTaken: 0, failed: 0 })
 
 /**
+ * The bar of a player's finesses, in % of those tried: the tens taken, the other passed
+ * ones, the failed ones. `tenOf` is the number of tried finesses whose tens are counted
+ * (older archives do not count them): unless it is all of them, the tens stay inside the
+ * passed ones rather than draw a share they do not have.
+ */
+export function finesseBar(t: FinesseTally & { tenOf: number }): {
+  tens: number
+  passed: number
+  failed: number
+} {
+  if (!t.tried) return { tens: 0, passed: 0, failed: 0 }
+  const share = (n: number): number => (100 * n) / t.tried
+  const tens = t.tenOf === t.tried ? t.tenTaken : 0
+  return { tens: share(tens), passed: share(t.passed - tens), failed: share(t.failed) }
+}
+
+/**
  * The finesses of a deal, from its completed tricks.
  *
  * That a player held the ace is only known because he plays it later: a finesse appears

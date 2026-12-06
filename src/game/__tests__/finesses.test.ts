@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Card, rankOf } from '../cards'
 import type { CompletedTrick, Play } from '../play'
-import { finessesOfGame, finessesOfTricks, finesseTallies } from '../finesses'
+import { finesseBar, finessesOfGame, finessesOfTricks, finesseTallies } from '../finesses'
 import { DEFAULT_SEATING, PLAYER_IDS, type PlayerId } from '../players'
 import { applyPlayed, currentPlayer, newPlay, playableFor } from '../play'
 import type { GameEvent } from '../events'
@@ -376,5 +376,31 @@ describe('impasses lues depuis le journal', () => {
     const direct = finessesOfTricks(state.completed, 'h', 1)
     expect(finessesOfGame(events, 'benel', DEFAULT_SEATING)).toEqual(direct)
     expect(direct.length).toBeGreaterThan(0)
+  })
+})
+
+describe('the bar of the finesses of a player', () => {
+  it('splits the tried ones into tens taken, other passed and failed, in % of the tried', () => {
+    expect(finesseBar({ tried: 8, passed: 6, tenTaken: 2, failed: 2, tenOf: 8 })).toEqual({
+      tens: 25,
+      passed: 50,
+      failed: 25,
+    })
+  })
+
+  it('leaves the tens inside the passed when some games do not count them', () => {
+    expect(finesseBar({ tried: 10, passed: 6, tenTaken: 1, failed: 4, tenOf: 5 })).toEqual({
+      tens: 0,
+      passed: 60,
+      failed: 40,
+    })
+  })
+
+  it('is empty without any finesse', () => {
+    expect(finesseBar({ tried: 0, passed: 0, tenTaken: 0, failed: 0, tenOf: 0 })).toEqual({
+      tens: 0,
+      passed: 0,
+      failed: 0,
+    })
   })
 })

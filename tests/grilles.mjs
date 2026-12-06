@@ -1,7 +1,7 @@
 /**
  * The switches of the distribution grids and of the box plots (every `[data-grid]`), flipped
- * one by one with real clicks, on a phone and on a PC: the game in progress (Enchères, and
- * the times under Jeu) and all games (Duos, Joueurs, Enchères, Temps).
+ * one by one with real clicks, on a phone and on a PC: the game in progress (Enchères) and
+ * all games (Duos, Enchères, Jeu).
  *
  * The table opens on a phone, and one round of bidding is played (an 80, then three passes)
  * so that the game in progress has bids and thinking times to show. The same page is then
@@ -22,15 +22,13 @@ import { SIZES, closeTable, openTable } from './table.mjs'
 
 const OUT = process.env.OUT_DIR ?? 'captures/grilles'
 mkdirSync(OUT, { recursive: true })
-const GAME_VIEWS = [
-  ['bidding', 'Enchères'],
-  ['playing', 'Jeu'],
-]
+// Only bids are played: the game's Jeu, whose grid counts the time to play a card, is empty.
+const GAME_VIEWS = [['bidding', 'Enchères']]
+// Joueurs has no grid: its players' tiers are under Enchères.
 const GLOBAL_VIEWS = [
   ['duos', 'Duos'],
-  ['players', 'Joueurs'],
   ['bidding', 'Enchères'],
-  ['times', 'Temps'],
+  ['playing', 'Jeu'],
 ]
 const TOLERANCE_PX = 2
 const HIDE_TURN_BANNER = '[role="alert"] { visibility: hidden !important; }'

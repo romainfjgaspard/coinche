@@ -204,6 +204,15 @@ export interface Level {
   deals: number
 }
 
+/** A range of eight chances in ten: 1.28 standard deviations on each side of a level. */
+export const LEVEL_Z = 1.28
+
+/** Where a player's contribution lies, eight chances in ten. */
+export const levelRange = (l: Level): { low: number; high: number } => ({
+  low: l.level - LEVEL_Z * l.sd,
+  high: l.level + LEVEL_Z * l.sd,
+})
+
 /** Inverse d'une petite matrice symétrique définie positive (Gauss-Jordan). */
 function inverse(m: number[][]): number[][] {
   const n = m.length

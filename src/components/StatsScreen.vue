@@ -25,7 +25,11 @@ const session = useSession()
 const large = useLargeScreen()
 const L = useTableLayout()
 /** Opened from the home screen: no game in progress, only the history. */
-const props = defineProps<{ globalOnly?: boolean }>()
+const props = defineProps<{
+  globalOnly?: boolean
+  /** The word of the way back: « Accueil » from the home screen, « Salon » from the lobby */
+  backLabel?: string
+}>()
 const emit = defineEmits<{ close: [] }>()
 /** The page the address asks for (a shared link), otherwise the first one. */
 const asked = readStatsAddress()
@@ -56,7 +60,7 @@ const SUB_TABS_GLOBAL = [
   { id: 'duos', label: 'Duos' },
   { id: 'players', label: 'Joueurs' },
   { id: 'bidding', label: 'Enchères' },
-  { id: 'times', label: 'Temps' },
+  { id: 'playing', label: 'Jeu' },
   { id: 'games', label: 'Parties' },
 ] as const
 const globalView = ref<string>(asked?.tab === 'global' ? asked.view : 'duos')
@@ -135,7 +139,7 @@ const TABS = computed(() =>
     ] as const
   ).filter((t) => !props.globalOnly || t.id === 'global'),
 )
-const backLabel = computed(() => (props.globalOnly ? 'Accueil' : 'Table'))
+const backLabel = computed(() => props.backLabel ?? (props.globalOnly ? 'Accueil' : 'Table'))
 </script>
 
 <template>

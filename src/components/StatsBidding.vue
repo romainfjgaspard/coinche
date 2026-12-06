@@ -5,10 +5,9 @@
  * - the spread of his announcements, a coloured grid (one row per player, 80 to 170, capot,
  *   générale), with the pass and the average bid as summary columns, and the coinches and
  *   surcoinches he laid at the end of the row;
- * - opener or follower when his team has the contract, with the success of the contracts.
  *
- * Coinches, surcoinches and roles come from the deal summaries (`statsBids.ts`): `unlogged`
- * says how many games had none.
+ * Coinches and surcoinches come from the deal summaries (`statsBids.ts`): `unlogged` says
+ * how many games had none. The takes at the opening and in support are `StatsSituations`.
  */
 import { computed, ref } from 'vue'
 import type { PlayerId } from '../game/players'
@@ -31,10 +30,15 @@ const props = withDefaults(
     colors: Record<PlayerId, string>
     calls: Map<PlayerId, BidDistribution>
     bidding: Map<PlayerId, BiddingLine>
-    /** Games without a deal summary, left out of the coinches and of the roles */
+    /** Games without a deal summary, left out of the coinches */
     unlogged?: number
+    /**
+     * The count columns of the grids above it (all games, on a computer), so that its tiers
+     * fall under theirs; none by default.
+     */
+    alignTrailing?: number
   }>(),
-  { unlogged: 0 },
+  { unlogged: 0, alignTrailing: 0 },
 )
 
 const detail = ref(false)
@@ -97,33 +101,6 @@ const series = computed<GridSeries[]>(() =>
       }
     }),
 )
-
-const roleRows = computed(() =>
-  props.players.flatMap((p) => {
-    const b = props.bidding.get(p)
-    if (!b || b.opener + b.follower === 0) return []
-    const n = b.opener + b.follower
-    return [
-      {
-        p,
-        opener: {
-          name: 'opener',
-          count: b.opener,
-          share: pct(b.opener, n),
-          made: pct(b.openerMade, b.opener),
-          of: `${b.openerMade}/${b.opener}`,
-        },
-        follower: {
-          name: 'follower',
-          count: b.follower,
-          share: pct(b.follower, n),
-          made: pct(b.followerMade, b.follower),
-          of: `${b.followerMade}/${b.follower}`,
-        },
-      },
-    ]
-  }),
-)
 </script>
 
 <template>
@@ -145,6 +122,7 @@ const roleRows = computed(() =>
       share="de ses annonces chiffrées"
       :summary-heads="summaryHeads"
       :trailing-heads="trailingHeads"
+      :reserve-trailing="alignTrailing"
       empty="Aucune annonce pour l'instant."
     />
     <button
@@ -179,58 +157,5 @@ const roleRows = computed(() =>
         </tbody>
       </table>
     </div>
-  </section>
-
-  <section class="lg:max-w-[760px]">
-    <StatsTitle
-      class="mt-6 text-[15px] font-semibold lg:text-[15px]"
-      title="Lanceur ou suiveur"
-      help="roles"
-    />
-    <p class="mb-2 text-[13px] text-sage lg:text-xs">
-      Quand son équipe a le contrat : a-t-il lancé la couleur, ou monté sur celle de son partenaire ? Combien
-      de fois, quelle part de ses contrats, et combien ont été réussis.
-      <template v-if="note">{{ note }}</template>
-    </p>
-    <p v-if="!roleRows.length" class="py-3 text-center text-[15px] text-sage lg:text-sm">
-      Aucun contrat pour l'instant.
-    </p>
-    <table v-else class="w-full table-fixed border-collapse tabular-nums">
-      <colgroup>
-        <col class="w-[30%]" />
-        <col />
-        <col />
-      </colgroup>
-      <thead>
-        <tr class="text-[13px] text-sage lg:text-xs">
-          <th class="pb-1 text-left font-semibold">Joueur</th>
-          <th class="pb-1 text-right font-semibold">
-            Lanceur
-            <span class="block text-[11px] font-normal text-dusk">part · réussis</span>
-          </th>
-          <th class="pb-1 text-right font-semibold">
-            Suiveur
-            <span class="block text-[11px] font-normal text-dusk">part · réussis</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="r in roleRows" :key="r.p" class="border-t border-white/8">
-          <td class="py-1.5 text-[15px] font-semibold lg:text-[13px]" :style="{ color: colors[r.p] }">
-            {{ nameOf(r.p) }}
-          </td>
-          <td v-for="role in [r.opener, r.follower]" :key="role.name" class="py-1.5 text-right">
-            <span class="block text-[15px] lg:text-[13px]">
-              {{ role.count }}
-              <span class="text-[13px] text-dusk lg:text-[11px]">{{ role.count ? role.share : '' }}</span>
-            </span>
-            <span v-if="role.count" class="block text-[13px] text-mist lg:text-[11px]">
-              {{ role.made }}<span class="max-lg:hidden"> réussis</span>
-              <span class="text-dusk">&nbsp;({{ role.of }})</span>
-            </span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
   </section>
 </template>

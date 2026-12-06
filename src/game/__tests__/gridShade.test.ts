@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DARK_INK,
   EMPTY_CELL,
+  FAINTEST,
   LIGHT_INK,
   contrastRatio,
   intensities,
@@ -22,15 +23,34 @@ describe('intensities', () => {
     ])
   })
 
-  it('per column, divides each cell by the sum of its column', () => {
-    expect(intensities(grid, 'column')).toEqual([
-      [1 / 3, 3 / 4, 0],
-      [2 / 3, 1 / 4, 0],
-    ])
+  it('per column, stretches the tint from the smallest to the largest cell of each column', () => {
+    const levels = intensities(
+      [
+        [10, 30, 0],
+        [20, 10, 0],
+        [30, 20, 5],
+      ],
+      'column',
+    )
+    expect(levels.map((row) => row[0])).toEqual([FAINTEST, 0.5, 1])
+    expect(levels.map((row) => row[1])).toEqual([1, FAINTEST, 0.5])
   })
 
-  it('per column, a column of one row is full whatever its value', () => {
+  it('per column, a column from 10 to 30 % spans the whole range of tints', () => {
+    const [low, high] = intensities([[10], [30]], 'column').map((row) => row[0])
+    expect(low).toBe(FAINTEST)
+    expect(high).toBe(1)
+  })
+
+  it('per column, the smallest cell keeps a tint, an empty cell stays empty', () => {
+    const levels = intensities([[2], [0], [8]], 'column')
+    expect(levels[0][0]).toBeGreaterThan(0)
+    expect(levels[1][0]).toBe(0)
+  })
+
+  it('per column, a column whose cells are all equal is full', () => {
     expect(intensities([[4, 0.5]], 'column')).toEqual([[1, 1]])
+    expect(intensities([[7], [7]], 'column')).toEqual([[1], [1]])
   })
 
   it('leaves an empty grid, or an empty column, at zero', () => {

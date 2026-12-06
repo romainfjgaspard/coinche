@@ -24,12 +24,15 @@ import { useTableLayout } from '../composables/useTableLayout'
 import { useFitZoom } from '../composables/useFitZoom'
 import TableSurface from './TableSurface.vue'
 import DecorButton from './DecorButton.vue'
+import StatsScreen from './StatsScreen.vue'
 
 const session = useSession()
 const gameSwitch = useGameSwitch()
 const roster = useRoster()
 onMounted(() => void roster.load())
 const large = useLargeScreen()
+/** The statistics of all games, opened from the lobby while the others arrive. */
+const showStats = ref(false)
 const L = useTableLayout()
 /** À l'échelle de l'écran, sans jamais dépasser sa hauteur. */
 const content = ref<HTMLElement | null>(null)
@@ -165,12 +168,13 @@ const myPartner = computed(() =>
 </script>
 
 <template>
+  <StatsScreen v-if="showStats" global-only back-label="Salon" @close="showStats = false" />
   <!--
     One centred column. On a PC it takes the home screen's scale, and shrinks to fit the
     screen's height. Duos side by side, target, blitz and decor on one line, absent players
     in boxes: it stays low.
   -->
-  <div class="flex min-h-full">
+  <div v-else class="flex min-h-full">
     <div
       ref="content"
       class="mx-auto flex w-full max-w-md flex-col px-6 pt-14 pb-8 [@media(max-height:820px)]:pt-8 max-lg:min-h-full lg:my-auto lg:max-w-[600px] lg:py-3"
@@ -198,7 +202,14 @@ const myPartner = computed(() =>
         >
         <button
           type="button"
-          class="ml-auto text-base text-sage underline underline-offset-4 hover:text-mist lg:text-[13px]"
+          class="ml-auto cursor-pointer text-base text-sage underline underline-offset-4 hover:text-mist lg:text-[13px]"
+          @click="showStats = true"
+        >
+          stats
+        </button>
+        <button
+          type="button"
+          class="text-base text-sage underline underline-offset-4 hover:text-mist lg:text-[13px]"
           @click="session.leave()"
         >
           quitter

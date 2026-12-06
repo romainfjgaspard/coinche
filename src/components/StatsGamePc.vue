@@ -5,6 +5,7 @@ import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsDeals from './StatsDeals.vue'
 import StatsGameFinesses from './StatsGameFinesses.vue'
+import StatsSituations from './StatsSituations.vue'
 /**
  * The "Partie" view on a large screen, for the game in progress or a finished game read
  * back: the validated mockup "Stats, partie en cours, ordinateur". Drawn for 1920 px wide;
@@ -13,8 +14,7 @@ import StatsGameFinesses from './StatsGameFinesses.vue'
 import { computed } from 'vue'
 import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { type Timing, balance, cascade, averageBid, average, teamTallies } from '../game/stats'
-import { duration } from '../game/display'
+import { balance, cascade, averageBid, teamTallies } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
 
 const game = injectGameView()
@@ -163,23 +163,6 @@ const takes = computed(() =>
     .sort((a, b) => b.rawBalance - a.rawBalance),
 )
 
-/** Le temps de réflexion : moyenne pour annoncer, pour jouer, et la plus longue hésitation. */
-const thinkRows = computed(() =>
-  [...seating.value].map((p) => {
-    const r = game.thinkTimes.value.get(p)
-    const m = (c?: Timing) => (c ? average(c) : null)
-    const max = Math.max(r?.bids.max ?? 0, r?.cards.max ?? 0)
-    return {
-      id: p,
-      name: nameOf(p),
-      bid: m(r?.bids),
-      card: m(r?.cards),
-      max: max > 0 ? max : null,
-    }
-  }),
-)
-const noTimes = computed(() => thinkRows.value.every((t) => t.bid === null && t.card === null))
-
 // --- Ce qui s'est passé
 const playedTricks = computed(() => {
   const list = game.dealSummaries.value.filter((d) => d.status !== null)
@@ -227,7 +210,7 @@ const playedTricks = computed(() => {
   ]
 })
 
-// --- Les sous-onglets : enchères, écarts, temps et donnes, comme sur téléphone.
+// --- The sub-tabs: bidding, play and deals, as on a phone.
 defineProps<{ view: string }>()
 const gamePlayers = game.players
 const gamePlayerColors = game.playerColors
@@ -464,49 +447,16 @@ const gameTimes = game.times
           :calls="gameCalls"
           :bidding="gameBidding"
         />
+        <StatsSituations :players="gamePlayers" :colors="gamePlayerColors" :bidding="gameBidding" />
+        <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="bids" />
       </div>
     </template>
 
     <template v-else-if="view === 'playing'">
-      <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
-      <!-- One column for the thinking times and the finesses, beside the gaps -->
-      <div>
-        <section>
-          <h2 class="mt-6 mb-2 text-[15px] font-semibold">Temps de réflexion</h2>
-          <p v-if="noTimes" class="text-sm text-sage">Pas encore mesuré sur cette partie.</p>
-          <table v-else class="w-full border-collapse text-[13px]">
-            <thead>
-              <tr class="text-[11px] tracking-[.06em] text-sage">
-                <th class="pb-2 text-left font-semibold">JOUEUR</th>
-                <th class="pb-2 text-right font-semibold">POUR ANNONCER</th>
-                <th class="pb-2 text-right font-semibold">POUR JOUER</th>
-                <th class="pb-2 text-right font-semibold">PLUS LONGUE HÉSITATION</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="t in thinkRows" :key="t.id" class="border-t border-white/7">
-                <td class="py-2 font-semibold">{{ t.name }}</td>
-                <td class="py-2 text-right tabular-nums text-mist">
-                  {{ t.bid === null ? '—' : duration(t.bid) }}
-                </td>
-                <td class="py-2 text-right tabular-nums text-mist">
-                  {{ t.card === null ? '—' : duration(t.card) }}
-                </td>
-                <td class="py-2 text-right tabular-nums text-mist">
-                  {{ t.max === null ? '—' : duration(t.max) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="mt-2 text-[11px] leading-relaxed text-dusk">
-            Moyennes, mesurées sur l'écran de chacun depuis que c'est à lui. La coinche, prise hors tour, n'en
-            a pas.
-          </p>
-        </section>
-        <StatsGameFinesses />
-      </div>
       <div class="col-span-2">
-        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" />
+        <StatsGameFinesses />
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="cards" />
       </div>
     </template>
 

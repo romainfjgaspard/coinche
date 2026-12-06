@@ -5,7 +5,7 @@
  *
  * - The situation of a take, or of a player in his team's contract: at the opening (he
  *   launched the colour of the contract) or in support (his partner had said it first).
- * - Opener and follower, with the success of the contracts.
+ * - Each player's own takes at the opening and in support, with the contracts made.
  * - The coinches and surcoinches each one laid, won or lost; desperate coinches aside.
  *
  * Pure: neither Firestore nor Vue.
@@ -62,12 +62,12 @@ export const takeSituation = (d: ArchiveDeal, seating: Seating): Situation | nul
 
 /** What the deal summaries tell of one player's bidding, or of a group of players. */
 export interface BiddingLine {
-  /** Contracts of his team where he opened the colour (alone or followed), and those made */
-  opener: number
-  openerMade: number
-  /** Contracts of his team where he raised the colour of his partner, and those made */
-  follower: number
-  followerMade: number
+  /** His takes at the opening (he launched the colour of his contract), and those made */
+  opening: number
+  openingMade: number
+  /** His takes in support (he raised the colour his partner had said first), and those made */
+  support: number
+  supportMade: number
   /** Coinches laid (desperate ones aside), and those won: the contract failed */
   coinches: number
   coinchesWon: number
@@ -77,10 +77,10 @@ export interface BiddingLine {
 }
 
 export const emptyBiddingLine = (): BiddingLine => ({
-  opener: 0,
-  openerMade: 0,
-  follower: 0,
-  followerMade: 0,
+  opening: 0,
+  openingMade: 0,
+  support: 0,
+  supportMade: 0,
   coinches: 0,
   coinchesWon: 0,
   surcoinches: 0,
@@ -106,17 +106,11 @@ export function addBidding(
   for (const d of deals) {
     if (!d.taker) continue
     const made = d.status !== 'down'
-    for (const p of new Set(seating)) {
-      const situation = situationOf(d, p, seating)
-      if (!situation) continue
-      const line = lineOf(p)
-      if (situation === 'opening') {
-        line.opener += 1
-        if (made) line.openerMade += 1
-      } else {
-        line.follower += 1
-        if (made) line.followerMade += 1
-      }
+    const situation = takeSituation(d, seating)
+    if (situation) {
+      const line = lineOf(d.taker)
+      line[situation] += 1
+      if (made) line[`${situation}Made`] += 1
     }
     for (const b of d.bids) {
       if (b.kind === 'coinche' && !d.desperate) {
@@ -131,6 +125,24 @@ export function addBidding(
     }
   }
   return into
+}
+
+/** The takes and those made, in one situation. */
+export interface SituationCount {
+  takes: number
+  made: number
+}
+
+/**
+ * The takes of a group of players in each situation, all together: the reference against
+ * which each player's success at the opening and in support is read.
+ */
+export function groupSituations(lines: BiddingLine[]): Record<Situation, SituationCount> {
+  const sum = (key: Situation): SituationCount => ({
+    takes: lines.reduce((s, l) => s + l[key], 0),
+    made: lines.reduce((s, l) => s + l[`${key}Made`], 0),
+  })
+  return { opening: sum('opening'), support: sum('support') }
 }
 
 /** The bidding of each player of one game: the game in progress. */
