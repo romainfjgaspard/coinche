@@ -236,11 +236,14 @@ export interface RoomLayout {
 }
 
 /**
- * The room's four corners on a PC, in the felt's frame (inside its rim): under the felt,
- * either side of my hand, as wide as eight cards; over it, either side of my partner's
- * (or where it would be), under the header, which cuts what leans in from them.
+ * The room's corners on a PC, in the felt's frame (inside its rim): under the felt, either
+ * side of my hand, as wide as eight cards; over it, either side of my partner's (or where
+ * it would be), under the header, which cuts what leans in from them; and the room's sides
+ * left of the felt and right of it, from the header down to the top of the side players'
+ * hands (`sideTop`, in the screen's frame). Under their names, the bidding panel may reach
+ * the edges of the screen: nothing leans in there.
  */
-export function roomMargins(l: RoomLayout): Margin[] {
+export function roomMargins(l: RoomLayout, sideTop: number): Margin[] {
   const room = (x: number, y: number, w: number, h: number): Box => ({
     x: x - l.felt.x - l.rim,
     y: y - l.felt.y - l.rim,
@@ -251,10 +254,14 @@ export function roomMargins(l: RoomLayout): Margin[] {
   const besideFan = l.width / 2 - (l.fanW + 7 * l.fanStep) / 2 - 12 * l.u
   const under = l.felt.y + l.felt.h
   const over = l.felt.y - 10 * l.u - l.header
+  const beside = l.felt.x - 10 * l.u
+  const column = sideTop - 12 * l.u - l.header
   return [
     { box: room(0, under, besideHand, l.height - under), from: 'bottom-left' },
     { box: room(l.width - besideHand, under, besideHand, l.height - under), from: 'bottom-right' },
     { box: room(0, l.header, besideFan, over), from: 'top-left', open: ['left'] },
     { box: room(l.width - besideFan, l.header, besideFan, over), from: 'top-right', open: ['right'] },
+    { box: room(0, l.header, beside, column), from: 'top-left', open: ['left'] },
+    { box: room(l.width - beside, l.header, beside, column), from: 'top-right', open: ['right'] },
   ]
 }

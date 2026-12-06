@@ -219,7 +219,7 @@ describe('roomMargins', () => {
   }
 
   it("lays the room's four corners either side of the hands, in the felt's frame", () => {
-    const [bottomLeft, bottomRight, topLeft, topRight] = roomMargins(pc)
+    const [bottomLeft, bottomRight, topLeft, topRight] = roomMargins(pc, 340)
     const hand = (172 + 7 * 107) / 2
     const fan = (92 + 7 * 51) / 2
     expect(bottomLeft).toEqual({
@@ -234,5 +234,20 @@ describe('roomMargins', () => {
       open: ['left'],
     })
     expect(topRight).toMatchObject({ from: 'top-right', open: ['right'] })
+  })
+
+  it("lays the room's sides beside the felt, from the header down to the side players' hands", () => {
+    const [, , , , left, right, ...more] = roomMargins(pc, 340)
+    expect(left).toEqual({
+      box: { x: -196, y: 64 - 223, w: 170, h: 340 - 12 - 64 },
+      from: 'top-left',
+      open: ['left'],
+    })
+    expect(right).toEqual({
+      box: { x: 1920 - 170 - 196, y: 64 - 223, w: 170, h: 340 - 12 - 64 },
+      from: 'top-right',
+      open: ['right'],
+    })
+    expect(more).toEqual([])
   })
 })

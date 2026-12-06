@@ -5,7 +5,9 @@
  * very slightly about its stem. It keeps to its margin, a free place at the edge of the
  * screen, extended off the screen past the screen's own edges: what would leave it is cut
  * (under the header, on the PC). Off the screen, it hides nothing: `data-ambiance-overhang`
- * tells the placement checks to judge only what shows. Without motion
+ * tells the placement checks to judge only what shows. It is the room's backdrop
+ * (`data-ambiance-backdrop`): the other leaves of its tuft, a fruit or the parrot on the
+ * rail's corner may lie on it. Without motion
  * (`prefers-reduced-motion`), it does not sway.
  */
 import { computed } from 'vue'
@@ -51,8 +53,9 @@ const leaf = computed(() => ({
 
 <template>
   <div
-    :data-ambiance-object="`feuille ${place.margin.from}`"
+    :data-ambiance-object="`feuille ${place.margin.from} ${index}`"
     data-ambiance-overhang
+    data-ambiance-backdrop
     class="absolute overflow-hidden"
     :style="frame.box"
     aria-hidden="true"

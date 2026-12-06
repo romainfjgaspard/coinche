@@ -11,7 +11,8 @@
  * in; a text on a pill of its own (`[data-pill]`, a player's word) may lie over a line,
  * which the pill hides. The piles of tricks (`[data-trick-pile]`, the box of a whole
  * deal's tricks, even empty) are kept clear like a card, and lie themselves under no card,
- * place of the trick, button or text. No two objects lie on each other.
+ * place of the trick, button or text. No two objects lie on each other, but on the room's
+ * backdrop (`[data-ambiance-backdrop]`, the Jungle's leaves), which anything may lie on.
  *
  * While the coinche strikes the table (`&strike=`), frame after frame, nothing outside
  * the table's surface moves (the hand, the cards, the buttons, the panels, the header),
@@ -136,9 +137,10 @@ function measure() {
       height: Math.floor(Math.min(r.bottom, innerHeight)) - top,
     }
   }
-  const objects = [...document.querySelectorAll('[data-ambiance-object]')].map((el) =>
-    box(shown(el), el.dataset.ambianceObject),
-  )
+  const objects = [...document.querySelectorAll('[data-ambiance-object]')].map((el) => ({
+    ...box(shown(el), el.dataset.ambianceObject),
+    backdrop: el.hasAttribute('data-ambiance-backdrop'),
+  }))
   const panels = overlays.map((el) => box(el.getBoundingClientRect(), 'panel'))
   /** The lines printed inside a PC felt: their box and their rounding, in pixels. */
   const lines = [...document.querySelectorAll('[data-table-line]')].flatMap((el) => {
@@ -221,7 +223,7 @@ async function check(ambiance, felt, table, moment, size) {
   const inside = (o, p) => o.x >= p.x && o.y >= p.y && o.x + o.w <= p.x + p.w && o.y + o.h <= p.y + p.h
   m.objects.forEach((o, i) => {
     for (const p of m.objects.slice(i + 1))
-      if (overlaps(o, p) && !inside(o, p) && !inside(p, o))
+      if (!o.backdrop && !p.backdrop && overlaps(o, p) && !inside(o, p) && !inside(p, o))
         failures.push(`${where}: ${o.what} and ${p.what} lie on each other`)
   })
   for (const b of [...m.header, ...m.kept.filter((k) => k.what.startsWith('text') && k.overlay < 0)])

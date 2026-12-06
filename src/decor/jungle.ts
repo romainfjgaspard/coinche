@@ -142,40 +142,58 @@ function leafFrame(margin: Margin): {
 }
 
 /**
- * A leaf in each margin, the three leaves in turn, each leaning in from off the screen along
- * its margin: as long as `wished`, shorter where its box, turned, would leave the margin
- * (but for what lies off the screen).
+ * A corner's tuft: two shorter leaves fanned either side of the margin's line, then the
+ * longest along it, drawn last, over them. A turn is in degrees, clockwise.
+ */
+const TUFT: readonly { turn: number; reach: number }[] = [
+  { turn: -24, reach: 0.8 },
+  { turn: 24, reach: 0.8 },
+  { turn: 0, reach: 1 },
+]
+
+/**
+ * A tuft of the three leaves in each margin, leaning in from off the screen: the longest
+ * along its margin, the others fanned either side of it, each kind in turn from one margin
+ * to the next. Each leaf is as long as its share of `wished`, shorter where its box, turned,
+ * would leave the margin (but for what lies off the screen).
  */
 export function leafLayout(margins: readonly Margin[], wished: number): LeafPlace[] {
-  return margins.map((margin, i) => {
-    const { anchor, d, keep } = leafFrame(margin)
-    const n = { x: -d.y, y: d.x }
-    /** The corners of a leaf one pixel long, from its anchor: its stem pushed off the screen. */
-    const unit = [0, 1].flatMap((t) =>
-      [-1, 1].map((side) => ({
-        x: (t - OVERHANG) * d.x + (side * LEAF_ASPECT * n.x) / 2,
-        y: (t - OVERHANG) * d.y + (side * LEAF_ASPECT * n.y) / 2,
-      })),
-    )
-    let length = wished
-    const bound = (k: number, room: number) => {
-      if (k > 1e-9) length = Math.min(length, room / k)
-    }
-    for (const p of unit) {
-      if (keep.maxX !== undefined) bound(p.x, keep.maxX - anchor.x)
-      if (keep.minX !== undefined) bound(-p.x, anchor.x - keep.minX)
-      if (keep.maxY !== undefined) bound(p.y, keep.maxY - anchor.y)
-      if (keep.minY !== undefined) bound(-p.y, anchor.y - keep.minY)
-    }
-    const angle = (Math.atan2(d.x, -d.y) * 180) / Math.PI
-    return {
-      kind: LEAVES[i % LEAVES.length],
-      angle: Math.round(angle * 1000) / 1000,
-      length,
-      width: length * LEAF_ASPECT,
-      stem: { x: anchor.x - OVERHANG * length * d.x, y: anchor.y - OVERHANG * length * d.y },
-      margin,
-    }
+  return margins.flatMap((margin, i) => {
+    const { anchor, d: along, keep } = leafFrame(margin)
+    return TUFT.map(({ turn, reach }, j) => {
+      const t = (turn * Math.PI) / 180
+      const d = {
+        x: along.x * Math.cos(t) - along.y * Math.sin(t),
+        y: along.x * Math.sin(t) + along.y * Math.cos(t),
+      }
+      const n = { x: -d.y, y: d.x }
+      /** The corners of a leaf one pixel long, from its anchor: its stem pushed off the screen. */
+      const unit = [0, 1].flatMap((k) =>
+        [-1, 1].map((side) => ({
+          x: (k - OVERHANG) * d.x + (side * LEAF_ASPECT * n.x) / 2,
+          y: (k - OVERHANG) * d.y + (side * LEAF_ASPECT * n.y) / 2,
+        })),
+      )
+      let length = wished * reach
+      const bound = (k: number, room: number) => {
+        if (k > 1e-9) length = Math.min(length, room / k)
+      }
+      for (const p of unit) {
+        if (keep.maxX !== undefined) bound(p.x, keep.maxX - anchor.x)
+        if (keep.minX !== undefined) bound(-p.x, anchor.x - keep.minX)
+        if (keep.maxY !== undefined) bound(p.y, keep.maxY - anchor.y)
+        if (keep.minY !== undefined) bound(-p.y, anchor.y - keep.minY)
+      }
+      const angle = (Math.atan2(d.x, -d.y) * 180) / Math.PI
+      return {
+        kind: LEAVES[(i + j) % LEAVES.length],
+        angle: Math.round(angle * 1000) / 1000,
+        length,
+        width: length * LEAF_ASPECT,
+        stem: { x: anchor.x - OVERHANG * length * d.x, y: anchor.y - OVERHANG * length * d.y },
+        margin,
+      }
+    })
   })
 }
 
