@@ -4,8 +4,10 @@
  * shows every felt and every back at once; `&then=<change>` plays a change out, from the
  * moment just before it; `&strike=<coinche|surcoinche>` plays the coinche's strike on the
  * table again, a moment after opening; `&tricks=<0 to 7>` stops the play of the card at the
- * start of a trick, that many tricks gathered (the piles of tricks), and `&as=<player>` sees
- * the table from another seat (docs/DECOR.md).
+ * start of a trick, that many tricks gathered (the piles of tricks), `&as=<player>` sees
+ * the table from another seat, and `&rain=on` or `&rain=soon` lets the Jungle's shower fall
+ * from the opening or a moment after it; otherwise it never rains in the showcase, whose
+ * captures stay the same from one run to the next (docs/DECOR.md).
  *
  * Pure. The decor ids are passed on as they are: the decor's own resolution replaces an
  * unknown one with Classic's, exactly as it would for a decor read from a table.
@@ -39,6 +41,9 @@ export const ENCULETTE_TRANSITIONS: readonly Transition[] = ['game-end']
 /** The strikes the showcase plays again: a coinche, a surcoinche. */
 export const STRIKES = ['coinche', 'surcoinche'] as const
 
+/** The Jungle's shower in the showcase: from the opening, or a moment after it. */
+export const RAINS = ['on', 'soon'] as const
+
 /** The enculette has neither bidding nor coinche. */
 export const ENCULETTE_MOMENTS: readonly Moment[] = ['lobby', 'play', 'deal-end', 'game-end']
 
@@ -61,6 +66,8 @@ export interface ShowcaseRequest {
   tricks: number | null
   /** Who the table is seen by, rather than me: a player of its scene. */
   viewer: PlayerId | null
+  /** The shower falling: from the opening, or a moment after it; null, never. */
+  rain: (typeof RAINS)[number] | null
 }
 
 /** The players of each table of the showcase: the coinche's four, the enculette's three. */
@@ -95,5 +102,6 @@ export function readShowcaseAddress(search: string): ShowcaseRequest {
     strike: players === 4 ? (STRIKES.find((k) => k === params.get('strike')) ?? null) : null,
     tricks: /^[0-7]$/.test(params.get('tricks') ?? '') ? Number(params.get('tricks')) : null,
     viewer: SEATED[players].find((p) => p === params.get('as')) ?? null,
+    rain: RAINS.find((r) => r === params.get('rain')) ?? null,
   }
 }

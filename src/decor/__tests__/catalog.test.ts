@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AMBIANCES,
   AMBIANCE_BACKS,
+  AMBIANCE_EDGES,
   BACKS,
   CLASSIC_DECOR,
   DECKS,
@@ -14,9 +15,9 @@ import {
 const ID = /^[a-z0-9-]{1,24}$/
 
 describe('decor catalogue', () => {
-  it('lists seven ambiances, twelve felts, six edges, three decks and ten backs, each id short and unique', () => {
+  it('lists eight ambiances, twelve felts, six edges, three decks and ten backs, each id short and unique', () => {
     for (const [list, count] of [
-      [AMBIANCES, 7],
+      [AMBIANCES, 8],
       [FELTS, 12],
       [EDGES, 6],
       [DECKS, 3],
@@ -96,6 +97,13 @@ describe('decor catalogue', () => {
     for (const a of AMBIANCES.filter((x) => !x.hasFelt)) expect(a.ownEdge).toBeNull()
   })
 
+  it('gives the Jungle, its own surface, a bamboo rail of its own, never chosen apart', () => {
+    expect(ambianceOf('jungle').surfaceEdge).toBe('bamboo')
+    for (const a of AMBIANCES.filter((x) => x.id !== 'jungle')) expect(a.surfaceEdge).toBeNull()
+    expect(AMBIANCE_EDGES).toEqual(['bamboo'])
+    expect(EDGES.map((e) => e.id)).not.toContain('bamboo')
+  })
+
   it('starts from Classic, the green felt and the back matching the ambiance', () => {
     expect(CLASSIC_DECOR).toEqual({
       ambiance: 'classic',
@@ -113,11 +121,12 @@ describe('decor catalogue', () => {
     expect(ambianceOf('classic').ownBack).toBe('red-lattice')
   })
 
-  it('gives Poker a casino back, the Foyer a coaster and the Arcade a neon one, never chosen apart', () => {
+  it('gives Poker a casino back, the Foyer a coaster, the Arcade a neon one and the Jungle its foliage, never chosen apart', () => {
     expect(ambianceOf('poker').ownBack).toBe('casino')
     expect(ambianceOf('foyer').ownBack).toBe('coaster')
     expect(ambianceOf('neon').ownBack).toBe('arcade')
-    expect(AMBIANCE_BACKS).toEqual(['casino', 'coaster', 'arcade'])
+    expect(ambianceOf('jungle').ownBack).toBe('foliage')
+    expect(AMBIANCE_BACKS).toEqual(['casino', 'coaster', 'arcade', 'foliage'])
     for (const id of AMBIANCE_BACKS) expect(BACKS.map((b) => b.id)).not.toContain(id)
   })
 })
@@ -223,7 +232,7 @@ describe('resolveDecor', () => {
   })
 
   it('shows the Canopée back with the Canopée deck in every ambiance, and keeps it as a choice', () => {
-    for (const ambiance of ['classic', 'poker', 'foyer', 'neon'])
+    for (const ambiance of ['classic', 'poker', 'foyer', 'neon', 'jungle'])
       expect(resolveDecor({ ambiance, deck: 'canopee', back: 'matching' }).back).toBe('canopee')
     expect(resolveDecor({ deck: 'canopee', back: 'red-lattice' }).back).toBe('red-lattice')
     const apart = resolveDecor({ deck: 'presidentiel', back: 'canopee' })
@@ -252,8 +261,14 @@ describe('resolveDecor', () => {
     }
   })
 
-  it('draws Classic, Poker, the Foyer and the Arcade: the ambiances a table can choose', () => {
-    expect(AMBIANCES.filter((a) => a.drawn).map((a) => a.id)).toEqual(['classic', 'poker', 'foyer', 'neon'])
+  it('draws Classic, Poker, the Foyer, the Arcade and the Jungle: the ambiances a table can choose', () => {
+    expect(AMBIANCES.filter((a) => a.drawn).map((a) => a.id)).toEqual([
+      'classic',
+      'poker',
+      'foyer',
+      'neon',
+      'jungle',
+    ])
   })
 
   it('shows the Arcade as its own surface, without a felt nor an edge, its neon back matching', () => {
@@ -261,5 +276,13 @@ describe('resolveDecor', () => {
     expect(shown).toMatchObject({ ambiance: 'neon', felt: null, edge: null, back: 'arcade' })
     expect(shown.choice).toMatchObject({ felt: 'burgundy', edge: 'oak' })
     expect(ambianceOf('neon').label).toBe('Arcade')
+  })
+
+  it('shows the Jungle as its own surface in its bamboo rail, whatever the edge chosen, its foliage back matching', () => {
+    const shown = resolveDecor({ ambiance: 'jungle', felt: 'burgundy', edge: 'oak', back: 'matching' })
+    expect(shown).toMatchObject({ ambiance: 'jungle', felt: null, edge: 'bamboo', back: 'foliage' })
+    expect(shown.choice).toMatchObject({ felt: 'burgundy', edge: 'oak' })
+    expect(resolveDecor({ ambiance: 'jungle' }).edge).toBe('bamboo')
+    expect(ambianceOf('jungle').label).toBe('Jungle')
   })
 })

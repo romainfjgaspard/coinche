@@ -6,7 +6,7 @@
  * glasses poured full. Pure: the drawing is `ambiances/foyer/`. Nothing here moves while
  * a card is played: the levels change with the deal and its count only.
  */
-import type { Seat, TableFacts } from './tableScene'
+import { type Seat, type TableFacts, sideOfSeat } from './tableScene'
 
 /** The last sip, left in the glass however long the game. */
 export const BEER_FLOOR = 0.08
@@ -34,24 +34,18 @@ export function buttCount(dealNumber: number): number {
  */
 export type Pour = 'sip' | 'downed' | 'round'
 
-/** The side of a player: at the coinche, me and my partner against the two on my sides. */
-function sideOf(facts: TableFacts, seat: Seat): number {
-  if (facts.players === 3) return facts.sides.findIndex((s) => s.seat === seat)
-  return seat === 'me' || seat === 'top' ? 0 : 1
-}
-
 /** The glass in front of a player (their place around the table and their seat). */
 export function glassOf(
   facts: TableFacts,
   player: { seat: Seat; index: number },
 ): { level: number; pour: Pour } {
-  if (facts.phase === 'finished' && facts.winners.includes(sideOf(facts, player.seat))) {
+  if (facts.phase === 'finished' && facts.winners.includes(sideOfSeat(facts, player.seat))) {
     return { level: 1, pour: 'round' }
   }
   const counted = facts.phase === 'scoring' || facts.phase === 'finished'
   const stake = facts.stake
   if (counted && stake && stake.taker === player.seat && facts.dealWinner !== null) {
-    if (facts.dealWinner !== sideOf(facts, stake.taker)) return { level: 0, pour: 'downed' }
+    if (facts.dealWinner !== sideOfSeat(facts, stake.taker)) return { level: 0, pour: 'downed' }
   }
   return { level: beerLevel(facts.dealNumber, player.index), pour: 'sip' }
 }

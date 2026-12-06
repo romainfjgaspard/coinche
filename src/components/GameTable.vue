@@ -270,6 +270,11 @@ const ambianceScene = computed<AmbianceScene>(() => {
   const rightGlassW = Math.min(glass.w, (W - 6 - rightColLeft) / 2)
   /** Under the right opponent's pile, over their name: on a short screen, a smaller glass. */
   const rightGlassTop = Math.max(underPiles, namesTop - glass.h)
+  /**
+   * The margins, under the side cards of the trick: over the last trick on the left, over my
+   * pile on the right.
+   */
+  const underSideCards = trickBox.value.top + trickBox.value.h / 2 + cardHeight.value / 2 + 6
   return {
     facts: ambianceFacts.value,
     spots: {
@@ -281,6 +286,20 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: box(rightColLeft, underPiles, W - 6 - rightColLeft, namesTop - underPiles),
       board: box(6, underPartner, leftColRight - 6, leftPileTop - 6 - underPartner),
       free: [box(rightColLeft, underPiles, W - 6 - rightColLeft - rightGlassW - 6, namesTop - underPiles)],
+      // While the bidding goes on, its panel lies over them.
+      margins:
+        ambianceFacts.value.phase === 'bidding'
+          ? []
+          : [
+              {
+                box: box(0, underSideCards, leftColRight, lastTrickTop.value - 6 - underSideCards),
+                from: 'left',
+              },
+              {
+                box: box(rightColLeft, underSideCards, W - rightColLeft, piled.me.y - 6 - underSideCards),
+                from: 'right',
+              },
+            ],
       seats: {
         top: box(W / 2 - 64 - 6 - glass.w, 60, glass.w, partnerGlassH),
         left: box(

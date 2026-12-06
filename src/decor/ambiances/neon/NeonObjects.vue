@@ -16,7 +16,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { COINS_AT_START, coinsLeft, comboOf, livesLeft } from '../../arcade'
 import { coinPile } from '../../arcadeArt'
 import { impactsOf } from '../../strike'
-import { type AmbianceScene, type Box, type Seat, fitIn } from '../../tableScene'
+import { type AmbianceScene, type Box, fitIn, sideOfSeat } from '../../tableScene'
 import type { Strike } from '../../../stores/strike'
 import CoinPile from './CoinPile.vue'
 import Monster from './Monster.vue'
@@ -44,20 +44,19 @@ const sized = (b: Box | null | undefined, wished: number, least: number, width: 
   return size === null ? null : { box: b, size }
 }
 
-/** The side of a seat: me and my partner against the two on my sides; each player at the enculette. */
-const sideOf = (seat: Seat) =>
-  facts.value.players === 3
-    ? facts.value.sides.findIndex((s) => s.seat === seat)
-    : seat === 'me' || seat === 'top'
-      ? 0
-      : 1
 /** The box of a pile of tokens, as high for its width as a whole game's pile. */
 const PILE = coinPile(COINS_AT_START)
 const coins = computed(() =>
   facts.value.seats.flatMap((player) => {
     const fit = sized(spots.value.seats[player.seat], 27, 15, 1, PILE.h / PILE.w)
     return fit
-      ? [{ seat: player.seat, ...fit, sparks: facts.value.winners.includes(sideOf(player.seat)) }]
+      ? [
+          {
+            seat: player.seat,
+            ...fit,
+            sparks: facts.value.winners.includes(sideOfSeat(facts.value, player.seat)),
+          },
+        ]
       : []
   }),
 )

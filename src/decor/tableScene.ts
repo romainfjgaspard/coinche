@@ -38,6 +38,34 @@ export interface TableSpots {
   pot: Box | null
   /** Other free places, the roomiest first (an ashtray, a slate). */
   free: Box[]
+  /**
+   * Free places at the edges of the screen, where something may lean in from off it (the
+   * Jungle's leaves): each touches the screen's corner or side it leans in from.
+   */
+  margins: Margin[]
+}
+
+/** Where something leans in from: a corner of the screen, or a side. */
+export type MarginFrom = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'left' | 'right'
+
+/** A side of a box. */
+export type BoxSide = 'left' | 'right' | 'top' | 'bottom'
+
+/**
+ * A free place at the edge of the screen, in the surface's frame, and the edge it touches.
+ * What leans in from it may go off the screen past the sides of its box that are the
+ * screen's own edges (`open`: absent, those of its corner or side); past the others (the
+ * header above the room, on the PC), it is cut.
+ */
+export interface Margin {
+  box: Box
+  from: MarginFrom
+  open?: readonly BoxSide[]
+}
+
+/** The sides of a margin's box past which what leans in from it may go off the screen. */
+export function openSides(margin: Margin): readonly BoxSide[] {
+  return margin.open ?? (['left', 'right', 'top', 'bottom'] as const).filter((s) => margin.from.includes(s))
 }
 
 export type TablePhase = 'lobby' | 'bidding' | 'playing' | 'scoring' | 'finished'
@@ -159,6 +187,12 @@ export function enculetteFacts(input: {
   }
 }
 
+/** The side of a seat: me and my partner against the two on my sides; each player at the enculette. */
+export function sideOfSeat(facts: TableFacts, seat: Seat): number {
+  if (facts.players === 3) return facts.sides.findIndex((s) => s.seat === seat)
+  return seat === 'me' || seat === 'top' ? 0 : 1
+}
+
 /**
  * The size of an object in a free place: as large as wished, shrunk to fit the box (its
  * width and height in proportion to its size), or null when it would fall under `least`
@@ -171,4 +205,56 @@ export function fitIn(
   if (box.x < 0 || box.y < 0) return null
   const size = Math.min(object.wished, box.w / object.width, box.h / object.height)
   return size >= object.least ? size : null
+}
+
+/** Whether two boxes overlap. */
+const touch = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+/**
+ * The first of these free places that overlaps none of those already taken: places of
+ * different kinds may overlap, and an object only stands where nothing else does.
+ */
+export function firstClear(
+  candidates: readonly (Box | null | undefined)[],
+  taken: readonly Box[],
+): Box | null {
+  return candidates.find((c): c is Box => !!c && !taken.some((t) => touch(c, t))) ?? null
+}
+
+/** What `roomMargins` needs of a PC table's layout (`useTableLayout`). */
+export interface RoomLayout {
+  u: number
+  width: number
+  height: number
+  header: number
+  felt: Box
+  rim: number
+  cardW: number
+  handStep: number
+  fanW: number
+  fanStep: number
+}
+
+/**
+ * The room's four corners on a PC, in the felt's frame (inside its rim): under the felt,
+ * either side of my hand, as wide as eight cards; over it, either side of my partner's
+ * (or where it would be), under the header, which cuts what leans in from them.
+ */
+export function roomMargins(l: RoomLayout): Margin[] {
+  const room = (x: number, y: number, w: number, h: number): Box => ({
+    x: x - l.felt.x - l.rim,
+    y: y - l.felt.y - l.rim,
+    w,
+    h,
+  })
+  const besideHand = l.width / 2 - (l.cardW + 7 * l.handStep) / 2 - 12 * l.u
+  const besideFan = l.width / 2 - (l.fanW + 7 * l.fanStep) / 2 - 12 * l.u
+  const under = l.felt.y + l.felt.h
+  const over = l.felt.y - 10 * l.u - l.header
+  return [
+    { box: room(0, under, besideHand, l.height - under), from: 'bottom-left' },
+    { box: room(l.width - besideHand, under, besideHand, l.height - under), from: 'bottom-right' },
+    { box: room(0, l.header, besideFan, over), from: 'top-left', open: ['left'] },
+    { box: room(l.width - besideFan, l.header, besideFan, over), from: 'top-right', open: ['right'] },
+  ]
 }

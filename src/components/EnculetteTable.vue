@@ -29,7 +29,13 @@ import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
 import DecorButton from './DecorButton.vue'
 import { useDecor } from '../stores/decor'
-import { type AmbianceScene, type Box, type TablePhase, enculetteFacts } from '../decor/tableScene'
+import {
+  type AmbianceScene,
+  type Box,
+  type TablePhase,
+  enculetteFacts,
+  roomMargins,
+} from '../decor/tableScene'
 import { fanLength, pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
 import { trickPiles } from '../game/trickPiles'
 
@@ -348,6 +354,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
         pot: null,
         board: bottomRight,
         free: [topLeft],
+        margins: roomMargins(l),
         seats: {
           me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
           left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
@@ -374,6 +381,12 @@ const ambianceScene = computed<AmbianceScene>(() => {
   const belowRightPile = piled.right.y + pileBox.value.h + 6
   const aboveMe = Math.min(L.value.height - visibleMain.value - 56, pileTop('me') - 6)
   const lowerRight = at(myCard.right + 6, belowRightPile, W - myCard.right - 12, aboveMe - belowRightPile)
+  /**
+   * Between the left opponent's pile and the last trick (its label over three small cards,
+   * about 105 px high), left of my card: the right side is the parrot's.
+   */
+  const underLeftPile = piled.left.y + pileBox.value.h + 6
+  const overLastTrick = L.value.height - visibleMain.value - 46 - 110
   return {
     facts,
     spots: {
@@ -382,6 +395,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: null,
       board: at(W / 2 - 62, 64, 124, b.top - 72),
       free: [lowerRight],
+      margins: [{ box: at(0, underLeftPile, myCard.left - 6, overLastTrick - underLeftPile), from: 'left' }],
       seats: {
         left: at(6, chips - glass.h - 4, glass.w, glass.h),
         right: at(

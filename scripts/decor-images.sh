@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Converts the decor pictures generated with ChatGPT (docs/DECOR.md, "Les images") into
 # the WebP files the app serves from public/decor/, one folder per kind: felts, edges,
-# backs, chips, foyer, tiles (the ambiances' thumbnails), strike (the coinche's fist); and
+# backs, chips, foyer, tiles (the ambiances' thumbnails), strike (the coinche's fist), the
+# Jungle's (`jungle-images.sh`); and
 # the pictured decks made with ChatGPT into public/cards/<deck>/ (docs/DECOR.md, "Les jeux
 # de cartes"). The originals are never touched.
 #
-#   scripts/decor-images.sh <folder of the originals> [<output folder, public/decor>] [<cards folder, public/cards>]
+#   [JUNGLE=<folder>] scripts/decor-images.sh <folder of the originals> [<output folder, public/decor>] [<cards folder, public/cards>]
 #
 # Textures (felts, edges) are made to repeat without a visible tile: the large-scale
 # changes of light are flattened (the picture minus its blur, taken on the picture tiled
@@ -180,6 +181,10 @@ done
 corner="clip((hypot(max(max(105-X,X-(W-106)),0),max(max(105-Y,Y-(H-106)),0))-101)/4,0,1)"
 ff -i "$CANOPEE/Dos de Canopée tropicale royale.png" -vf "crop=1014:1524:5:5,format=rgb24,geq=r='r(X,Y)*(1-$corner)+252*$corner':g='g(X,Y)*(1-$corner)+226*$corner':b='b(X,Y)*(1-$corner)+155*$corner',scale=200:288:flags=lanczos" \
   $(webp 80) "$OUT/backs/canopee.webp"
+
+# The Jungle's pictures, in a folder of their own: by default `jungle/` among the
+# originals, or the folder JUNGLE names.
+"$(dirname "$0")/jungle-images.sh" "${JUNGLE:-$SRC/jungle}" "$OUT"
 
 du -b "$OUT"/*/* | sort -k2
 du -bc "$CARDS"/canopee/* | tail -1

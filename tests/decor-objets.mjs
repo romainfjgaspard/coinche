@@ -2,9 +2,9 @@
  * The objects of the ambiances keep clear of the game (docs/DECOR.md): in the decor
  * showcase, for every ambiance, moment and size, no object (`[data-ambiance-object]`)
  * stands under a card, a place of the trick, a button or a line of text, nor outside the
- * screen; and nothing on the table moves while a card is played. A panel laid over the
- * table (`[data-overlay]`: the bidding panel, the count of a deal, a dialog) may hide an
- * object whole, never half of it. The header's buttons and every text stay on the
+ * screen (what leans in from off it, `[data-ambiance-overhang]`, by what shows of it); and
+ * nothing on the table moves while a card is played. A panel laid over the table
+ * (`[data-overlay]`: the bidding panel, the count of a deal, a dialog) may hide an object whole, never half of it. The header's buttons and every text stay on the
  * screen, whatever the title font of the ambiance. On the PC, nothing kept clear crosses
  * the line printed inside the felt (`[data-table-line]`: the stitching, a bar mat's
  * border, the casino's line), straight or rounded: a rounder table must push its blocks
@@ -20,7 +20,7 @@
  * No emulator needed: the showcase fills its stores itself. Starts the dev server in
  * emulator mode when none answers on port 5173.
  *
- * AMBIANCES (poker,foyer,neon by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
+ * AMBIANCES (poker,foyer,neon,jungle by default), FELTS (a felt each in turn), TABLES (coinche,enculette),
  * SIZES (tel, tel-small, pc, pc-small, pc-laptop, pc-wide) and MOMENTS narrow the run; DUMP=1 prints what each screen keeps clear, to place objects.
  * Exits 1 on the first overlap list that is not empty.
  */
@@ -28,7 +28,7 @@ import { chromium } from 'playwright'
 
 const URL = 'http://localhost:5173/coinche/'
 const list = (value, fallback) => (value ?? fallback).split(',').filter(Boolean)
-const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer,neon')
+const AMBIANCES = list(process.env.AMBIANCES, 'poker,foyer,neon,jungle')
 /** '' stands for the ambiance's own felt. */
 const FELTS = list(process.env.FELTS, '').length ? list(process.env.FELTS, '') : ['']
 const TABLES = list(process.env.TABLES, 'coinche,enculette')
@@ -70,6 +70,8 @@ const failures = []
 /** What a screen keeps clear, and where the objects stand, in page pixels. */
 function measure() {
   const objectsLayer = '[data-testid="ambiance-objects"]'
+  /** The showcase's own controls float over everything and are none of the game's. */
+  const outside = `${objectsLayer}, [data-showcase-controls]`
   const box = (r, what) => ({
     what,
     x: Math.round(r.left),
@@ -85,7 +87,7 @@ function measure() {
   const overlayOf = (el) => overlays.indexOf(el.closest('[data-overlay]'))
   const kept = []
   for (const el of document.querySelectorAll('[data-card], [data-trick-spot], button, [data-trick-pile]')) {
-    if (el.closest(objectsLayer) || !visible(el)) continue
+    if (el.closest(outside) || !visible(el)) continue
     // A pile is kept clear as a whole, its cards with it.
     if (el.dataset.trickPile === undefined && el.closest('[data-trick-pile]')) continue
     const r = el.getBoundingClientRect()
@@ -106,7 +108,7 @@ function measure() {
   }
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.textContent.trim() || node.parentElement.closest(objectsLayer)) continue
+    if (!node.textContent.trim() || node.parentElement.closest(outside)) continue
     if (node.parentElement.closest('[data-card], button')) continue
     const range = document.createRange()
     range.selectNodeContents(node)
@@ -121,8 +123,21 @@ function measure() {
           pill: !!node.parentElement.closest('[data-pill]'),
         })
   }
+  /** What leans in from off the screen (a leaf) is judged by what shows of it. */
+  const shown = (el) => {
+    const r = el.getBoundingClientRect()
+    if (el.dataset.ambianceOverhang === undefined) return r
+    const left = Math.ceil(Math.max(r.left, 0))
+    const top = Math.ceil(Math.max(r.top, 0))
+    return {
+      left,
+      top,
+      width: Math.floor(Math.min(r.right, innerWidth)) - left,
+      height: Math.floor(Math.min(r.bottom, innerHeight)) - top,
+    }
+  }
   const objects = [...document.querySelectorAll('[data-ambiance-object]')].map((el) =>
-    box(el.getBoundingClientRect(), el.dataset.ambianceObject),
+    box(shown(el), el.dataset.ambianceObject),
   )
   const panels = overlays.map((el) => box(el.getBoundingClientRect(), 'panel'))
   /** The lines printed inside a PC felt: their box and their rounding, in pixels. */

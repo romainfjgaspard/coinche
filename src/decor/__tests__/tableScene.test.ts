@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { type BiddingEntry, apply, newBidding } from '../../game/bidding'
 import type { Seating } from '../../game/players'
-import { coincheFacts, enculetteFacts, fitIn } from '../tableScene'
+import {
+  coincheFacts,
+  enculetteFacts,
+  firstClear,
+  fitIn,
+  openSides,
+  roomMargins,
+  sideOfSeat,
+} from '../tableScene'
 
 const SEATING: Seating = ['romain', 'benel', 'viv', 'roux']
 const bids = (entries: BiddingEntry[]) =>
@@ -131,5 +139,100 @@ describe('fitIn', () => {
     expect(fitIn({ x: 4, y: 10, w: 12, h: 60 }, glass)).toBeNull()
     expect(fitIn({ x: 4, y: -6, w: 40, h: 60 }, glass)).toBeNull()
     expect(fitIn({ x: -2, y: 10, w: 40, h: 60 }, glass)).toBeNull()
+  })
+})
+
+describe('firstClear', () => {
+  const taken = [
+    { x: 0, y: 0, w: 100, h: 100 },
+    { x: 200, y: 0, w: 50, h: 50 },
+  ]
+
+  it('takes the first free place that touches none of the places already taken', () => {
+    expect(
+      firstClear(
+        [
+          { x: 50, y: 50, w: 100, h: 100 },
+          { x: 120, y: 0, w: 60, h: 60 },
+          { x: 300, y: 0, w: 60, h: 60 },
+        ],
+        taken,
+      ),
+    ).toEqual({ x: 120, y: 0, w: 60, h: 60 })
+  })
+
+  it('takes none when every one touches a place taken, or is missing', () => {
+    expect(firstClear([null, { x: 210, y: 10, w: 10, h: 10 }], taken)).toBeNull()
+  })
+})
+
+describe('sideOfSeat', () => {
+  it('puts me and my partner on one side at the coinche, each player on their own at the enculette', () => {
+    const coinche = coincheFacts({
+      phase: 'playing',
+      dealNumber: 1,
+      scores: [0, 0],
+      seating: ['romain', 'benel', 'viv', 'roux'],
+      me: 'romain',
+      bidding: null,
+      dealScores: null,
+      winner: null,
+    })
+    expect((['me', 'left', 'top', 'right'] as const).map((s) => sideOfSeat(coinche, s))).toEqual([0, 1, 0, 1])
+    const enc = enculetteFacts({
+      phase: 'playing',
+      dealNumber: 1,
+      seating: ['romain', 'benel', 'viv'],
+      me: 'benel',
+      totals: {},
+      names: { romain: 'Romain', benel: 'Benel', viv: 'Viv' },
+      winners: [],
+    })
+    expect((['me', 'left', 'right'] as const).map((s) => sideOfSeat(enc, s))).toEqual([0, 1, 2])
+  })
+})
+
+describe('openSides', () => {
+  const box = { x: 0, y: 0, w: 10, h: 10 }
+
+  it("opens a margin's corner or side onto the screen's edges, unless it says otherwise", () => {
+    expect(openSides({ box, from: 'top-left' })).toEqual(['left', 'top'])
+    expect(openSides({ box, from: 'bottom-right' })).toEqual(['right', 'bottom'])
+    expect(openSides({ box, from: 'left' })).toEqual(['left'])
+    expect(openSides({ box, from: 'top-right', open: ['right'] })).toEqual(['right'])
+  })
+})
+
+describe('roomMargins', () => {
+  /** A 1920 × 1080 screen's table, as `useTableLayout` lays it out. */
+  const pc = {
+    u: 1,
+    width: 1920,
+    height: 1080,
+    header: 64,
+    felt: { x: 180, y: 207, w: 1560, h: 664 },
+    rim: 16,
+    cardW: 172,
+    handStep: 107,
+    fanW: 92,
+    fanStep: 51,
+  }
+
+  it("lays the room's four corners either side of the hands, in the felt's frame", () => {
+    const [bottomLeft, bottomRight, topLeft, topRight] = roomMargins(pc)
+    const hand = (172 + 7 * 107) / 2
+    const fan = (92 + 7 * 51) / 2
+    expect(bottomLeft).toEqual({
+      box: { x: -196, y: 664 - 16, w: 960 - hand - 12, h: 1080 - 871 },
+      from: 'bottom-left',
+    })
+    expect(bottomRight.box.x + bottomRight.box.w).toBe(1920 - 196)
+    expect(bottomRight.from).toBe('bottom-right')
+    expect(topLeft).toEqual({
+      box: { x: -196, y: 64 - 223, w: 960 - fan - 12, h: 207 - 10 - 64 },
+      from: 'top-left',
+      open: ['left'],
+    })
+    expect(topRight).toMatchObject({ from: 'top-right', open: ['right'] })
   })
 })

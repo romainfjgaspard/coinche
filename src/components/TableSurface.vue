@@ -27,7 +27,7 @@
  * Without motion (`prefers-reduced-motion`), nothing jolts.
  */
 import { computed, ref, watch } from 'vue'
-import type { EdgeId, FeltId } from '../decor/catalog'
+import type { EdgeId, FeltId, ShownEdgeId } from '../decor/catalog'
 import type { DrawnEdgeId } from '../decor/edgeLooks'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
 import { asset } from '../decor/pictures'
@@ -70,10 +70,11 @@ const corner = computed(() => (table.value?.corner ?? 44) * L.value.u)
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
 
 /**
- * The edge around the felt: null in an ambiance that is its own surface (its table keeps
- * today's plain rim); `none`, the cloth to the table's end.
+ * The edge around the felt: in an ambiance that is its own surface, its own rail (the
+ * Jungle's bamboo), or null (its table keeps today's plain rim); `none`, the cloth to the
+ * table's end.
  */
-const edge = computed<EdgeId | null>(() => props.edge ?? decor.shown.edge)
+const edge = computed<ShownEdgeId | null>(() => props.edge ?? decor.shown.edge)
 const rail = computed<DrawnEdgeId | null>(() => (edge.value && edge.value !== 'none' ? edge.value : null))
 const bare = computed(() => edge.value === 'none')
 /** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */

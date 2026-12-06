@@ -461,6 +461,100 @@
           "target": "any"
         }
       ]
+    },
+    {
+      "name": "jungle-play-last-trick",
+      "start": "?vitrine=jungle&moment=play",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "jungle-enculette-last-trick",
+      "start": "?vitrine=jungle&moment=play&players=3",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "jungle-coinche-strike",
+      "start": "?vitrine=jungle&moment=coinche&strike=coinche",
+      "anchors": [
+        "[data-testid=\"main\"]",
+        "header",
+        "button:text-is(\"Laisser jouer ×2\")",
+        "button:text-is(\"Surcoincher ×4\")"
+      ],
+      "steps": [
+        {
+          "name": "the coinche strikes the table",
+          "wait": 1100
+        }
+      ]
+    },
+    {
+      "name": "jungle-surcoinche-strike",
+      "start": "?vitrine=jungle&moment=coinche&strike=surcoinche",
+      "anchors": [
+        "[data-testid=\"main\"]",
+        "header",
+        "button:text-is(\"Laisser jouer ×2\")",
+        "button:text-is(\"Surcoincher ×4\")"
+      ],
+      "steps": [
+        {
+          "name": "the surcoinche strikes the table",
+          "wait": 1100
+        }
+      ]
+    },
+    {
+      "name": "decor-panel-jungle",
+      "start": "?vitrine=classic&moment=bidding",
+      "steps": [
+        {
+          "click": "[data-decor-open]",
+          "target": "any"
+        },
+        {
+          "click": "[data-decor-ambiance=\"jungle\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-back=\"art-deco\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-ambiance=\"classic\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "jungle-shower",
+      "start": "?vitrine=jungle&moment=play&rain=soon",
+      "steps": [
+        {
+          "name": "the shower starts",
+          "wait": 2400
+        }
+      ]
     }
   ]
 }

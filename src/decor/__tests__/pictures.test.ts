@@ -11,6 +11,9 @@ import {
   FOAM_END,
   FOYER_PICTURES,
   FOYER_WOOD,
+  JUNGLE_BAMBOO,
+  JUNGLE_CLOTH,
+  JUNGLE_PICTURES,
   MEDALLIONS,
   RAIL_PICTURES,
   STRIKE_FIST,
@@ -25,12 +28,19 @@ describe('decor pictures', () => {
     expect(Object.keys(MEDALLIONS)).toEqual(['bar-green', 'bar-burgundy', 'bar-blue', 'bar-black'])
     expect(Object.keys(RAIL_PICTURES)).toEqual(['walnut', 'oak', 'black-leather', 'burgundy-leather'])
     // The two lattices keep their drawing, which reads from afar on an opponent's small back.
-    expect(Object.keys(BACK_PICTURES)).toEqual(['art-deco', 'table-name', 'casino', 'coaster', 'canopee'])
+    expect(Object.keys(BACK_PICTURES)).toEqual([
+      'art-deco',
+      'table-name',
+      'casino',
+      'coaster',
+      'canopee',
+      'foliage',
+    ])
     expect(Object.keys(CHIP_PICTURES).map(Number).sort()).toEqual([...CHIP_VALUES].sort())
     for (const id of Object.keys(FELT_PICTURES)) expect(FELTS.map((f) => f.id)).toContain(id)
     for (const id of Object.keys(RAIL_PICTURES)) expect(EDGES.map((e) => e.id)).toContain(id)
     for (const id of Object.keys(BACK_PICTURES))
-      expect([...BACKS.map((b) => b.id), 'casino', 'coaster']).toContain(id)
+      expect([...BACKS.map((b) => b.id), 'casino', 'coaster', 'foliage']).toContain(id)
   })
 
   it('serves every picture from public/decor, one folder per kind', () => {
@@ -46,9 +56,15 @@ describe('decor pictures', () => {
       FOYER_WOOD.portrait,
       ...Object.values(AMBIANCE_TILES),
       STRIKE_FIST,
+      ...Object.values(JUNGLE_PICTURES),
+      JUNGLE_CLOTH.file,
+      JUNGLE_BAMBOO.x,
+      JUNGLE_BAMBOO.y,
     ]
     for (const file of all)
-      expect(file).toMatch(/^decor\/(felts|edges|backs|chips|foyer|tiles|strike)\/[a-z0-9-]+\.(webp|svg)$/)
+      expect(file).toMatch(
+        /^decor\/(felts|edges|backs|chips|foyer|jungle|tiles|strike)\/[a-z0-9-]+\.(webp|svg)$/,
+      )
     expect(new Set(all).size).toBe(all.length)
   })
 
@@ -81,6 +97,17 @@ describe('decor pictures', () => {
     ])
   })
 
+  it('lays no felt nor chosen edge in the Jungle: its foliage back, then its cloth, its bamboo and its objects', () => {
+    const jungle = picturesOf(resolveDecor({ ambiance: 'jungle', felt: 'burgundy', edge: 'oak' }))
+    expect(jungle).toEqual(['decor/backs/foliage.webp', ...ambiancePictures('jungle')])
+    expect(ambiancePictures('jungle')).toEqual([
+      ...Object.values(JUNGLE_PICTURES),
+      'decor/jungle/madras.webp',
+      'decor/jungle/bamboo-x.webp',
+      'decor/jungle/bamboo-y.webp',
+    ])
+  })
+
   it("loads the Canopée deck's back with the deck: the matching back is its own", () => {
     expect(picturesOf(resolveDecor({ deck: 'canopee' }))).toEqual([
       'decor/felts/green.webp',
@@ -91,7 +118,7 @@ describe('decor pictures', () => {
   })
 
   it('gives each ambiance offered in the panel its thumbnail, and the coinche its fist', () => {
-    expect(Object.keys(AMBIANCE_TILES)).toEqual(['classic', 'poker', 'foyer'])
+    expect(Object.keys(AMBIANCE_TILES)).toEqual(['classic', 'poker', 'foyer', 'jungle'])
     expect(AMBIANCE_TILES.foyer).toBe('decor/tiles/foyer.webp')
     expect(STRIKE_FIST).toBe('decor/strike/fist.webp')
   })

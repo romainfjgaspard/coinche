@@ -9,6 +9,7 @@ import type { StrikeKind } from '../decor/strike'
 import { type SoundManager, createSoundManager } from '../sound/soundManager'
 import { type Cue, SOUND_SETTINGS_KEY, type SoundSettings, readSoundSettings } from '../sound/sounds'
 import { useDecor } from './decor'
+import { useWeather } from './weather'
 
 function stored(): string | null {
   try {
@@ -43,6 +44,7 @@ export const useSound = defineStore('sound', () => {
   function start(): void {
     if (manager) return
     const decor = useDecor()
+    const weather = useWeather()
     const playing = createSoundManager({
       createContext: () => new AudioContext(),
       load,
@@ -51,7 +53,12 @@ export const useSound = defineStore('sound', () => {
     })
     manager = playing
     watch(
-      () => ({ ambiance: decor.shown.ambiance, hits: settings.value.hits, loop: settings.value.ambiance }),
+      () => ({
+        ambiance: decor.shown.ambiance,
+        hits: settings.value.hits,
+        loop: settings.value.ambiance,
+        rain: weather.raining,
+      }),
       (state) => playing.set(state),
       { immediate: true },
     )

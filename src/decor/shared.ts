@@ -11,6 +11,7 @@
 import type { PlayerId } from '../game/players'
 import {
   AMBIANCES,
+  type AmbianceEdgeId,
   type AmbianceId,
   BACKS,
   type BackId,
@@ -64,11 +65,26 @@ const AMBIANCE_PHRASES: Record<AmbianceId, string> = {
   neon: "l'Arcade",
   guinguette: 'la Guinguette',
   chalet: 'le Chalet',
+  jungle: 'la Jungle',
 }
 
-/** How a choice reads in a sentence ("Roux a choisi le Foyer"). */
+/** An ambiance's own rail, as the panel names it. */
+const OWN_EDGE_PHRASES: Record<AmbianceEdgeId, string> = {
+  bamboo: 'bambou',
+}
+
+/** "le Foyer" → "au Foyer", "l'Arcade" → "à l'Arcade", "la Jungle" → "à la Jungle". */
+function at(named: string): string {
+  if (named.startsWith('le ')) return `au ${named.slice(3)}`
+  if (named.startsWith("l'") || named.startsWith('la ')) return `à ${named}`
+  return named.charAt(0).toLowerCase() + named.slice(1)
+}
+
+/** How a choice reads in a sentence ("Roux a choisi le Foyer", "sans tapis au Foyer"). */
 export const phrase = {
   ambiance: (id: AmbianceId): string => AMBIANCE_PHRASES[id],
+  at: (id: AmbianceId): string => at(AMBIANCE_PHRASES[id]),
+  ownEdge: (id: AmbianceEdgeId): string => OWN_EDGE_PHRASES[id],
   felt: (id: FeltId): string => `le tapis ${FELTS.find((f) => f.id === id)!.label}`,
   edge: (id: EdgeId): string => (id === 'none' ? 'la table sans bord' : `le bord ${edgeOf(id).label}`),
   deck: (id: DeckId): string => `les cartes ${DECKS.find((d) => d.id === id)!.label}`,
