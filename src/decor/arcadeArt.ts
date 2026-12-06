@@ -5,6 +5,7 @@
  * is the app's own creature, a one-eyed blob with two horns: no character of a real video
  * game. Pure.
  */
+import { COINS_AT_START } from './arcade'
 import { type Sprite, pixelText, spriteRuns, spriteSize } from './pixels'
 
 /** The colours of the sprites, one character each. */
@@ -69,8 +70,34 @@ export const MONSTER = {
 } as const satisfies Record<string, Sprite>
 export type MonsterPose = keyof typeof MONSTER
 
-/** A coin of the arcade seen from the side, as it lies in a pile: 9 × 3. */
-export const COIN: Sprite = ['.yyyyyyy.', 'YyyyyyyyY', '.ooooooo.']
+/**
+ * An arcade token seen a little from above, as it lies on a pile: 11 × 7, its face and the
+ * hole in its middle on top, its edge below. On a pile, a token covers the face of the one
+ * under it and shows its edge.
+ */
+export const COIN: Sprite = [
+  '...ooooo...',
+  '.ooyyyyyoo.',
+  'oywyyyyyyYo',
+  'oyyyYkYyyYo',
+  'oYYyyyyyYYo',
+  'oyyyyyyyyYo',
+  '.ooooooooo.',
+]
+/** The rise of a token on the one under it, in pixels: the edge each token shows. */
+export const COIN_STEP = 2
+
+/**
+ * A pile of `count` tokens in a box that holds a whole game's, in pixels: its width and
+ * height, and the top of each token from the bottom one up. The box never changes with the
+ * count, so that the pile goes down in place.
+ */
+export function coinPile(count: number): { w: number; h: number; tops: number[] } {
+  const coin = spriteSize(COIN)
+  const h = coin.h + (COINS_AT_START - 1) * COIN_STEP
+  const n = Math.max(0, Math.min(count, COINS_AT_START))
+  return { w: coin.w, h, tops: Array.from({ length: n }, (_, i) => h - coin.h - i * COIN_STEP) }
+}
 /** A heart of the monster's lives: 5 × 5. */
 export const HEART: Sprite = ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..']
 
@@ -145,7 +172,7 @@ export function arcadeTileSvg(): string {
     `<rect x="${x}" y="${y}" width="30" height="43" rx="3" fill="#fbf8f0"/>` +
     spriteAt(suit, x + 10, y + 16, 2, { r: colour, k: colour })
   const spade: Sprite = ['..k..', '.kkk.', 'kkkkk', '..k..', '.kkk.']
-  const pile = [0, 1, 2, 3, 4].map((i) => spriteAt(COIN, 26, 92 - i * 4, 2)).join('')
+  const pile = [0, 1, 2, 3, 4].map((i) => spriteAt(COIN, 24, 86 - i * COIN_STEP * 2, 2)).join('')
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">' +
     `<defs>${GLOW}<radialGradient id="screen" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#2a1d6e" stop-opacity=".55"/><stop offset="1" stop-color="#07071a" stop-opacity="0"/></radialGradient></defs>` +

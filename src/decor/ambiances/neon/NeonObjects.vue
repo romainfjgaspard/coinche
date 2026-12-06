@@ -13,7 +13,8 @@
  * (`prefers-reduced-motion`), nothing flashes nor jumps; the combo still shows.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { coinsLeft, comboOf, livesLeft } from '../../arcade'
+import { COINS_AT_START, coinsLeft, comboOf, livesLeft } from '../../arcade'
+import { coinPile } from '../../arcadeArt'
 import { impactsOf } from '../../strike'
 import { type AmbianceScene, type Box, type Seat, fitIn } from '../../tableScene'
 import type { Strike } from '../../../stores/strike'
@@ -50,10 +51,11 @@ const sideOf = (seat: Seat) =>
     : seat === 'me' || seat === 'top'
       ? 0
       : 1
-/** A pile of ten coins is 9 pixels wide and 21 high. */
+/** The box of a pile of tokens, as high for its width as a whole game's pile. */
+const PILE = coinPile(COINS_AT_START)
 const coins = computed(() =>
   facts.value.seats.flatMap((player) => {
-    const fit = sized(spots.value.seats[player.seat], 27, 15, 1, 21 / 9)
+    const fit = sized(spots.value.seats[player.seat], 27, 15, 1, PILE.h / PILE.w)
     return fit
       ? [{ seat: player.seat, ...fit, sparks: facts.value.winners.includes(sideOf(player.seat)) }]
       : []
