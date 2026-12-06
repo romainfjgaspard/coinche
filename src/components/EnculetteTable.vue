@@ -381,12 +381,6 @@ const ambianceScene = computed<AmbianceScene>(() => {
   const belowRightPile = piled.right.y + pileBox.value.h + 6
   const aboveMe = Math.min(L.value.height - visibleMain.value - 56, pileTop('me') - 6)
   const lowerRight = at(myCard.right + 6, belowRightPile, W - myCard.right - 12, aboveMe - belowRightPile)
-  /**
-   * Between the left opponent's pile and the last trick (its label over three small cards,
-   * about 105 px high), left of my card: the right side is the parrot's.
-   */
-  const underLeftPile = piled.left.y + pileBox.value.h + 6
-  const overLastTrick = L.value.height - visibleMain.value - 46 - 110
   return {
     facts,
     spots: {
@@ -395,7 +389,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: null,
       board: at(W / 2 - 62, 64, 124, b.top - 72),
       free: [lowerRight],
-      margins: [{ box: at(0, underLeftPile, myCard.left - 6, overLastTrick - underLeftPile), from: 'left' }],
+      // A phone leaves no margin worth leaning anything in from.
+      margins: [],
       seats: {
         left: at(6, chips - glass.h - 4, glass.w, glass.h),
         right: at(

@@ -90,8 +90,8 @@ const fruits = computed(() => {
   )
   return sized(firstClear([spots.value.pot, ...spots.value.sides], taken), 66, 44, 1, 0.6)
 })
-/** The leaves: as long as a third of the PC's height, or of the phone's width. */
-const leaves = computed(() => leafLayout(spots.value.margins, pc.value ? 380 * unit.value : 150))
+/** The leaves, in the room's corners: as long as a third of the PC's height. */
+const leaves = computed(() => leafLayout(spots.value.margins, 380 * unit.value))
 /** The rail around the cloth: outside the layer on the PC, inside it on the phone. */
 const rail = computed(() =>
   pc.value ? { rim: 16 * unit.value, inset: -16 * unit.value } : { rim: 12, inset: 0 },
