@@ -50,6 +50,14 @@ describe('the theme of each ambiance', () => {
     expect(css).toContain(`--ambiance-font-display:${AMBIANCE_THEMES.poker!['font-display']};`)
   })
 
+  it('gives the Jungle deep foliage panels and the sun and the madras for its accents', () => {
+    const jungle = AMBIANCE_THEMES.jungle!
+    expect(jungle.felt).toBe('#16392a')
+    expect(jungle.sage).toBe('#e7bf5c')
+    expect(jungle.dusk).toBe('#c9894a')
+    expect(jungle['font-width']).toBe('1')
+  })
+
   it("says how wide its title font is against the app's: 1, wider at the Arcade", () => {
     expect(CLASSIC_THEME['font-width']).toBe('1')
     expect(AMBIANCE_THEMES.foyer!['font-width']).toBe('1')

@@ -27,7 +27,7 @@
  * Without motion (`prefers-reduced-motion`), nothing jolts.
  */
 import { computed, ref, watch } from 'vue'
-import type { EdgeId, FeltId } from '../decor/catalog'
+import type { EdgeId, FeltId, ShownEdgeId } from '../decor/catalog'
 import type { DrawnEdgeId } from '../decor/edgeLooks'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
 import { asset } from '../decor/pictures'
@@ -67,13 +67,22 @@ const look = computed<FeltLook>(() => {
 /** The PC table's shape: the ambiance's, or today's rounded rectangle. */
 const table = computed(() => (props.felt ? undefined : kit.value?.table))
 const corner = computed(() => (table.value?.corner ?? 44) * L.value.u)
+/** The rounding of the felt inside the rail, none at a square table. */
+const feltCorner = computed(() => Math.max(0, corner.value - L.value.rim))
+/** The line printed by a reshaped table, or none: the stitching then. */
+const line = computed(() => table.value?.line ?? null)
+/** The stitching, 12 in from the rail, rounded like the felt (more softly than it by default). */
+const stitchCorner = computed(() =>
+  table.value ? Math.max(0, feltCorner.value - 12 * L.value.u) : 30 * L.value.u,
+)
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
 
 /**
- * The edge around the felt: null in an ambiance that is its own surface (its table keeps
- * today's plain rim); `none`, the cloth to the table's end.
+ * The edge around the felt: in an ambiance that is its own surface, its own rail (the
+ * Jungle's bamboo), or null (its table keeps today's plain rim); `none`, the cloth to the
+ * table's end.
  */
-const edge = computed<EdgeId | null>(() => props.edge ?? decor.shown.edge)
+const edge = computed<ShownEdgeId | null>(() => props.edge ?? decor.shown.edge)
 const rail = computed<DrawnEdgeId | null>(() => (edge.value && edge.value !== 'none' ? edge.value : null))
 const bare = computed(() => edge.value === 'none')
 /** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */
@@ -97,7 +106,7 @@ const suitSize = computed(() =>
 const pcEdge = computed(() => ({
   outer: 7 * L.value.u,
   inner: 14 * L.value.u,
-  radius: corner.value - L.value.rim,
+  radius: feltCorner.value,
 }))
 
 const cloth = computed(() => ({
@@ -172,7 +181,7 @@ const pcTable = computed(() =>
 const pcCloth = computed(() => ({
   ...cloth.value,
   inset: bare.value ? px(-L.value.rim) : '0',
-  borderRadius: px(bare.value ? corner.value : corner.value - L.value.rim),
+  borderRadius: px(bare.value ? corner.value : feltCorner.value),
 }))
 
 /**
@@ -228,7 +237,7 @@ const lobbyCloth = computed(() => ({
       />
       <!-- The casino's oval, the arcade's neon: where it was before the rail, or just inside it -->
       <div
-        v-if="table && !bar"
+        v-if="table && line !== null && !bar"
         class="pointer-events-none absolute border-2 border-(--ambiance-stitch)"
         :class="{ 'neon-breathe': table.breathes }"
         :style="{
@@ -263,8 +272,8 @@ const lobbyCloth = computed(() => ({
       :style="{ inset: px(-L.rim) }"
       :edge="rail"
       :radius="px(corner)"
-      :inner-radius="px(corner - L.rim)"
-      :miter="px(corner)"
+      :inner-radius="px(feltCorner)"
+      :miter="px(Math.max(corner, L.rim))"
     />
     <div
       class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]"
@@ -272,13 +281,13 @@ const lobbyCloth = computed(() => ({
     ></div>
     <!-- A printed mat has its own border, in place of the stitching; a reshaped table, its line -->
     <div
-      v-if="table && !bar"
+      v-if="table && line !== null && !bar"
       data-table-line
       class="absolute border-2 border-(--ambiance-stitch)"
       :class="{ 'neon-breathe': table.breathes }"
       :style="{
-        inset: px(table.line * L.u),
-        borderRadius: px(corner - L.rim - table.line * L.u),
+        inset: px(line * L.u),
+        borderRadius: px(Math.max(0, feltCorner - line * L.u)),
         ...table.lineStyle,
       }"
     ></div>
@@ -286,7 +295,7 @@ const lobbyCloth = computed(() => ({
       v-else-if="!bar"
       data-table-line
       class="absolute border border-dashed border-(--ambiance-stitch)"
-      :style="{ inset: px(12 * L.u), borderRadius: px(30 * L.u) }"
+      :style="{ inset: px(12 * L.u), borderRadius: px(stitchCorner) }"
     ></div>
     <BarMatPrint
       v-if="bar"

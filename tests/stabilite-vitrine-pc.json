@@ -370,6 +370,75 @@
           "target": "any"
         }
       ]
+    },
+    {
+      "name": "jungle-enculette-last-trick",
+      "start": "?vitrine=jungle&moment=play&players=3",
+      "steps": [
+        {
+          "click": "button[aria-label=\"Voir le dernier pli\"]"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "jungle-coinche-strike",
+      "start": "?vitrine=jungle&moment=coinche",
+      "anchors": [
+        "[data-testid=\"main\"]",
+        "header",
+        "button:text-is(\"Laisser jouer ×2\")",
+        "button:text-is(\"Surcoincher ×4\")"
+      ],
+      "steps": [
+        {
+          "click": "button:text-is(\"Coinche !\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"Surcoinche !\")",
+          "target": "stay"
+        }
+      ]
+    },
+    {
+      "name": "decor-panel-jungle",
+      "start": "?vitrine=classic&moment=bidding",
+      "steps": [
+        {
+          "click": "[data-decor-open]",
+          "target": "any"
+        },
+        {
+          "click": "[data-decor-ambiance=\"jungle\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-back=\"art-deco\"]",
+          "target": "stay"
+        },
+        {
+          "click": "[data-decor-ambiance=\"classic\"]",
+          "target": "stay"
+        },
+        {
+          "click": "button[aria-label=\"Fermer\"]",
+          "target": "any"
+        }
+      ]
+    },
+    {
+      "name": "jungle-shower",
+      "start": "?vitrine=jungle&moment=play&rain=soon",
+      "steps": [
+        {
+          "name": "the shower starts",
+          "wait": 2400
+        }
+      ]
     }
   ]
 }

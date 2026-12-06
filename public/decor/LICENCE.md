@@ -11,3 +11,13 @@ Toutes les images de ce dossier ont été générées par ChatGPT pour Romain, l
 - `strike/` : le poing de la coinche (`fist.webp`, sur fond transparent).
 
 Les originaux (PNG de 1024 à 1254 px de côté, et les SVG des jetons) restent dans le vault de Romain ; `scripts/decor-images.sh` refait toutes ces images depuis eux (voir `docs/DECOR.md`, « Les images »).
+
+# Images de la Jungle
+
+Les images de la Jungle ont été générées par ChatGPT pour Romain, le 06/12/2026, d'après la phase 14 de son plan de personnalisation de la table : des textures et des objets nouveaux, sans marque ni logo. Aucune ne reprend l'œuvre d'un tiers.
+
+- `jungle/` : le madras de la nappe (`madras.webp`, une tuile raccordable, adoucie), le rail de bambou (`bamboo-x.webp`, et `bamboo-y.webp`, le même tourné d'un quart), les trois grandes feuilles (monstera, palmier, bananier), la demi-noix de coco et sa paille, le perroquet au repos et ailes ouvertes (même cadrage), la mangue, le citron vert, l'hibiscus, la pancarte de bois vierge.
+- `backs/foliage.webp` : le dos aux feuilles de monstera.
+- `tiles/jungle.webp` : la vignette de la Jungle dans le panneau du décor.
+
+Les originaux (PNG de 1024 à 1536 px) restent dans le vault de Romain ; `scripts/jungle-images.sh` refait toutes ces images depuis eux.

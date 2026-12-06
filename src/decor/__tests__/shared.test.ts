@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CHOOSABLE_AMBIANCES, DECOR_ID, decorRecord, mentionOf, nextChoice, phrase } from '../shared'
 
 describe('the ambiances a table can choose', () => {
-  it('are the drawn ones only: Classic, Poker, the Foyer and the Arcade', () => {
-    expect(CHOOSABLE_AMBIANCES.map((a) => a.id)).toEqual(['classic', 'poker', 'foyer', 'neon'])
+  it('are the drawn ones only: Classic, Poker, the Foyer, the Arcade and the Jungle', () => {
+    expect(CHOOSABLE_AMBIANCES.map((a) => a.id)).toEqual(['classic', 'poker', 'foyer', 'neon', 'jungle'])
   })
 })
 
@@ -154,5 +154,18 @@ describe('phrase', () => {
     expect(phrase.ambiance('poker')).toBe('le Poker')
     expect(phrase.ambiance('foyer')).toBe('le Foyer')
     expect(phrase.ambiance('neon')).toBe("l'Arcade")
+    expect(phrase.ambiance('jungle')).toBe('la Jungle')
+  })
+
+  it('says where, at each ambiance: au Foyer, à l’Arcade, à la Jungle, chez mamie', () => {
+    expect(phrase.at('foyer')).toBe('au Foyer')
+    expect(phrase.at('classic')).toBe('au Classique')
+    expect(phrase.at('neon')).toBe("à l'Arcade")
+    expect(phrase.at('jungle')).toBe('à la Jungle')
+    expect(phrase.at('grandma')).toBe('chez mamie')
+  })
+
+  it("names an ambiance's own rail", () => {
+    expect(phrase.ownEdge('bamboo')).toBe('bambou')
   })
 })

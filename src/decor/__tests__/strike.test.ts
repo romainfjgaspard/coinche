@@ -14,6 +14,7 @@ const spots: TableSpots = {
   board: null,
   pot: { x: 250, y: 48, w: 130, h: 160 },
   free: [],
+  margins: [],
 }
 
 describe('the timing of a strike', () => {

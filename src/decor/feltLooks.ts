@@ -76,15 +76,13 @@ const FIST =
   `<path d='M36 80 Q50 84 64 80'/></g>`
 
 /**
- * The slogan, laid once in the middle of the cloth: a raised fist, a rule, "Siamo tutti",
- * "ANTIFASCISTI !" in a typewriter's letters, a rule. Taller on the phone's upright felt,
- * where the second line breaks in two.
+ * The slogan, laid once in the middle of the cloth: a raised fist over "Siamo tutti",
+ * "ANTIFASCISTI !" in a typewriter's letters. Taller on the phone's upright felt, where
+ * the second line breaks in two.
  */
 function slogan(o: Orientation): string {
   const ink = '#f4f1ea'
   const type = `font-family='Courier New, Courier, Nimbus Mono PS, monospace' font-weight='700' fill='${ink}' text-anchor='middle'`
-  const rule = (y: number) =>
-    `<line x1='500' y1='${y}' x2='500' y2='${y + 60}' stroke='${ink}' stroke-width='3'/>`
   const lines =
     o === 'portrait'
       ? [
@@ -99,7 +97,7 @@ function slogan(o: Orientation): string {
   const height = o === 'portrait' ? 790 : 660
   return svgUrl(
     `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 ${height}' width='1000' height='${height}'>` +
-      `<g transform='translate(450 30)'>${FIST}</g>${rule(185)}${lines.join('')}${rule(height - 100)}</svg>`,
+      `<g transform='translate(450 30)'>${FIST}</g>${lines.join('')}</svg>`,
   )
 }
 

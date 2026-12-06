@@ -102,6 +102,23 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
     'font-sans': FONTS['font-sans'],
     'font-width': '1.57',
   },
+  /**
+   * A table under the leaves: deep foliage panels, a warm cream text, the sun's yellow and
+   * the madras's orange for the faint text and the labels; a cream hem on the cloth.
+   */
+  jungle: {
+    felt: '#16392a',
+    'felt-dark': '#0e2a1d',
+    ivory: '#fdf8e8',
+    mist: '#f1e2bd',
+    sage: '#e7bf5c',
+    dusk: '#c9894a',
+    table: '#0a1d13',
+    rim: '#3b2a12',
+    'felt-edge': 'rgba(240, 196, 84, 0.3)',
+    stitch: 'color-mix(in oklab, #f6e7c0 60%, transparent)',
+    ...FONTS,
+  },
 }
 
 /**

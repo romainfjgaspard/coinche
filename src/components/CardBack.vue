@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import type { DrawnBackId } from '../decor/catalog'
-import type { SideSeat } from '../decor/sideBackTurn'
+import { type BackSeat, lies } from '../decor/backTurn'
 import { tableNameLines } from '../decor/tableNameBack'
 import { useDecor } from '../stores/decor'
 import { useSession } from '../stores/session'
@@ -17,8 +17,11 @@ import CardBackArt from './CardBackArt.vue'
 const props = withDefaults(
   defineProps<{
     width?: number
-    /** The side seat whose stack the card lies in, on its side; absent, upright. */
-    seat?: SideSeat
+    /**
+     * The other player whose hand holds the card: lying on its side at a side seat, upside
+     * down at my partner's; absent, upright.
+     */
+    seat?: BackSeat
     back?: DrawnBackId
     /** The name printed by the back "Au nom de la table"; absent, the session's table. */
     tableName?: string | null
@@ -52,6 +55,7 @@ const ART_BASE: Readonly<Record<Art, string>> = {
   marianne: '#13254a',
   canopee: '#525013',
   arcade: '#07071a',
+  foliage: '#1b5d06',
 }
 const isArt = (id: DrawnBackId): id is Art => id in ART_BASE
 
@@ -69,7 +73,7 @@ const design = computed(() => (art.value ? { backgroundColor: ART_BASE[art.value
 const size = computed(() => {
   const w = props.width
   const h = Math.round(w * 1.44)
-  return props.seat ? { width: `${h}px`, height: `${w}px` } : { width: `${w}px`, height: `${h}px` }
+  return lies(props.seat) ? { width: `${h}px`, height: `${w}px` } : { width: `${w}px`, height: `${h}px` }
 })
 </script>
 

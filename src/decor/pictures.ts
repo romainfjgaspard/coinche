@@ -43,8 +43,8 @@ export const MEDALLIONS: Readonly<Record<BarFeltId, string>> = {
   'bar-black': 'decor/felts/bar-black-medallion.webp',
 }
 
-/** The rails that are a picture all along: every edge but brass. */
-export type RailEdgeId = Exclude<DrawnEdgeId, 'brass'>
+/** The rails of the catalogue that are a picture all along: every edge but brass. */
+export type RailEdgeId = Exclude<DrawnEdgeId, 'brass' | 'bamboo'>
 /**
  * A rail's texture: its tile for the top and the bottom (`x`), the same turned a quarter
  * for the left and the right (`y`), its mean colour, and its size in rails (`--rim`): a
@@ -76,13 +76,14 @@ export const RAIL_PICTURES: Readonly<Record<RailEdgeId, RailPicture>> = {
 export const BRASS_FRAME = 'decor/edges/brass.webp'
 
 /** The backs made with ChatGPT, full bleed, cut to the card; the Canopée deck's among them. */
-export type RetouchedBackId = 'art-deco' | 'table-name' | 'casino' | 'coaster' | 'canopee'
+export type RetouchedBackId = 'art-deco' | 'table-name' | 'casino' | 'coaster' | 'canopee' | 'foliage'
 export const BACK_PICTURES: Readonly<Record<RetouchedBackId, string>> = {
   'art-deco': 'decor/backs/art-deco.webp',
   'table-name': 'decor/backs/table-name.webp',
   casino: 'decor/backs/casino.webp',
   coaster: 'decor/backs/coaster.webp',
   canopee: 'decor/backs/canopee.webp',
+  foliage: 'decor/backs/foliage.webp',
 }
 
 /** One chip per value, seen from three quarters, that the app piles up. */
@@ -113,11 +114,50 @@ export const FOYER_WOOD = {
 } as const
 export const FOYER_WOOD_TILE = 600
 
+/**
+ * The Jungle's objects, each on a transparent ground: the empty coconut (the app draws its
+ * milk) and its straw; the parrot at rest and crying, wings open, framed alike on the same
+ * perch; the fruits; the blank sign (the app paints the score); the three leaves leaning
+ * in from the edges, their stem at the bottom.
+ */
+export const JUNGLE_PICTURES = {
+  coconut: 'decor/jungle/coconut.webp',
+  straw: 'decor/jungle/straw.webp',
+  parrotRest: 'decor/jungle/parrot-rest.webp',
+  parrotWings: 'decor/jungle/parrot-wings.webp',
+  mango: 'decor/jungle/mango.webp',
+  lime: 'decor/jungle/lime.webp',
+  hibiscus: 'decor/jungle/hibiscus.webp',
+  sign: 'decor/jungle/sign.webp',
+  leafMonstera: 'decor/jungle/leaf-monstera.webp',
+  leafPalm: 'decor/jungle/leaf-palm.webp',
+  leafBanana: 'decor/jungle/leaf-banana.webp',
+} as const
+
+/**
+ * The Jungle's cloth, a softened madras: a tile shown `JUNGLE_CLOTH.tile` px wide, the same
+ * both ways; under it until it is loaded, its mean colour.
+ */
+export const JUNGLE_CLOTH = { file: 'decor/jungle/madras.webp', cloth: '#9b672d', tile: 320 } as const
+
+/**
+ * The Jungle's rail, three canes of bamboo: its tile along the top and the bottom (`x`),
+ * turned a quarter for the sides (`y`), a rail thick and `length` rails long; under it,
+ * its mean colour.
+ */
+export const JUNGLE_BAMBOO = {
+  x: 'decor/jungle/bamboo-x.webp',
+  y: 'decor/jungle/bamboo-y.webp',
+  base: '#c68637',
+  length: 4.5,
+} as const
+
 /** The thumbnail of each ambiance offered in the decor panel, 5:3. */
 export const AMBIANCE_TILES: Readonly<Partial<Record<AmbianceId, string>>> = {
   classic: 'decor/tiles/classic.webp',
   poker: 'decor/tiles/poker.webp',
   foyer: 'decor/tiles/foyer.webp',
+  jungle: 'decor/tiles/jungle.webp',
 }
 
 /** The fist that strikes the table at a coinche, seen from above, on a transparent ground. */
@@ -128,6 +168,8 @@ export function ambiancePictures(ambiance: AmbianceId): string[] {
   if (ambiance === 'poker') return Object.values(CHIP_PICTURES)
   if (ambiance === 'foyer')
     return [...Object.values(FOYER_PICTURES), FOYER_WOOD.landscape, FOYER_WOOD.portrait]
+  if (ambiance === 'jungle')
+    return [...Object.values(JUNGLE_PICTURES), JUNGLE_CLOTH.file, JUNGLE_BAMBOO.x, JUNGLE_BAMBOO.y]
   return []
 }
 

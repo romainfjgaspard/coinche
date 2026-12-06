@@ -19,15 +19,17 @@ export interface AmbianceKit {
   /**
    * The PC table of an ambiance that reshapes it, in units of the layout (1 in 1920 × 1080):
    * the rounding of its corners, how far the blocks near them stand in from the edge, and
-   * the inset of the line printed inside the rim. The phone draws the same line.
+   * the inset of the line printed inside the rim (the phone draws the same line); without
+   * a line, the table keeps the stitching, its corners following the table's.
    */
   table?: AmbianceTable
 }
 
 export interface AmbianceTable {
+  /** 0 for a square table, its rail mitred at the corners like a frame. */
   corner: number
   blockInset: number
-  line: number
+  line?: number
   /** How its line is drawn beyond its colour (`--ambiance-stitch`): a glow, a second line. */
   lineStyle?: Partial<Record<'boxShadow' | 'outline' | 'outlineOffset', string>>
   /** The rounding of the line on the phone; the casino's oval by default. */

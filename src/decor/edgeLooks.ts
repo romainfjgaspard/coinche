@@ -13,8 +13,8 @@
  * profile (`bevel`, inset shadows that follow its rounded corners); at the felt's border,
  * the step down to the cloth (`lip`, shadows the felt's edge casts outwards, on the rail).
  */
-import type { EdgeId } from './catalog'
-import { BRASS_FRAME, RAIL_PICTURES, type RailEdgeId, asset } from './pictures'
+import type { AmbianceEdgeId, EdgeId } from './catalog'
+import { BRASS_FRAME, JUNGLE_BAMBOO, RAIL_PICTURES, type RailEdgeId, asset } from './pictures'
 
 /** Which way a side runs: `x` along the top and the bottom, `y` down the left and the right. */
 export type Run = 'x' | 'y'
@@ -37,9 +37,13 @@ export interface EdgeLook {
   frame?: { image: string; width: string; size: string }
 }
 
-/** The edges that draw a rail: every one but the felt running to its end. */
-export type DrawnEdgeId = Exclude<EdgeId, 'none'>
-export const DRAWN_EDGES: readonly DrawnEdgeId[] = [
+/**
+ * The rails drawn: every edge of the catalogue but the felt running to its end, and an
+ * ambiance's own (the Jungle's bamboo).
+ */
+export type DrawnEdgeId = Exclude<EdgeId, 'none'> | AmbianceEdgeId
+/** The edges of the catalogue that draw a rail, offered in the panel. */
+export const DRAWN_EDGES: readonly Exclude<EdgeId, 'none'>[] = [
   'walnut',
   'oak',
   'black-leather',
@@ -144,6 +148,21 @@ function railPicture(id: RailEdgeId, bevel: string): EdgeLook {
   }
 }
 
+/**
+ * The Jungle's rail: three canes of bamboo along each side, their picture a rail thick and
+ * a stretch of canes long, under a soft light on their round tops.
+ */
+const BAMBOO: EdgeLook = {
+  base: JUNGLE_BAMBOO.base,
+  layers: (run) => `url("${asset(run === 'x' ? JUNGLE_BAMBOO.x : JUNGLE_BAMBOO.y)}")`,
+  sizes: (run) =>
+    run === 'x'
+      ? `calc(var(--rim) * ${JUNGLE_BAMBOO.length}) var(--rim)`
+      : `var(--rim) calc(var(--rim) * ${JUNGLE_BAMBOO.length})`,
+  bevel: 'inset 0 0 0 1px rgba(40,22,6,.5),inset 0 0 calc(var(--rim) * .3) rgba(30,16,4,.35)',
+  lip: STEP,
+}
+
 export const EDGE_LOOKS: Readonly<Record<DrawnEdgeId, EdgeLook>> = {
   walnut: railPicture('walnut', VARNISH),
   oak: railPicture('oak', VARNISH),
@@ -160,4 +179,5 @@ export const EDGE_LOOKS: Readonly<Record<DrawnEdgeId, EdgeLook>> = {
       size: 'calc(var(--rim) * 6) calc(var(--rim) * 6)',
     },
   },
+  bamboo: BAMBOO,
 }

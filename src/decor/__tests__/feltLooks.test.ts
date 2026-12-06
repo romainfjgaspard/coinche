@@ -57,6 +57,8 @@ describe('felt looks', () => {
       expect(layers).toContain('data:image/svg+xml')
       expect(layers).not.toContain('.webp')
       expect(decodeURIComponent(layers)).toContain('Siamo tutti')
+      // The fist and the words alone: no rule, which reads as a stray "|".
+      expect(decodeURIComponent(layers)).not.toContain('<line')
       for (const list of [look.sizes!(o), look.repeat!, look.position!])
         expect(count(list)).toBe(count(layers))
     }

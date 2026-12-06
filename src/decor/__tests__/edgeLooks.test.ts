@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EDGES } from '../catalog'
 import { DRAWN_EDGES, EDGE_LOOKS, type Run } from '../edgeLooks'
-import { RAIL_PICTURES } from '../pictures'
+import { JUNGLE_BAMBOO, RAIL_PICTURES } from '../pictures'
 
 /** The layers of a CSS list: its commas outside any parentheses, plus one. */
 function count(css: string): number {
@@ -26,7 +26,7 @@ function frequencies(layers: string): [number, number] {
 describe('edge looks', () => {
   it('draws every edge but the absence of one', () => {
     expect(DRAWN_EDGES).toEqual(EDGES.map((e) => e.id).filter((id) => id !== 'none'))
-    expect(Object.keys(EDGE_LOOKS).sort()).toEqual([...DRAWN_EDGES].sort())
+    expect(Object.keys(EDGE_LOOKS).sort()).toEqual([...DRAWN_EDGES, 'bamboo'].sort())
   })
 
   it('lays each texture over its own colour, shown until it is loaded', () => {
@@ -71,6 +71,16 @@ describe('edge looks', () => {
     }
     // A leather tile is four diamonds: one row of them runs along the rail.
     expect(RAIL_PICTURES['black-leather'].tile).toBe(4)
+  })
+
+  it("lays the Jungle's bamboo along each side, its canes a rail thick, a stretch of them long", () => {
+    const look = EDGE_LOOKS.bamboo
+    expect(look.base).toBe(JUNGLE_BAMBOO.base)
+    expect(look.layers('x')).toBe(`url("/${JUNGLE_BAMBOO.x}")`)
+    expect(look.layers('y')).toBe(`url("/${JUNGLE_BAMBOO.y}")`)
+    expect(look.sizes('x')).toBe(`calc(var(--rim) * ${JUNGLE_BAMBOO.length}) var(--rim)`)
+    expect(look.sizes('y')).toBe(`var(--rim) calc(var(--rim) * ${JUNGLE_BAMBOO.length})`)
+    expect(look.lip).toBe(EDGE_LOOKS.walnut.lip)
   })
 
   it('pads the leathers and varnishes the woods', () => {

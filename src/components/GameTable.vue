@@ -281,6 +281,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: box(rightColLeft, underPiles, W - 6 - rightColLeft, namesTop - underPiles),
       board: box(6, underPartner, leftColRight - 6, leftPileTop - 6 - underPartner),
       free: [box(rightColLeft, underPiles, W - 6 - rightColLeft - rightGlassW - 6, namesTop - underPiles)],
+      // A phone leaves no margin worth leaning anything in from.
+      margins: [],
       seats: {
         top: box(W / 2 - 64 - 6 - glass.w, 60, glass.w, partnerGlassH),
         left: box(
@@ -413,6 +415,7 @@ const playing = computed(() => session.game?.phase !== 'bidding')
         v-for="i in remaining(around.top)"
         :key="i"
         :width="BACK"
+        seat="top"
         :style="{ marginLeft: i === 1 ? '0' : '-16px' }"
       />
     </div>

@@ -24,7 +24,7 @@ import {
   edgeOf,
 } from '../decor/catalog'
 import type { Card } from '../game/cards'
-import { CHOOSABLE_AMBIANCES } from '../decor/shared'
+import { CHOOSABLE_AMBIANCES, phrase } from '../decor/shared'
 import { useDecor } from '../stores/decor'
 import { useSound } from '../stores/sound'
 import { useTableDecor } from '../stores/tableDecor'
@@ -101,7 +101,7 @@ const ring = (on: boolean) =>
       <h3 id="decor-felt" class="truncate text-xs font-semibold tracking-wider text-mist">
         TAPIS · <span class="text-ivory">{{ feltLabel }}</span
         ><span v-if="!ambiance.hasFelt" class="font-normal tracking-normal text-sage">
-          · sans tapis au {{ ambiance.label }}</span
+          · sans tapis {{ phrase.at(ambiance.id) }}</span
         >
       </h3>
       <div class="mt-2 grid grid-cols-5 gap-2 lg:grid-cols-7" :class="ambiance.hasFelt ? '' : 'opacity-40'">
@@ -127,7 +127,9 @@ const ring = (on: boolean) =>
       <h3 id="decor-edge" class="truncate text-xs font-semibold tracking-wider text-mist">
         BORD · <span class="text-ivory">{{ edgeOf(edge).label }}</span
         ><span v-if="!ambiance.hasFelt" class="font-normal tracking-normal text-sage">
-          · sans bord au {{ ambiance.label }}</span
+          ·
+          {{ ambiance.surfaceEdge ? phrase.ownEdge(ambiance.surfaceEdge) : 'sans bord' }}
+          {{ phrase.at(ambiance.id) }}</span
         >
       </h3>
       <div class="mt-2 grid grid-cols-6 gap-2" :class="ambiance.hasFelt ? '' : 'opacity-40'">

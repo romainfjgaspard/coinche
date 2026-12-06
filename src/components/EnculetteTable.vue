@@ -29,7 +29,13 @@ import ModalDialog from './ModalDialog.vue'
 import TableSurface from './TableSurface.vue'
 import DecorButton from './DecorButton.vue'
 import { useDecor } from '../stores/decor'
-import { type AmbianceScene, type Box, type TablePhase, enculetteFacts } from '../decor/tableScene'
+import {
+  type AmbianceScene,
+  type Box,
+  type TablePhase,
+  enculetteFacts,
+  roomMargins,
+} from '../decor/tableScene'
 import { fanLength, pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
 import { trickPiles } from '../game/trickPiles'
 
@@ -348,6 +354,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
         pot: null,
         board: bottomRight,
         free: [topLeft],
+        margins: roomMargins(l),
         seats: {
           me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
           left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
@@ -382,6 +389,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: null,
       board: at(W / 2 - 62, 64, 124, b.top - 72),
       free: [lowerRight],
+      // A phone leaves no margin worth leaning anything in from.
+      margins: [],
       seats: {
         left: at(6, chips - glass.h - 4, glass.w, glass.h),
         right: at(

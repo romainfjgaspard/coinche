@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Another player's hand, as a fan of the decor's backs (docs/DECOR.md): upright across
- * the top for my partner, lying along the side for an opponent. The fan keeps a slot per
+ * Another player's hand, as a fan of the decor's backs (docs/DECOR.md): across the top
+ * for my partner, lying along the side for an opponent, each back's top towards the centre. The fan keeps a slot per
  * card of a whole hand: a card played empties a slot at one end, the others never move.
  * The table places the box of the whole hand (positioned, `absolute`); the edge of the
  * screen or the header cuts it.
@@ -43,7 +43,7 @@ const at = (slot: number) =>
       :key="slot"
       class="absolute"
       :width="width"
-      :seat="seat === 'top' ? undefined : seat"
+      :seat="seat"
       :style="at(slot)"
     />
   </div>

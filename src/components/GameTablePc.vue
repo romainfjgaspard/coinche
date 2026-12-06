@@ -31,7 +31,7 @@ import TableSurface from './TableSurface.vue'
 import { useDecor } from '../stores/decor'
 import { useStrike } from '../stores/strike'
 import { useCoincheStrikes } from '../composables/useCoincheStrikes'
-import type { AmbianceScene, Box } from '../decor/tableScene'
+import { type AmbianceScene, type Box, roomMargins } from '../decor/tableScene'
 import { fanLength, pileCardAt, pileExtent, pileTilt } from '../decor/handsPiles'
 
 const emit = defineEmits<{ stats: []; rules: [] }>()
@@ -264,6 +264,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: box(edge, underContract, Math.min(column, leftOfLeftPile - edge), stacksTop - underContract),
       board: topRight,
       free: [bottomLeft],
+      margins: roomMargins(l),
       seats: {
         me: mine,
         // Between the bidding history and the bidding panel, where a taller glass would touch
