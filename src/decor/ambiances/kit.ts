@@ -47,8 +47,10 @@ export interface AmbianceTable {
   phoneRadius?: string
   /** The line breathes slowly, cut by `prefers-reduced-motion` (`neon-breathe`, `style.css`). */
   breathes?: boolean
-  /** A padded rail, thicker than the others (the Poker's): see `RailPadding`. */
+  /** A thicker rail than the others (the Poker's padding, the Jungle's cane): see `RailPadding`. */
   rail?: RailPadding
+  /** Without a line, how far in from the rim its stitching runs (12 by default). */
+  stitch?: number
 }
 
 /**

@@ -35,6 +35,13 @@ export interface EdgeLook {
    * of its tile (brass).
    */
   frame?: { image: string; width: string; size: string }
+  /** Its tiles start from the middle of each side, alike at both ends (the bamboo's nodes). */
+  centred?: boolean
+  /**
+   * A knot tying the sides at each corner of a square table, over them: its picture, the top
+   * left one, turned over for the others, and its box in rails from the outer corner.
+   */
+  knot?: { image: string; left: number; top: number; width: number; height: number }
 }
 
 /**
@@ -149,8 +156,9 @@ function railPicture(id: RailEdgeId, bevel: string): EdgeLook {
 }
 
 /**
- * The Jungle's rail: three canes of bamboo along each side, their picture a rail thick and
- * a stretch of canes long, under a soft light on their round tops.
+ * The Jungle's rail: one cane of bamboo along each side, its picture a rail thick and a
+ * stretch of nodes long, started from the middle of the side; the canes are tied with rope
+ * at the corners. A cane is round, lit in its picture: no bevel, no step.
  */
 const BAMBOO: EdgeLook = {
   base: JUNGLE_BAMBOO.base,
@@ -159,8 +167,10 @@ const BAMBOO: EdgeLook = {
     run === 'x'
       ? `calc(var(--rim) * ${JUNGLE_BAMBOO.length}) var(--rim)`
       : `var(--rim) calc(var(--rim) * ${JUNGLE_BAMBOO.length})`,
-  bevel: 'inset 0 0 0 1px rgba(40,22,6,.5),inset 0 0 calc(var(--rim) * .3) rgba(30,16,4,.35)',
-  lip: STEP,
+  bevel: 'none',
+  lip: 'none',
+  centred: true,
+  knot: { ...JUNGLE_BAMBOO.knot, image: asset(JUNGLE_BAMBOO.knot.file) },
 }
 
 export const EDGE_LOOKS: Readonly<Record<DrawnEdgeId, EdgeLook>> = {

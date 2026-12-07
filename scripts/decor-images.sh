@@ -148,7 +148,7 @@ ff -i "$tmp/wood.png" -vf transpose=1 $(webp 76) "$OUT/foyer/wood-y.webp"
 declare -A TILES=(
   [classic]='Cartes sur table de poker en feutre vert.png'
   [poker]='Jetons de poker et bouton D sur feutre vert.png'
-  [foyer]='Table de café rétro _ bière et cendrier.png'
+  [foyer]='Vignette du Foyer.png'
 )
 for id in "${!TILES[@]}"; do
   ff -i "$SRC/${TILES[$id]}" -vf "crop=1536:922:0:51,scale=400:240:flags=lanczos" $(webp 80) "$OUT/tiles/$id.webp"

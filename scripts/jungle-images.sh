@@ -29,21 +29,27 @@ ff -i "$SRC/madras_jungle_seamless_1024.png" \
   -vf "eq=saturation=0.95:brightness=0.01,colorbalance=rm=0.06:gm=0.02:bm=-0.08,scale=800:800:flags=lanczos" \
   $(webp 74) "$OUT/jungle/madras.webp"
 
-# The bamboo rail: three canes across, cut to their band and laid along the side; its
-# seam is cross-faded over 48 px with the band rolled by half (no node lies there). A copy
-# turned a quarter for the left and right sides.
-fade="clip(min(X,W-1-X)/48,0,1)"
-ff -i "$SRC/Bandeau horizontal de bambou réaliste.png" -filter_complex \
-  "[0:v]crop=1536:341:0:363,format=gbrap,split=3[s0][s1][s2];[s1]crop=iw/2:ih:0:0[sl];[s2]crop=iw/2:ih:iw/2:0[sr];[sr][sl]hstack[rx];[s0][rx]blend=all_expr='A*$fade+B*(1-$fade)',scale=576:128:flags=lanczos,format=rgba" \
-  "$tmp/bamboo.png"
-ff -i "$tmp/bamboo.png" $(alpha) $(webp 80) "$OUT/jungle/bamboo-x.webp"
-ff -i "$tmp/bamboo.png" -vf transpose=1 $(alpha) $(webp 80) "$OUT/jungle/bamboo-y.webp"
+# The bamboo rail: one cane along each side, cut to its band (its nodes stand a little
+# proud of it), which already repeats without a seam, a node every third of it. Shown a
+# rail thick; a copy turned a quarter for the left and right sides.
+ff -i "$SRC/bambou_144px_raccordable.png" -vf "crop=1536:144:0:440,scale=1024:96:flags=lanczos" \
+  $(alpha) $(webp 82) "$OUT/jungle/bamboo-x.webp"
+ff -i "$SRC/bambou_144px_raccordable.png" -vf "crop=1536:144:0:440,scale=1024:96:flags=lanczos,transpose=1" \
+  $(alpha) $(webp 82) "$OUT/jungle/bamboo-y.webp"
 
-# The three leaves leaning in from the edges, their stem at the bottom.
+# The rope tying the canes at a corner: the knot of the top left corner, cut where its
+# rope ends; the stubs of cane beyond it fade out over the rail's own canes.
+ff -i "$SRC/Cadre d’angle en bambou tressé.png" \
+  -vf "crop=350:390:30:30,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*clip((345-X)/20,0,1)*clip((385-Y)/20,0,1)',scale=176:-2:flags=lanczos" \
+  $(alpha) $(webp 82) "$OUT/jungle/knot.webp"
+
+# The leaves leaning in from the edges, their stem at the bottom, and the heliconia among
+# them.
 declare -A LEAVES=(
   [monstera]='Feuille de Monstera tropicale isolée.png'
   [palm]='Frond de palmier photoréaliste isolée.png'
   [banana]='Feuille de bananier tropicale brillante.png'
+  [heliconia]='Héliconia tropicale rouge et verte.png'
 )
 for id in "${!LEAVES[@]}"; do
   ff -i "$SRC/${LEAVES[$id]}" -vf "scale=400:600:flags=lanczos" $(alpha) $(webp 78) "$OUT/jungle/leaf-$id.webp"
@@ -55,12 +61,11 @@ ff -i "$SRC/Demi-noix de coco détaillée.png" -vf "crop=1080:1080:81:106,scale=
 ff -i "$SRC/Paille en papier rayée verte et blanche.png" -vf "crop=1190:1196:36:40,scale=192:-2:flags=lanczos" \
   $(alpha) $(webp 82) "$OUT/jungle/straw.webp"
 
-# The parrot at rest and crying, wings open: the same frame, the same perch, laid one on
-# the other. A smudge of shade under the open wings' tail, far from the bird, is cleared.
-ff -i "$SRC/Ara écarlate sur perchoir de bambou.png" -vf "scale=240:360:flags=lanczos" \
+# The parrot at rest and crying, wings open, without a perch: the same frame, laid one on
+# the other, its feet at the same place.
+ff -i "$SRC/Ara écarlate coloré en gros plan.png" -vf "scale=240:360:flags=lanczos" \
   $(alpha) $(webp 82) "$OUT/jungle/parrot-rest.webp"
-ff -i "$SRC/Ara rouge aux ailes déployées sur bambou.png" \
-  -vf "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gt(X,560)*gt(Y,1340),0,alpha(X,Y))',scale=240:360:flags=lanczos" \
+ff -i "$SRC/Ara rouge aux ailes déployées.png" -vf "scale=240:360:flags=lanczos" \
   $(alpha) $(webp 82) "$OUT/jungle/parrot-wings.webp"
 
 # The fruits, three pieces of one picture: the mango, the two halves of the lime, the

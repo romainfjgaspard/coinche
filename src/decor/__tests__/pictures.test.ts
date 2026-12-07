@@ -105,6 +105,7 @@ describe('decor pictures', () => {
       'decor/jungle/madras.webp',
       'decor/jungle/bamboo-x.webp',
       'decor/jungle/bamboo-y.webp',
+      'decor/jungle/knot.webp',
     ])
   })
 

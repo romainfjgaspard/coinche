@@ -73,9 +73,13 @@ const corner = computed(() => (table.value?.corner ?? 44) * L.value.u)
 const feltCorner = computed(() => Math.max(0, corner.value - L.value.rim))
 /** The line printed by a reshaped table, or none: the stitching then. */
 const line = computed(() => table.value?.line ?? null)
-/** The stitching, 12 in from the rail, rounded like the felt (more softly than it by default). */
+/**
+ * The stitching, 12 in from the rail (or as far as a reshaped table says), rounded like the
+ * felt (more softly than it by default).
+ */
+const stitch = computed(() => table.value?.stitch ?? 12)
 const stitchCorner = computed(() =>
-  table.value ? Math.max(0, feltCorner.value - 12 * L.value.u) : 30 * L.value.u,
+  table.value ? Math.max(0, feltCorner.value - stitch.value * L.value.u) : 30 * L.value.u,
 )
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
 
@@ -188,7 +192,7 @@ const pcTable = computed(() =>
 const pcCloth = computed(() => ({
   ...cloth.value,
   inset: px(bare.value ? -L.value.rim : pc.value.inward),
-  borderRadius: px(bare.value ? corner.value : feltCorner.value - pc.value.inward),
+  borderRadius: px(bare.value ? corner.value : Math.max(0, feltCorner.value - pc.value.inward)),
 }))
 
 /**
@@ -231,6 +235,7 @@ const lobbyCloth = computed(() => ({
       radius="0"
       :inner-radius="`${PHONE_FELT_CORNER}px`"
       :miter="`calc(var(--rim) + ${PHONE_FELT_CORNER}px)`"
+      knots
     />
     <div class="absolute inset-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]" :style="phoneCloth"></div>
     <!-- What is printed on the cloth stays on it, inside the rail -->
@@ -278,9 +283,10 @@ const lobbyCloth = computed(() => ({
       v-if="rail"
       :style="{ inset: px(-L.rim - pc.outward), '--rim': px(pc.thickness) }"
       :edge="rail"
-      :radius="px(corner + pc.outward)"
-      :inner-radius="px(feltCorner - pc.inward)"
-      :miter="px(Math.max(corner + pc.outward, pc.thickness))"
+      :radius="px(corner ? corner + pc.outward : 0)"
+      :inner-radius="px(Math.max(0, feltCorner - pc.inward))"
+      :miter="px(Math.max(corner ? corner + pc.outward : 0, pc.thickness))"
+      :knots="!corner"
     />
     <div
       class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]"
@@ -302,7 +308,7 @@ const lobbyCloth = computed(() => ({
       v-else-if="!bar"
       data-table-line
       class="absolute border border-dashed border-(--ambiance-stitch)"
-      :style="{ inset: px(12 * L.u), borderRadius: px(stitchCorner) }"
+      :style="{ inset: px(stitch * L.u), borderRadius: px(stitchCorner) }"
     ></div>
     <BarMatPrint
       v-if="bar"

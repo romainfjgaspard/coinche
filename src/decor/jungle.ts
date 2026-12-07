@@ -7,7 +7,54 @@
  * them. Pure: the drawing is `ambiances/jungle/`. Nothing here moves while a card is
  * played: the levels change with the deal and its count only.
  */
-import { type Margin, type Seat, type Side, type TableFacts, sideOfSeat } from './tableScene'
+import {
+  type BoxSide,
+  type Margin,
+  type Seat,
+  type Side,
+  type TableFacts,
+  openSides,
+  sideOfSeat,
+} from './tableScene'
+import type { AmbianceTable } from './ambiances/kit'
+import { JUNGLE_BAMBOO } from './pictures'
+
+/**
+ * The Jungle's PC table: square, its rail a cane of bamboo as thick as the Poker's padding
+ * (chosen by Romain over a thinner one, 07/12/2026): 8 out into the room, 12 in over the
+ * cloth, its stitching drawn in by as much, the blocks on the cloth where they were.
+ */
+export const JUNGLE_TABLE: AmbianceTable = {
+  corner: 0,
+  blockInset: 0,
+  rail: { outward: 8, inward: 12 },
+  stitch: 18,
+}
+
+/** The parrot's pictures: its feet at this fraction of their height. */
+export const PARROT_FEET = 0.47
+
+/**
+ * Where the parrot perches on the PC's rail while the game goes on, as on ChatGPT's style
+ * board: on the right cane, its feet on the foot of the knot of the top right corner, where
+ * no leaf, fruit nor text goes; `width` wide, half as high again, narrower if its tail would
+ * reach `floor` (the top of what stands under it, the coconut on the right). From the
+ * cloth's right edge (`right`, as in CSS) and its top, given today's rim and the rail
+ * (`pcRail`).
+ */
+export function parrotPerch(
+  rim: number,
+  rail: { outward: number; thickness: number },
+  wished: number,
+  floor = Infinity,
+): { right: number; top: number; width: number; height: number } {
+  const centre = rim + rail.outward - rail.thickness / 2
+  const outer = -(rim + rail.outward)
+  const feet = outer + (JUNGLE_BAMBOO.knot.top + JUNGLE_BAMBOO.knot.height) * rail.thickness
+  const width = Math.min(wished, (floor - feet) / ((1 - PARROT_FEET) * 1.5))
+  const height = width * 1.5
+  return { right: -centre - width / 2, top: feet - PARROT_FEET * height, width, height }
+}
 
 /** The last sip, left in the coconut however long the game. */
 export const MILK_FLOOR = 0.1
@@ -92,11 +139,11 @@ export function repainted(before: readonly number[] | null, now: readonly number
   return now.map((score, i) => before !== null && before[i] !== score)
 }
 
-export type LeafKind = 'monstera' | 'palm' | 'banana'
+export type LeafKind = 'monstera' | 'palm' | 'banana' | 'heliconia'
 const LEAVES: readonly LeafKind[] = ['monstera', 'palm', 'banana']
 /** A leaf's picture: two thirds as wide as it is long, its stem at the bottom. */
 const LEAF_ASPECT = 2 / 3
-/** How much of a leaf lies off the screen, behind its stem's corner. */
+/** How much of a leaf lies off the screen, behind the edge it leans in from. */
 const OVERHANG = 0.16
 
 export interface LeafPlace {
@@ -106,91 +153,205 @@ export interface LeafPlace {
   /** From stem to tip, and across, in pixels. */
   length: number
   width: number
-  /** The foot of its stem, in its margin's frame: off the screen. */
+  /** The point of its margin's edge it leans in from, in its margin's frame. */
+  at: { x: number; y: number }
+  /** The foot of its stem, in its margin's frame: past that edge, off the screen. */
   stem: { x: number; y: number }
   margin: Margin
 }
 
-/**
- * Where a leaf's stem stands, in its margin's frame, which way its tip points (a unit
- * vector into the screen, along the margin from its corner to the opposite one), and which
- * of the margin's sides it must keep within: those that do not run along the screen's edge.
- */
-function leafFrame(margin: Margin): {
-  anchor: { x: number; y: number }
-  d: { x: number; y: number }
-  keep: { maxX?: number; minX?: number; maxY?: number; minY?: number }
-} {
-  const { w, h } = margin.box
-  const phi = Math.atan2(h, w)
-  const c = Math.cos(phi)
-  const s = Math.sin(phi)
-  switch (margin.from) {
-    case 'top-left':
-      return { anchor: { x: 0, y: 0 }, d: { x: c, y: s }, keep: { maxX: w, maxY: h } }
-    case 'top-right':
-      return { anchor: { x: w, y: 0 }, d: { x: -c, y: s }, keep: { minX: 0, maxY: h } }
-    case 'bottom-left':
-      return { anchor: { x: 0, y: h }, d: { x: c, y: -s }, keep: { maxX: w, minY: 0 } }
-    case 'bottom-right':
-      return { anchor: { x: w, y: h }, d: { x: -c, y: -s }, keep: { minX: 0, minY: 0 } }
-    case 'left':
-      return { anchor: { x: 0, y: h / 2 }, d: { x: 1, y: 0 }, keep: { maxX: w, minY: 0, maxY: h } }
-    case 'right':
-      return { anchor: { x: w, y: h / 2 }, d: { x: -1, y: 0 }, keep: { minX: 0, minY: 0, maxY: h } }
-  }
+/** A leaf of a group: off the group's place along its edge, off its way in, its share of the length. */
+export interface GroupLeaf {
+  /** Along the edge, away from the corner it is counted from, in steps. */
+  shift: number
+  /** Off the group's way into the screen, in degrees, clockwise (mirrored from the other end). */
+  turn: number
+  /** Its share of the wished length. */
+  reach: number
 }
 
 /**
- * A corner's tuft: two shorter leaves fanned either side of the margin's line, then the
- * longest along it, drawn last, over them. A turn is in degrees, clockwise.
+ * How the leaves stand along the edges of the room: in small groups, one in each corner,
+ * between its edges (`corner`), and others along the edges, one every `step` pixels, each
+ * the next of `groups` in turn. A group's last leaf is drawn over the others.
  */
-const TUFT: readonly { turn: number; reach: number }[] = [
-  { turn: -24, reach: 0.8 },
-  { turn: 24, reach: 0.8 },
-  { turn: 0, reach: 1 },
-]
+export interface LeafRhythm {
+  step: number
+  corner: readonly GroupLeaf[]
+  groups: readonly (readonly GroupLeaf[])[]
+  /**
+   * How far the groups along an edge lean along it, in degrees, one way then the other in
+   * turn: a group under the header, where the room is shallow, grows longer lying down.
+   */
+  lean?: number
+}
 
 /**
- * A tuft of the three leaves in each margin, leaning in from off the screen: the longest
- * along its margin, the others fanned either side of it, each kind in turn from one margin
- * to the next. Each leaf is as long as its share of `wished`, shorter where its box, turned,
- * would leave the margin (but for what lies off the screen).
+ * The leaves of the PC's room, in units of the layout (1 in 1920 × 1080) for `step`: as on
+ * ChatGPT's style board, small groups in rhythm, a tuft of three then a pair of smaller
+ * leaves, in turn, leaning one way then the other (chosen by Romain, 07/12/2026).
  */
-export function leafLayout(margins: readonly Margin[], wished: number): LeafPlace[] {
-  return margins.flatMap((margin, i) => {
-    const { anchor, d: along, keep } = leafFrame(margin)
-    return TUFT.map(({ turn, reach }, j) => {
-      const t = (turn * Math.PI) / 180
-      const d = {
-        x: along.x * Math.cos(t) - along.y * Math.sin(t),
-        y: along.x * Math.sin(t) + along.y * Math.cos(t),
-      }
+export const LEAF_RHYTHM: LeafRhythm = {
+  step: 230,
+  corner: [
+    { shift: 0, turn: -24, reach: 0.8 },
+    { shift: 0, turn: 24, reach: 0.75 },
+    { shift: 0, turn: 0, reach: 1.05 },
+  ],
+  groups: [
+    [
+      { shift: -0.1, turn: -22, reach: 0.75 },
+      { shift: 0.1, turn: 20, reach: 0.7 },
+      { shift: 0, turn: 0, reach: 0.95 },
+    ],
+    [
+      { shift: -0.06, turn: -14, reach: 0.5 },
+      { shift: 0.06, turn: 16, reach: 0.58 },
+    ],
+  ],
+  lean: 55,
+}
+
+type Point = { x: number; y: number }
+/** A unit vector, `deg` degrees clockwise from up. */
+const heading = (deg: number): Point => {
+  const a = (deg * Math.PI) / 180
+  return { x: Math.sin(a), y: -Math.cos(a) }
+}
+
+/**
+ * A leaf to lay: where it leans in from, which way (into the screen), its share of the
+ * wished length, the sides of its margin's box it leans in across (past which it may go),
+ * and whether it is the heliconia.
+ */
+interface Station {
+  at: Point
+  angle: number
+  reach: number
+  across: readonly BoxSide[]
+  heliconia: boolean
+}
+
+/** The edges of a margin the leaves lean in from, each with the way into the screen. */
+const EDGE_IN: Record<BoxSide, number> = { bottom: 0, left: 90, top: 180, right: -90 }
+
+/**
+ * The leaves of a margin: in a corner, a group between its two edges, then along each of
+ * them a group a step apart from the corner, while a step's half is left before the
+ * margin's end; on a side, groups spread evenly along it, a step or so apart. The groups
+ * counted from the right or the bottom end are mirrored; the heliconia is the last leaf of
+ * the group beside a corner at the foot of the room.
+ */
+function stations(margin: Margin, rhythm: LeafRhythm): Station[] {
+  const { w, h } = margin.box
+  /** A point along an edge, `t` from its start (the left or the top end). */
+  const on = (edge: BoxSide, t: number): Point =>
+    edge === 'top'
+      ? { x: t, y: 0 }
+      : edge === 'bottom'
+        ? { x: t, y: h }
+        : { x: edge === 'left' ? 0 : w, y: t }
+  const group = (
+    at: (shift: number) => Point,
+    angle: number,
+    leaves: readonly GroupLeaf[],
+    mirror: number,
+    across: readonly BoxSide[],
+    heliconia: boolean,
+  ): Station[] =>
+    leaves.map((g, k) => ({
+      at: at(g.shift * rhythm.step * mirror),
+      angle: angle + g.turn * mirror,
+      reach: g.reach,
+      across,
+      heliconia: heliconia && k === leaves.length - 1,
+    }))
+  /** The groups along an edge, at `ts` from its start, counted from its end when `mirror` is -1. */
+  const along = (edge: BoxSide, ts: number[], mirror: number, foot: boolean): Station[] =>
+    ts.flatMap((t, i) =>
+      group(
+        (shift) => on(edge, t + shift),
+        EDGE_IN[edge] + (rhythm.lean ?? 0) * (i % 2 ? -1 : 1) * mirror,
+        rhythm.groups[i % rhythm.groups.length],
+        mirror,
+        [edge],
+        foot && i === 0,
+      ),
+    )
+  const from = margin.from
+  if (from === 'top' || from === 'bottom' || from === 'left' || from === 'right') {
+    const length = from === 'top' || from === 'bottom' ? w : h
+    const n = Math.max(1, Math.floor(length / rhythm.step))
+    return along(
+      from,
+      Array.from({ length: n }, (_, i) => ((i + 0.5) * length) / n),
+      1,
+      false,
+    )
+  }
+  const [vertical, horizontal] = from.split('-') as ['top' | 'bottom', 'left' | 'right']
+  /** Distances from the corner along an edge `length` long, a step apart, from its start or its end. */
+  const fromCorner = (length: number, atEnd: boolean) => {
+    const ts: number[] = []
+    for (let t = rhythm.step; t <= length - rhythm.step / 2; t += rhythm.step) ts.push(atEnd ? length - t : t)
+    return ts
+  }
+  const right = horizontal === 'right'
+  const bottom = vertical === 'bottom'
+  const corner = on(vertical, right ? w : 0)
+  const diagonal = (EDGE_IN[vertical] + EDGE_IN[horizontal]) / 2 + (!bottom && right ? 180 : 0)
+  return [
+    ...group(() => corner, diagonal, rhythm.corner, right ? -1 : 1, [vertical, horizontal], false),
+    ...along(vertical, fromCorner(w, right), right ? -1 : 1, bottom),
+    ...along(horizontal, fromCorner(h, bottom), bottom ? -1 : 1, false),
+  ]
+}
+
+/**
+ * The leaves along the edges of the room, leaning in from off the screen, as on ChatGPT's
+ * style board: in each margin, small groups of leaves in rhythm (`LeafRhythm`), one in its
+ * corner, between its edges, others along them; the three kinds in turn, from one leaf to
+ * the next, and a heliconia beside each corner at the foot of the room. Each leaf is as
+ * long as its share of `wished`, shorter where its box, turned, would leave the margin: it
+ * may go only past the edge it leans in from and the sides of the margin that are the
+ * screen's own.
+ */
+export function leafLayout(margins: readonly Margin[], wished: number, rhythm: LeafRhythm): LeafPlace[] {
+  let turnOfKind = 0
+  return margins.flatMap((margin) => {
+    const { w, h } = margin.box
+    const open = openSides(margin)
+    return stations(margin, rhythm).map((station) => {
+      const d = heading(station.angle)
       const n = { x: -d.y, y: d.x }
-      /** The corners of a leaf one pixel long, from its anchor: its stem pushed off the screen. */
+      const free = (side: BoxSide) => open.includes(side) || station.across.includes(side)
+      /** The corners of a leaf one pixel long, from where it leans in: its stem pushed off the screen. */
       const unit = [0, 1].flatMap((k) =>
         [-1, 1].map((side) => ({
           x: (k - OVERHANG) * d.x + (side * LEAF_ASPECT * n.x) / 2,
           y: (k - OVERHANG) * d.y + (side * LEAF_ASPECT * n.y) / 2,
         })),
       )
-      let length = wished * reach
+      let length = wished * station.reach
       const bound = (k: number, room: number) => {
         if (k > 1e-9) length = Math.min(length, room / k)
       }
+      const { at } = station
       for (const p of unit) {
-        if (keep.maxX !== undefined) bound(p.x, keep.maxX - anchor.x)
-        if (keep.minX !== undefined) bound(-p.x, anchor.x - keep.minX)
-        if (keep.maxY !== undefined) bound(p.y, keep.maxY - anchor.y)
-        if (keep.minY !== undefined) bound(-p.y, anchor.y - keep.minY)
+        if (!free('right')) bound(p.x, w - at.x)
+        if (!free('left')) bound(-p.x, at.x)
+        if (!free('bottom')) bound(p.y, h - at.y)
+        if (!free('top')) bound(-p.y, at.y)
       }
-      const angle = (Math.atan2(d.x, -d.y) * 180) / Math.PI
+      const angle = (((station.angle % 360) + 540) % 360) - 180
+      const kind = station.heliconia ? 'heliconia' : LEAVES[turnOfKind++ % LEAVES.length]
       return {
-        kind: LEAVES[(i + j) % LEAVES.length],
+        kind,
         angle: Math.round(angle * 1000) / 1000,
-        length,
-        width: length * LEAF_ASPECT,
-        stem: { x: anchor.x - OVERHANG * length * d.x, y: anchor.y - OVERHANG * length * d.y },
+        length: Math.max(0, length),
+        width: Math.max(0, length) * LEAF_ASPECT,
+        at,
+        stem: { x: at.x - OVERHANG * length * d.x, y: at.y - OVERHANG * length * d.y },
         margin,
       }
     })

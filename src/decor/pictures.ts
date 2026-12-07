@@ -132,6 +132,7 @@ export const JUNGLE_PICTURES = {
   leafMonstera: 'decor/jungle/leaf-monstera.webp',
   leafPalm: 'decor/jungle/leaf-palm.webp',
   leafBanana: 'decor/jungle/leaf-banana.webp',
+  leafHeliconia: 'decor/jungle/leaf-heliconia.webp',
 } as const
 
 /**
@@ -141,15 +142,19 @@ export const JUNGLE_PICTURES = {
 export const JUNGLE_CLOTH = { file: 'decor/jungle/madras.webp', cloth: '#c57f34', tile: 640 } as const
 
 /**
- * The Jungle's rail, three canes of bamboo: its tile along the top and the bottom (`x`),
- * turned a quarter for the sides (`y`), a rail thick and `length` rails long; under it,
- * its mean colour.
+ * The Jungle's rail, one cane of bamboo along each side: its tile along the top and the
+ * bottom (`x`), turned a quarter for the sides (`y`), a rail thick and `length` rails long
+ * (three nodes); under it, a shade for the room between its nodes. At each corner, a knot
+ * of rope ties the two canes (`knot`, the top left one's picture, turned over for the
+ * others): its box in rails from the rail's outer corner, its height following its width.
+ * The cane in its picture is as thick as the rail's cane without its nodes.
  */
 export const JUNGLE_BAMBOO = {
   x: 'decor/jungle/bamboo-x.webp',
   y: 'decor/jungle/bamboo-y.webp',
-  base: '#c68637',
-  length: 4.5,
+  base: 'rgba(24,14,4,.35)',
+  length: 1024 / 96,
+  knot: { file: 'decor/jungle/knot.webp', left: -0.274, top: -0.372, width: 2.125, height: 2.367 },
 } as const
 
 /** The thumbnail of each ambiance offered in the decor panel, 5:3. */
@@ -169,7 +174,13 @@ export function ambiancePictures(ambiance: AmbianceId): string[] {
   if (ambiance === 'foyer')
     return [...Object.values(FOYER_PICTURES), FOYER_WOOD.landscape, FOYER_WOOD.portrait]
   if (ambiance === 'jungle')
-    return [...Object.values(JUNGLE_PICTURES), JUNGLE_CLOTH.file, JUNGLE_BAMBOO.x, JUNGLE_BAMBOO.y]
+    return [
+      ...Object.values(JUNGLE_PICTURES),
+      JUNGLE_CLOTH.file,
+      JUNGLE_BAMBOO.x,
+      JUNGLE_BAMBOO.y,
+      JUNGLE_BAMBOO.knot.file,
+    ]
   return []
 }
 

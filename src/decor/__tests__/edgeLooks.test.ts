@@ -73,14 +73,37 @@ describe('edge looks', () => {
     expect(RAIL_PICTURES['black-leather'].tile).toBe(4)
   })
 
-  it("lays the Jungle's bamboo along each side, its canes a rail thick, a stretch of them long", () => {
+  it("lays one cane of the Jungle's bamboo along each side, centred, a rail thick", () => {
     const look = EDGE_LOOKS.bamboo
     expect(look.base).toBe(JUNGLE_BAMBOO.base)
     expect(look.layers('x')).toBe(`url("/${JUNGLE_BAMBOO.x}")`)
     expect(look.layers('y')).toBe(`url("/${JUNGLE_BAMBOO.y}")`)
     expect(look.sizes('x')).toBe(`calc(var(--rim) * ${JUNGLE_BAMBOO.length}) var(--rim)`)
     expect(look.sizes('y')).toBe(`var(--rim) calc(var(--rim) * ${JUNGLE_BAMBOO.length})`)
-    expect(look.lip).toBe(EDGE_LOOKS.walnut.lip)
+    // Its nodes fall alike at both ends of a side.
+    expect(look.centred).toBe(true)
+    // A cane is round: no varnished bevel over it, no step down to the cloth.
+    expect(look.bevel).toBe('none')
+    expect(look.lip).toBe('none')
+    // Three nodes to a tile of 1024 × 96.
+    expect(JUNGLE_BAMBOO.length).toBeCloseTo(1024 / 96)
+  })
+
+  it('ties the canes at each corner with a knot of rope that covers their crossing', () => {
+    const knot = EDGE_LOOKS.bamboo.knot
+    expect(knot?.image).toBe(`/${JUNGLE_BAMBOO.knot.file}`)
+    const { left, top, width, height } = JUNGLE_BAMBOO.knot
+    // In rails from the outer corner: the square where the two canes cross lies under it,
+    // with some rope around it, and it reaches out a little into the room.
+    expect(left).toBeLessThan(-0.15)
+    expect(top).toBeLessThan(-0.15)
+    expect(left + width).toBeGreaterThan(1.5)
+    expect(top + height).toBeGreaterThan(1.5)
+    // But not much over the cloth, where the blocks near the corners lie.
+    expect(left + width).toBeLessThan(2)
+    expect(top + height).toBeLessThan(2.1)
+    expect(height / width).toBeCloseTo(196 / 176, 2)
+    expect(EDGE_LOOKS.walnut.knot).toBeUndefined()
   })
 
   it('pads the leathers and varnishes the woods', () => {

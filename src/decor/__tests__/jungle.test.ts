@@ -5,13 +5,19 @@ import {
   coconutOf,
   dappleSpots,
   type LeafPlace,
+  type LeafRhythm,
   leafLayout,
   milkSurface,
+  JUNGLE_TABLE,
+  PARROT_FEET,
   parrotLandings,
+  parrotPerch,
   repainted,
   signLines,
 } from '../jungle'
 import type { Margin, TableFacts } from '../tableScene'
+import { pcRail } from '../ambiances/kit'
+import { JUNGLE_BAMBOO } from '../pictures'
 
 /** Me and my partner against the two on my sides; the left one takes 80, coinched. */
 const facts: TableFacts = {
@@ -131,6 +137,46 @@ describe('parrotLandings', () => {
   })
 })
 
+describe('the Jungle table', () => {
+  it("has a square table in a cane rail as thick as the Poker's padding, its stitching clear of it", () => {
+    expect(JUNGLE_TABLE.corner).toBe(0)
+    const rail = pcRail(16, 1, JUNGLE_TABLE)
+    expect(rail).toEqual({ outward: 8, inward: 12, thickness: 36 })
+    expect(JUNGLE_TABLE.stitch).toBeGreaterThan(rail.inward + 4)
+  })
+})
+
+describe('parrotPerch', () => {
+  const rail = pcRail(16, 1, JUNGLE_TABLE)
+  const perch = parrotPerch(16, rail, 120)
+
+  it('perches the parrot on the right cane, its feet on the foot of the knot of the top right corner', () => {
+    expect(perch.height).toBe(180)
+    // The cane's middle, from the cloth's right edge: 16 + 8 out, 36 thick.
+    const centre = -perch.right - perch.width / 2
+    expect(centre).toBe(16 + 8 - 18)
+    const feet = perch.top + PARROT_FEET * perch.height
+    const knotFoot = -(16 + 8) + (JUNGLE_BAMBOO.knot.top + JUNGLE_BAMBOO.knot.height) * 36
+    expect(feet).toBeCloseTo(knotFoot, 5)
+  })
+
+  it('makes it smaller when its tail would reach what stands under it', () => {
+    const roomy = parrotPerch(16, rail, 120, 1000)
+    expect(roomy).toEqual(perch)
+    const tight = parrotPerch(16, rail, 120, perch.top + perch.height - 30)
+    expect(tight.width).toBeLessThan(120)
+    expect(tight.top + tight.height).toBeCloseTo(perch.top + perch.height - 30, 5)
+    // Its feet stay where they were.
+    expect(tight.top + PARROT_FEET * tight.height).toBeCloseTo(perch.top + PARROT_FEET * perch.height, 5)
+  })
+
+  it('grows with the layout', () => {
+    const big = parrotPerch(16 * 1.5, pcRail(16 * 1.5, 1.5, JUNGLE_TABLE), 180)
+    expect(big.right).toBeCloseTo(perch.right * 1.5, 5)
+    expect(big.top).toBeCloseTo(perch.top * 1.5, 5)
+  })
+})
+
 describe('signLines', () => {
   it('paints each side and its score, in the colours that carry a meaning', () => {
     expect(signLines(facts.sides)).toEqual([
@@ -167,72 +213,141 @@ describe('leafLayout', () => {
     )
   }
   const near = (x: number) => Math.round(x * 1000) / 1000
+  /** A single leaf every 150 px, all as long, leaning a little either way in turn. */
+  const even: LeafRhythm = {
+    step: 150,
+    corner: [{ shift: 0, turn: 0, reach: 1 }],
+    groups: [[{ shift: 0, turn: -20, reach: 0.8 }], [{ shift: 0, turn: 20, reach: 0.8 }]],
+  }
 
-  /** The leaf that leans in along a margin: the last of its tuft, drawn over the others. */
-  const along = (layout: LeafPlace[], from: Margin['from']) =>
-    layout.filter((l) => l.margin.from === from).at(-1)!
-
-  it('leans a tuft of the three leaves in from each corner, the longest along its margin, the others fanned either side', () => {
-    const box = { x: 0, y: 0, w: 300, h: 300 }
-    const layout = leafLayout(
-      (['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((from) => ({ box, from })),
-      500,
-    )
-    expect(layout).toHaveLength(12)
-    for (const from of ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const) {
-      const tuft = layout.filter((l) => l.margin.from === from)
-      expect(new Set(tuft.map((l) => l.kind)).size).toBe(3)
-      const [a, b, main] = tuft
-      expect(near(a.angle - main.angle)).toBe(-24)
-      expect(near(b.angle - main.angle)).toBe(24)
-      expect(a.length).toBeLessThan(main.length)
-      expect(b.length).toBeLessThan(main.length)
-    }
-    expect(
-      ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map((f) =>
-        near(along(layout, f as Margin['from']).angle),
-      ),
-    ).toEqual([135, -135, 45, -45])
-    expect(new Set(layout.filter((l) => l.margin.from === 'top-left').map((l) => l.kind))).toEqual(
-      new Set(['monstera', 'palm', 'banana']),
-    )
-    expect(along(layout, 'top-left').kind).not.toBe(along(layout, 'top-right').kind)
+  it('leans a leaf in from a corner, between its two edges, and others along them, a step apart', () => {
+    const box = { x: 0, y: 0, w: 600, h: 300 }
+    const layout = leafLayout([{ box, from: 'bottom-left' }], 400, even)
+    const [corner, ...rest] = layout
+    expect(corner.at).toEqual({ x: 0, y: 300 })
+    expect(near(corner.angle)).toBe(45)
+    const bottom = rest.filter((l) => l.at.y === 300)
+    const left = rest.filter((l) => l.at.x === 0)
+    expect(bottom.map((l) => l.at.x)).toEqual([150, 300, 450])
+    expect(left.map((l) => l.at.y)).toEqual([150])
+    expect(bottom.length + left.length).toBe(rest.length)
+    // Pointing into the screen, off the edge's normal by the rhythm's lean, in turn.
+    expect(bottom.map((l) => near(l.angle))).toEqual([-20, 20, -20])
+    // Counted from the bottom corner: its lean mirrored.
+    expect(left.map((l) => near(l.angle))).toEqual([110])
+    // Their stems off the screen, below it or left of it.
+    for (const l of bottom) expect(l.stem.y).toBeGreaterThan(300)
+    for (const l of left) expect(l.stem.x).toBeLessThan(0)
     for (const l of layout) expect(l.width).toBeCloseTo((l.length * 2) / 3, 5)
-    const tl = along(layout, 'top-left')
-    expect(tl.stem.x).toBeLessThan(0)
-    expect(tl.stem.y).toBeLessThan(0)
-    expect(along(layout, 'bottom-right').stem.x).toBeGreaterThan(300)
   })
 
-  it('keeps each leaf within its margin, but for what lies off the screen', () => {
+  it('spreads leaves evenly along a side of the room, from under the header', () => {
+    const box = { x: 170, y: -160, w: 550, h: 130 }
+    const layout = leafLayout([{ box, from: 'top', open: [] }], 400, even)
+    // In the margin's frame, from its top left corner.
+    expect(layout.map((l) => near(l.at.x))).toEqual([91.667, 275, 458.333])
+    for (const l of layout) expect(l.at.y).toBe(0)
+    // Pointing down, into the room, the stem cut by the header.
+    expect(layout.map((l) => near(l.angle))).toEqual([160, -160, 160])
+    for (const l of layout) expect(l.stem.y).toBeLessThan(0)
+  })
+
+  it('keeps each leaf within its margin, but past the screen and the edge it leans in from', () => {
     const margins: Margin[] = [
-      { box: { x: 0, y: 0, w: 600, h: 140 }, from: 'top-left' },
+      { box: { x: 0, y: 0, w: 600, h: 140 }, from: 'top-left', open: ['left'] },
       { box: { x: 0, y: 0, w: 120, h: 400 }, from: 'bottom-right' },
-      { box: { x: 0, y: 0, w: 90, h: 100 }, from: 'left' },
-      { box: { x: 0, y: 0, w: 90, h: 100 }, from: 'right' },
+      { box: { x: 0, y: 0, w: 90, h: 300 }, from: 'left' },
+      { box: { x: 0, y: 0, w: 400, h: 100 }, from: 'top', open: [] },
     ]
-    const layout = leafLayout(margins, 1000)
+    const layout = leafLayout(margins, 1000, even)
     const of = (from: Margin['from']) => layout.filter((l) => l.margin.from === from).flatMap(corners)
     for (const c of of('top-left')) expect(c.x <= 600.001 && c.y <= 140.001).toBe(true)
     for (const c of of('bottom-right')) expect(c.x >= -0.001 && c.y >= -0.001).toBe(true)
-    for (const c of of('left')) expect(c.x <= 90.001 && c.y >= -0.001 && c.y <= 100.001).toBe(true)
-    for (const c of of('right')) expect(c.x >= -0.001 && c.y >= -0.001 && c.y <= 100.001).toBe(true)
+    for (const c of of('left')) expect(c.x <= 90.001 && c.y >= -0.001 && c.y <= 300.001).toBe(true)
+    for (const c of of('top')) expect(c.x >= -0.001 && c.x <= 400.001 && c.y <= 100.001).toBe(true)
   })
 
-  it('lays the longest leaf along a long margin rather than across it, and never longer than wished', () => {
-    const wide = along(
-      leafLayout([{ box: { x: 0, y: 0, w: 600, h: 140 }, from: 'top-left' }], 1000),
-      'top-left',
+  it('makes each leaf its share of the wished length, the corner one first, the others in turn', () => {
+    const rhythm: LeafRhythm = {
+      step: 300,
+      corner: [{ shift: 0, turn: 0, reach: 1 }],
+      groups: [[{ shift: 0, turn: 0, reach: 0.5 }], [{ shift: 0, turn: 0, reach: 0.75 }]],
+    }
+    const layout = leafLayout([{ box: { x: 0, y: 0, w: 2000, h: 2000 }, from: 'top-left' }], 200, rhythm)
+    const [corner, ...rest] = layout
+    expect(corner.length).toBe(200)
+    const top = rest.filter((l) => l.at.y === 0)
+    expect(top.slice(0, 4).map((l) => l.length)).toEqual([100, 150, 100, 150])
+  })
+
+  it('lays small groups: their leaves side by side about their place, fanned, mirrored from the other end', () => {
+    const tuft: LeafRhythm = {
+      step: 200,
+      corner: [
+        { shift: 0, turn: -20, reach: 0.8 },
+        { shift: 0, turn: 0, reach: 1 },
+      ],
+      groups: [
+        [
+          { shift: -0.1, turn: -15, reach: 0.6 },
+          { shift: 0.1, turn: 15, reach: 0.7 },
+        ],
+      ],
+    }
+    const box = { x: 0, y: 0, w: 400, h: 100 }
+    const left = leafLayout([{ box, from: 'bottom-left' }], 300, tuft)
+    expect(left.map((l) => [near(l.at.x), near(l.angle)])).toEqual([
+      [0, 25],
+      [0, 45],
+      [180, -15],
+      [220, 15],
+    ])
+    const right = leafLayout([{ box, from: 'bottom-right' }], 300, tuft)
+    expect(right.map((l) => [near(l.at.x), near(l.angle)])).toEqual([
+      [400, -25],
+      [400, -45],
+      [220, 15],
+      [180, -15],
+    ])
+  })
+
+  it('leans the groups along an edge one way then the other, longer where the room is shallow', () => {
+    const one = [{ shift: 0, turn: 0, reach: 1 }]
+    const box = { x: 0, y: 0, w: 600, h: 100 }
+    const upright = leafLayout([{ box, from: 'top', open: [] }], 500, {
+      step: 200,
+      corner: one,
+      groups: [one],
+    })
+    const leaning = leafLayout([{ box, from: 'top', open: [] }], 500, {
+      step: 200,
+      corner: one,
+      groups: [one],
+      lean: 70,
+    })
+    expect(leaning.map((l) => near(l.angle))).toEqual([-110, 110, -110])
+    // The middle one, clear of the margin's ends.
+    expect(leaning[1].length).toBeGreaterThan(upright[1].length * 1.3)
+  })
+
+  it('stands a heliconia beside each bottom corner, among the three leaves taken in turn', () => {
+    const box = { x: 0, y: 0, w: 600, h: 300 }
+    const layout = leafLayout(
+      [
+        { box, from: 'bottom-left' },
+        { box, from: 'bottom-right' },
+        { box, from: 'top-left' },
+      ],
+      400,
+      even,
     )
-    expect(wide.angle).toBeGreaterThan(90)
-    expect(wide.angle).toBeLessThan(115)
-    const side = along(leafLayout([{ box: { x: 0, y: 0, w: 90, h: 100 }, from: 'left' }], 1000), 'left')
-    expect(side.angle).toBe(90)
-    const small = along(
-      leafLayout([{ box: { x: 0, y: 0, w: 900, h: 900 }, from: 'top-left' }], 200),
-      'top-left',
-    )
-    expect(small.length).toBe(200)
+    const heliconias = layout.filter((l) => l.kind === 'heliconia')
+    expect(heliconias.map((l) => [l.margin.from, l.at])).toEqual([
+      ['bottom-left', { x: 150, y: 300 }],
+      ['bottom-right', { x: 450, y: 300 }],
+    ])
+    const others = layout.filter((l) => l.kind !== 'heliconia')
+    for (let i = 1; i < others.length; i++) expect(others[i].kind).not.toBe(others[i - 1].kind)
   })
 })
 

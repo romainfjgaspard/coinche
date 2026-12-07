@@ -7,6 +7,7 @@
  * square, a frame of bamboo. Its theme is in
  * `themes.ts`; its rail in `edgeLooks.ts`; its back is a picture.
  */
+import { JUNGLE_TABLE } from '../../jungle'
 import type { AmbianceKit } from '../kit'
 import JungleObjects from './JungleObjects.vue'
 import { MADRAS } from './surface'
@@ -14,7 +15,7 @@ import { MADRAS } from './surface'
 const kit: AmbianceKit = {
   Objects: JungleObjects,
   surface: MADRAS,
-  table: { corner: 0, blockInset: 0 },
+  table: JUNGLE_TABLE,
 }
 
 export default kit
