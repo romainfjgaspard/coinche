@@ -16,7 +16,7 @@ Les originaux (PNG de 1024 à 1254 px de côté, et les SVG des jetons) restent 
 
 Les images de la Jungle ont été générées par ChatGPT pour Romain, les 06 et 07/12/2026, d'après les phases 14 et 15 de son plan de personnalisation de la table : des textures et des objets nouveaux, sans marque ni logo. Aucune ne reprend l'œuvre d'un tiers.
 
-- `jungle/` : le madras de la nappe (`madras.webp`, une tuile raccordable, réchauffée), le rail de bambou, une seule canne raccordable (`bamboo-x.webp`, et `bamboo-y.webp`, la même tournée d'un quart), le nœud de corde des coins (`knot.webp`), les trois grandes feuilles (monstera, palmier, bananier) et l'héliconia, la demi-noix de coco et sa paille, le perroquet sans perchoir, au repos et ailes ouvertes (même cadrage), la mangue, le citron vert, l'hibiscus, la pancarte de bois vierge.
+- `jungle/` : le madras de la nappe (`madras.webp`, une tuile raccordable, réchauffée), le rail de bambou, une seule canne raccordable (`bamboo-x.webp`, et `bamboo-y.webp`, la même tournée d'un quart), le nœud de corde des coins (`knot.webp`), les trois grandes feuilles (monstera, palmier, bananier) et l'héliconia, la demi-noix de coco et sa paille, la mangue, le citron vert, l'hibiscus, la pancarte de bois vierge.
 - `backs/foliage.webp` : le dos aux feuilles de monstera.
 - `tiles/jungle.webp` : la vignette de la Jungle dans le panneau du décor.
 

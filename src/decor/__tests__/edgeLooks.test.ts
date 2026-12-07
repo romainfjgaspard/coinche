@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EDGES } from '../catalog'
-import { DRAWN_EDGES, EDGE_LOOKS, type Run } from '../edgeLooks'
+import { DRAWN_EDGES, EDGE_LOOKS, type Run, phoneFeltCorner } from '../edgeLooks'
 import { JUNGLE_BAMBOO, RAIL_PICTURES } from '../pictures'
 
 /** The layers of a CSS list: its commas outside any parentheses, plus one. */
@@ -117,5 +117,14 @@ describe('edge looks', () => {
     expect(look.layers('x')).toContain('data:image/svg+xml')
     expect(look.frame?.image).toBe('url("/decor/edges/brass.webp")')
     expect(look.lip).toBe(EDGE_LOOKS.walnut.lip)
+  })
+})
+
+describe('phoneFeltCorner', () => {
+  it('rounds the felt inside a rail, and squares it where the rail is tied at the corners', () => {
+    expect(phoneFeltCorner('walnut')).toBe(12)
+    expect(phoneFeltCorner('brass')).toBe(12)
+    expect(phoneFeltCorner(null)).toBe(12)
+    expect(phoneFeltCorner('bamboo')).toBe(0)
   })
 })

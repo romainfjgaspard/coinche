@@ -9,15 +9,11 @@ import {
   leafLayout,
   milkSurface,
   JUNGLE_TABLE,
-  PARROT_FEET,
-  parrotLandings,
-  parrotPerch,
   repainted,
   signLines,
 } from '../jungle'
 import type { Margin, TableFacts } from '../tableScene'
 import { pcRail } from '../ambiances/kit'
-import { JUNGLE_BAMBOO } from '../pictures'
 
 /** Me and my partner against the two on my sides; the left one takes 80, coinched. */
 const facts: TableFacts = {
@@ -124,56 +120,12 @@ describe('milkSurface', () => {
   })
 })
 
-describe('parrotLandings', () => {
-  it('keeps the parrot on its perch while the game goes on', () => {
-    expect(parrotLandings(facts)).toEqual([])
-    expect(parrotLandings({ ...facts, phase: 'scoring', dealWinner: 1 })).toEqual([])
-  })
-
-  it('lands it in front of the winners at the end of the game, mine first', () => {
-    expect(parrotLandings({ ...facts, phase: 'finished', winners: [0] })).toEqual(['me', 'top'])
-    expect(parrotLandings({ ...facts, phase: 'finished', winners: [1] })).toEqual(['left', 'right'])
-    expect(parrotLandings({ ...enculette, phase: 'finished', winners: [2] })).toEqual(['right'])
-  })
-})
-
 describe('the Jungle table', () => {
   it("has a square table in a cane rail as thick as the Poker's padding, its stitching clear of it", () => {
     expect(JUNGLE_TABLE.corner).toBe(0)
     const rail = pcRail(16, 1, JUNGLE_TABLE)
     expect(rail).toEqual({ outward: 8, inward: 12, thickness: 36 })
     expect(JUNGLE_TABLE.stitch).toBeGreaterThan(rail.inward + 4)
-  })
-})
-
-describe('parrotPerch', () => {
-  const rail = pcRail(16, 1, JUNGLE_TABLE)
-  const perch = parrotPerch(16, rail, 120)
-
-  it('perches the parrot on the right cane, its feet on the foot of the knot of the top right corner', () => {
-    expect(perch.height).toBe(180)
-    // The cane's middle, from the cloth's right edge: 16 + 8 out, 36 thick.
-    const centre = -perch.right - perch.width / 2
-    expect(centre).toBe(16 + 8 - 18)
-    const feet = perch.top + PARROT_FEET * perch.height
-    const knotFoot = -(16 + 8) + (JUNGLE_BAMBOO.knot.top + JUNGLE_BAMBOO.knot.height) * 36
-    expect(feet).toBeCloseTo(knotFoot, 5)
-  })
-
-  it('makes it smaller when its tail would reach what stands under it', () => {
-    const roomy = parrotPerch(16, rail, 120, 1000)
-    expect(roomy).toEqual(perch)
-    const tight = parrotPerch(16, rail, 120, perch.top + perch.height - 30)
-    expect(tight.width).toBeLessThan(120)
-    expect(tight.top + tight.height).toBeCloseTo(perch.top + perch.height - 30, 5)
-    // Its feet stay where they were.
-    expect(tight.top + PARROT_FEET * tight.height).toBeCloseTo(perch.top + PARROT_FEET * perch.height, 5)
-  })
-
-  it('grows with the layout', () => {
-    const big = parrotPerch(16 * 1.5, pcRail(16 * 1.5, 1.5, JUNGLE_TABLE), 180)
-    expect(big.right).toBeCloseTo(perch.right * 1.5, 5)
-    expect(big.top).toBeCloseTo(perch.top * 1.5, 5)
   })
 })
 

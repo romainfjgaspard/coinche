@@ -1,9 +1,8 @@
 /**
  * What lives on the Jungle's table (docs/DECOR.md): a coconut in front of each player,
  * its milk going down at every deal, emptied at once by the taker who falls, fresh ones
- * brought to the losers at the end of the game; a parrot perched on the edge, landing in
- * front of the winners; the score painted on a sign, its figures painted again when they
- * change; the leaves leaning in from the edges of the screen; the light coming through
+ * brought to the losers at the end of the game; the score painted on a sign, its figures
+ * painted again when they change; the leaves leaning in from the edges of the screen; the light coming through
  * them. Pure: the drawing is `ambiances/jungle/`. Nothing here moves while a card is
  * played: the levels change with the deal and its count only.
  */
@@ -17,7 +16,6 @@ import {
   sideOfSeat,
 } from './tableScene'
 import type { AmbianceTable } from './ambiances/kit'
-import { JUNGLE_BAMBOO } from './pictures'
 
 /**
  * The Jungle's PC table: square, its rail a cane of bamboo as thick as the Poker's padding
@@ -29,31 +27,6 @@ export const JUNGLE_TABLE: AmbianceTable = {
   blockInset: 0,
   rail: { outward: 8, inward: 12 },
   stitch: 18,
-}
-
-/** The parrot's pictures: its feet at this fraction of their height. */
-export const PARROT_FEET = 0.47
-
-/**
- * Where the parrot perches on the PC's rail while the game goes on, as on ChatGPT's style
- * board: on the right cane, its feet on the foot of the knot of the top right corner, where
- * no leaf, fruit nor text goes; `width` wide, half as high again, narrower if its tail would
- * reach `floor` (the top of what stands under it, the coconut on the right). From the
- * cloth's right edge (`right`, as in CSS) and its top, given today's rim and the rail
- * (`pcRail`).
- */
-export function parrotPerch(
-  rim: number,
-  rail: { outward: number; thickness: number },
-  wished: number,
-  floor = Infinity,
-): { right: number; top: number; width: number; height: number } {
-  const centre = rim + rail.outward - rail.thickness / 2
-  const outer = -(rim + rail.outward)
-  const feet = outer + (JUNGLE_BAMBOO.knot.top + JUNGLE_BAMBOO.knot.height) * rail.thickness
-  const width = Math.min(wished, (floor - feet) / ((1 - PARROT_FEET) * 1.5))
-  const height = width * 1.5
-  return { right: -centre - width / 2, top: feet - PARROT_FEET * height, width, height }
 }
 
 /** The last sip, left in the coconut however long the game. */
@@ -103,16 +76,6 @@ export function milkSurface(level: number): { radius: number; depth: number } {
   const l = Math.min(1, Math.max(0, level))
   const depth = 1 - l
   return { radius: Math.sqrt(1 - depth * depth), depth }
-}
-
-/**
- * Where the parrot lands at the end of the game: in front of the winners, mine first (each
- * seat of the winning side, around the table from mine); empty while the game goes on,
- * when it stays on its perch.
- */
-export function parrotLandings(facts: TableFacts): Seat[] {
-  if (facts.phase !== 'finished') return []
-  return facts.seats.filter((s) => facts.winners.includes(sideOfSeat(facts, s.seat))).map((s) => s.seat)
 }
 
 /** A line of the painted sign. */

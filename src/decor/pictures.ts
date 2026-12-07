@@ -116,15 +116,12 @@ export const FOYER_WOOD_TILE = 600
 
 /**
  * The Jungle's objects, each on a transparent ground: the empty coconut (the app draws its
- * milk) and its straw; the parrot at rest and crying, wings open, framed alike on the same
- * perch; the fruits; the blank sign (the app paints the score); the three leaves leaning
- * in from the edges, their stem at the bottom.
+ * milk) and its straw; the fruits; the blank sign (the app paints the score); the three
+ * leaves and the heliconia leaning in from the edges, their stem at the bottom.
  */
 export const JUNGLE_PICTURES = {
   coconut: 'decor/jungle/coconut.webp',
   straw: 'decor/jungle/straw.webp',
-  parrotRest: 'decor/jungle/parrot-rest.webp',
-  parrotWings: 'decor/jungle/parrot-wings.webp',
   mango: 'decor/jungle/mango.webp',
   lime: 'decor/jungle/lime.webp',
   hibiscus: 'decor/jungle/hibiscus.webp',

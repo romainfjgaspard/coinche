@@ -191,3 +191,11 @@ export const EDGE_LOOKS: Readonly<Record<DrawnEdgeId, EdgeLook>> = {
   },
   bamboo: BAMBOO,
 }
+
+/**
+ * The rounding of the phone's felt inside its rail, in pixels: none where the rail is tied
+ * at the corners (its knots lie on square corners), soft inside any other.
+ */
+export function phoneFeltCorner(edge: DrawnEdgeId | null): number {
+  return edge && EDGE_LOOKS[edge].knot ? 0 : 12
+}

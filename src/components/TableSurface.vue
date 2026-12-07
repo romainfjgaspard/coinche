@@ -30,7 +30,7 @@
 import { computed, ref, watch } from 'vue'
 import { pcRail } from '../decor/ambiances/kit'
 import type { EdgeId, FeltId, ShownEdgeId } from '../decor/catalog'
-import type { DrawnEdgeId } from '../decor/edgeLooks'
+import { type DrawnEdgeId, phoneFeltCorner } from '../decor/edgeLooks'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
 import { asset } from '../decor/pictures'
 import type { AmbianceScene } from '../decor/tableScene'
@@ -95,7 +95,7 @@ const bare = computed(() => edge.value === 'none')
 const pc = computed(() => pcRail(L.value.rim, L.value.u, rail.value ? table.value : undefined))
 /** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */
 const PHONE_RIM = 12
-const PHONE_FELT_CORNER = 12
+const phoneCorner = computed(() => phoneFeltCorner(rail.value))
 const LOBBY_RIM = 7
 /** A corner thumbnail: its rail, rounded like the PC table's (44 u outside a 16 u rail). */
 const cornerRim = computed(() => props.rim ?? 7)
@@ -204,7 +204,7 @@ const phoneCloth = computed(() => ({
   ...(rail.value
     ? {
         border: 'var(--rim) solid transparent',
-        borderRadius: `calc(var(--rim) + ${PHONE_FELT_CORNER}px)`,
+        borderRadius: `calc(var(--rim) + ${phoneCorner.value}px)`,
         backgroundClip: 'padding-box',
         backgroundOrigin: 'border-box',
       }
@@ -233,8 +233,8 @@ const lobbyCloth = computed(() => ({
       class="inset-0"
       :edge="rail"
       radius="0"
-      :inner-radius="`${PHONE_FELT_CORNER}px`"
-      :miter="`calc(var(--rim) + ${PHONE_FELT_CORNER}px)`"
+      :inner-radius="`${phoneCorner}px`"
+      :miter="`calc(var(--rim) + ${phoneCorner}px)`"
       knots
     />
     <div class="absolute inset-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]" :style="phoneCloth"></div>

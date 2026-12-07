@@ -15,5 +15,4 @@ Chaque fichier est coupé dans l'aperçu MP3 de son enregistrement, mis en mono,
 | `neon-hit.mp3` | le poing, et un bip de borne d'arcade | le poing ci-dessus, et « Retro, Hit.wav », LilMati, [523769](https://freesound.org/people/LilMati/sounds/523769/) (en entier) | CC0 |
 | `neon-loop.mp3` | une salle d'arcade, bornes et bips | « Arcade Ambience 2 », maxstcroix, [343150](https://freesound.org/people/maxstcroix/sounds/343150/) (de 90 s à 108 s) | CC0 |
 | `neon-life.mp3` | la vie perdue du monstre de l'Arcade | « 8-Bit Lose Life », Qvantor, [878326](https://freesound.org/people/Qvantor/sounds/878326/) (en entier) | CC0 |
-| `jungle-hit.mp3` | le poing, puis le cri du perroquet 60 ms après | le poing ci-dessus, et « Parrots - Blue-and-Gold Macaw, Squawk », TheKingOfGeeks360, [879960](https://freesound.org/people/TheKingOfGeeks360/sounds/879960/) (en entier) | CC0 |
 | `jungle-loop.mp3` | une forêt tropicale, insectes et oiseaux | « Peruvian Amazon Jungle Sounds », edfrederick, [871475](https://freesound.org/people/edfrederick/sounds/871475/) (de 34 s à 52 s) | CC0 |

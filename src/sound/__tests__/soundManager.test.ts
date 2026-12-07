@@ -127,8 +127,8 @@ describe('SOUNDS', () => {
     expect(SOUNDS.grandma).toBeUndefined()
   })
 
-  it("gives the Jungle its forest loop, and the parrot's cry in its strike", () => {
-    expect(SOUNDS.jungle).toEqual({ hit: 'jungle-hit.mp3', loop: 'jungle-loop.mp3' })
+  it('gives the Jungle its forest loop, and the fist alone for its strike', () => {
+    expect(SOUNDS.jungle).toEqual({ hit: SOUNDS.classic?.hit, loop: 'jungle-loop.mp3' })
   })
 })
 

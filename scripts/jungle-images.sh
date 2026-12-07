@@ -61,13 +61,6 @@ ff -i "$SRC/Demi-noix de coco détaillée.png" -vf "crop=1080:1080:81:106,scale=
 ff -i "$SRC/Paille en papier rayée verte et blanche.png" -vf "crop=1190:1196:36:40,scale=192:-2:flags=lanczos" \
   $(alpha) $(webp 82) "$OUT/jungle/straw.webp"
 
-# The parrot at rest and crying, wings open, without a perch: the same frame, laid one on
-# the other, its feet at the same place.
-ff -i "$SRC/Ara écarlate coloré en gros plan.png" -vf "scale=240:360:flags=lanczos" \
-  $(alpha) $(webp 82) "$OUT/jungle/parrot-rest.webp"
-ff -i "$SRC/Ara rouge aux ailes déployées.png" -vf "scale=240:360:flags=lanczos" \
-  $(alpha) $(webp 82) "$OUT/jungle/parrot-wings.webp"
-
 # The fruits, three pieces of one picture: the mango, the two halves of the lime, the
 # hibiscus.
 fruits="$SRC/Mangue, citrons verts et hibiscus tropical.png"
