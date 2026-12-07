@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { type BiddingEntry, type BiddingState, apply, newBidding } from '../../game/bidding'
 import type { PlayerId, Seating } from '../../game/players'
 import { RULES } from '../../game/rules'
-import { CHIP_VALUES, chipStacks, potPiles, stakeOf } from '../poker'
+import { pcRail } from '../ambiances/kit'
+import { CHIP_VALUES, POKER_TABLE, chipStacks, potPiles, stakeOf } from '../poker'
 
 describe('chipStacks', () => {
   it('uses chips of 500, 100, 50 and 10, the largest first', () => {
@@ -90,5 +91,29 @@ describe('stakeOf', () => {
 
   it('lays nothing when everyone passes', () => {
     expect(stakeOf(speak([pass('romain'), pass('benel'), pass('viv'), pass('roux')]))).toBeNull()
+  })
+})
+
+describe('POKER_TABLE', () => {
+  it('pads its rail, outwards into the room and inwards over the felt, its line kept clear of it', () => {
+    expect(POKER_TABLE).toMatchObject({
+      corner: 160,
+      blockInset: 100,
+      line: 20,
+      rail: { outward: 8, inward: 12 },
+    })
+    expect(POKER_TABLE.line! - POKER_TABLE.rail!.inward).toBeGreaterThanOrEqual(6)
+  })
+})
+
+describe('pcRail', () => {
+  it('thickens the rail of a padded table by its padding, at the layout scale', () => {
+    expect(pcRail(16, 1, POKER_TABLE)).toEqual({ outward: 8, inward: 12, thickness: 36 })
+    expect(pcRail(24, 1.5, POKER_TABLE)).toEqual({ outward: 12, inward: 18, thickness: 54 })
+  })
+
+  it("keeps today's rail elsewhere", () => {
+    expect(pcRail(16, 1, undefined)).toEqual({ outward: 0, inward: 0, thickness: 16 })
+    expect(pcRail(16, 1, { corner: 0, blockInset: 0 })).toEqual({ outward: 0, inward: 0, thickness: 16 })
   })
 })

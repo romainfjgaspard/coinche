@@ -16,7 +16,8 @@
  * (`--rim`). The rail never moves the felt: the cloth, its prints and everything laid on
  * it keep their place whatever the edge, and without one (`none`) the cloth runs to the
  * table's end. An ambiance without a felt lays its own surface in today's plain rim, and
- * may reshape the PC table (the casino's rounded table, its printed line); its objects
+ * may reshape the PC table (the casino's rounded table, its printed line, its padded rail,
+ * thicker than the others, over the cloth's border but clear of the line); its objects
  * stand in the free places of the table's layout, given by the table with the facts of
  * the game (`scene`).
  *
@@ -27,6 +28,7 @@
  * Without motion (`prefers-reduced-motion`), nothing jolts.
  */
 import { computed, ref, watch } from 'vue'
+import { pcRail } from '../decor/ambiances/kit'
 import type { EdgeId, FeltId, ShownEdgeId } from '../decor/catalog'
 import type { DrawnEdgeId } from '../decor/edgeLooks'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
@@ -85,6 +87,8 @@ const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'port
 const edge = computed<ShownEdgeId | null>(() => props.edge ?? decor.shown.edge)
 const rail = computed<DrawnEdgeId | null>(() => (edge.value && edge.value !== 'none' ? edge.value : null))
 const bare = computed(() => edge.value === 'none')
+/** The PC's rail: today's, or a padded table's, thicker (`pcRail`); none to pad without one. */
+const pc = computed(() => pcRail(L.value.rim, L.value.u, rail.value ? table.value : undefined))
 /** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */
 const PHONE_RIM = 12
 const PHONE_FELT_CORNER = 12
@@ -101,11 +105,12 @@ const suitSize = computed(() =>
 )
 /**
  * On the PC, the border of a bar mat runs between the edge and the blocks laid near the
- * corners of the felt (22 to 28 × u in from its edge), rounded like the felt.
+ * corners of the felt (22 to 28 × u in from its edge), rounded like the felt; as far in
+ * from a padded rail.
  */
 const pcEdge = computed(() => ({
-  outer: 7 * L.value.u,
-  inner: 14 * L.value.u,
+  outer: 7 * L.value.u + pc.value.inward,
+  inner: 14 * L.value.u + pc.value.inward,
   radius: feltCorner.value,
 }))
 
@@ -161,7 +166,9 @@ watch(
 /**
  * The PC table: its box and its rail's thickness are today's, whatever the edge, so that
  * the felt and the blocks laid near its corners never move; the rail is painted by
- * `TableEdge` over a transparent border, or the border keeps today's plain rim.
+ * `TableEdge` over a transparent border, or the border keeps today's plain rim. A padded
+ * rail (the Poker's) is painted beyond that border, out into the room and in over the
+ * cloth, which it shrinks.
  */
 const pcTable = computed(() =>
   props.shape === 'pc'
@@ -180,8 +187,8 @@ const pcTable = computed(() =>
 /** The PC's cloth fills the rail's inside, or the whole table without an edge. */
 const pcCloth = computed(() => ({
   ...cloth.value,
-  inset: bare.value ? px(-L.value.rim) : '0',
-  borderRadius: px(bare.value ? corner.value : feltCorner.value),
+  inset: px(bare.value ? -L.value.rim : pc.value.inward),
+  borderRadius: px(bare.value ? corner.value : feltCorner.value - pc.value.inward),
 }))
 
 /**
@@ -269,11 +276,11 @@ const lobbyCloth = computed(() => ({
   >
     <TableEdge
       v-if="rail"
-      :style="{ inset: px(-L.rim) }"
+      :style="{ inset: px(-L.rim - pc.outward), '--rim': px(pc.thickness) }"
       :edge="rail"
-      :radius="px(corner)"
-      :inner-radius="px(feltCorner)"
-      :miter="px(Math.max(corner, L.rim))"
+      :radius="px(corner + pc.outward)"
+      :inner-radius="px(feltCorner - pc.inward)"
+      :miter="px(Math.max(corner + pc.outward, pc.thickness))"
     />
     <div
       class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]"

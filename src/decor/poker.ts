@@ -1,12 +1,26 @@
 /**
- * The poker ambiance's counts (docs/DECOR.md): the score of each side in stacks of chips,
- * and the stake of the deal laid as a pot. Pure: the drawing is `ambiances/poker/`.
+ * The poker ambiance's table and counts (docs/DECOR.md): its rounded table with a padded
+ * rail, the score of each side in stacks of chips, and the stake of the deal laid as a
+ * pot. Pure: the drawing is `ambiances/poker/`.
  *
  * The figure written on a stack is what counts; the chips only show it at a glance.
  */
 import { type BiddingState, highestBid, multiplier, outcome } from '../game/bidding'
 import type { PlayerId } from '../game/players'
 import { RULES } from '../game/rules'
+import type { AmbianceTable } from './ambiances/kit'
+
+/**
+ * The casino's rounded table: its blocks well in from its broad corners, a line printed
+ * inside its rim, and a padded rail more than twice as thick as the others, which keeps
+ * clear of the line and of the names around the table.
+ */
+export const POKER_TABLE: AmbianceTable = {
+  corner: 160,
+  blockInset: 100,
+  line: 20,
+  rail: { outward: 8, inward: 12 },
+}
 
 /** The chips of the table, the largest first. */
 export const CHIP_VALUES = [500, 100, 50, 10] as const

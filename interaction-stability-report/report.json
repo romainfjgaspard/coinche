@@ -1,0 +1,871 @@
+[
+  {
+    "journey": "play-bidding-history",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/play-bidding-history-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Voir les enchères\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/play-bidding-history-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Masquer les enchères\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/play-bidding-history-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "enculette-last-trick",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/enculette-last-trick-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Voir le dernier pli\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/enculette-last-trick-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/enculette-last-trick-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "lobby-blitz-help",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/lobby-blitz-help-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/lobby-blitz-help-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/lobby-blitz-help-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "poker-play-bidding-history",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/poker-play-bidding-history-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Voir les enchères\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-play-bidding-history-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Masquer les enchères\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-play-bidding-history-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "poker-enculette-last-trick",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/poker-enculette-last-trick-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Voir le dernier pli\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-enculette-last-trick-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-enculette-last-trick-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "poker-lobby-blitz-help",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/poker-lobby-blitz-help-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-lobby-blitz-help-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-lobby-blitz-help-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "foyer-play-bidding-history",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/foyer-play-bidding-history-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Voir les enchères\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-play-bidding-history-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Masquer les enchères\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-play-bidding-history-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "foyer-enculette-last-trick",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/foyer-enculette-last-trick-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Voir le dernier pli\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-enculette-last-trick-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-enculette-last-trick-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "foyer-lobby-blitz-help",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/foyer-lobby-blitz-help-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-lobby-blitz-help-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Qu'est-ce que le blitz ?\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-lobby-blitz-help-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "coinche-strike",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/coinche-strike-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Coinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/coinche-strike-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Surcoinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/coinche-strike-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "poker-coinche-strike",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/poker-coinche-strike-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Coinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-coinche-strike-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Surcoinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/poker-coinche-strike-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "foyer-coinche-strike",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/foyer-coinche-strike-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Coinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-coinche-strike-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Surcoinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/foyer-coinche-strike-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "decor-panel-felt-back",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/decor-panel-felt-back-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click [data-decor-open]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-01.png"
+      },
+      {
+        "label": "click [data-decor-felt=\"burgundy\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-02.png"
+      },
+      {
+        "label": "click [data-decor-edge=\"black-leather\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-03.png"
+      },
+      {
+        "label": "click [data-decor-edge=\"none\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0.0042,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-04.png"
+      },
+      {
+        "label": "click [data-decor-deck=\"presidentiel\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-05.png"
+      },
+      {
+        "label": "click [data-decor-deck=\"canopee\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-06.png"
+      },
+      {
+        "label": "click [data-decor-back=\"canopee\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-07.png"
+      },
+      {
+        "label": "click [data-decor-back=\"blue-lattice\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-08.png"
+      },
+      {
+        "label": "click [data-decor-felt=\"bar-blue\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-09.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-felt-back-1920x1080-10.png"
+      }
+    ]
+  },
+  {
+    "journey": "decor-panel-ambiance",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/decor-panel-ambiance-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click [data-decor-open]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-ambiance-1920x1080-01.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"foyer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-ambiance-1920x1080-02.png"
+      },
+      {
+        "label": "click [data-decor-back=\"art-deco\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-ambiance-1920x1080-03.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"classic\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-ambiance-1920x1080-04.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-ambiance-1920x1080-05.png"
+      }
+    ]
+  },
+  {
+    "journey": "decor-panel-lobby",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/decor-panel-lobby-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click [data-decor-open]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-lobby-1920x1080-01.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"poker\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-lobby-1920x1080-02.png"
+      },
+      {
+        "label": "click [data-decor-felt=\"midnight\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-lobby-1920x1080-03.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-lobby-1920x1080-04.png"
+      }
+    ]
+  },
+  {
+    "journey": "decor-panel-enculette",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/decor-panel-enculette-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click [data-decor-open]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-enculette-1920x1080-01.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"foyer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-enculette-1920x1080-02.png"
+      },
+      {
+        "label": "click [data-decor-back=\"red-lattice\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-enculette-1920x1080-03.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-enculette-1920x1080-04.png"
+      }
+    ]
+  },
+  {
+    "journey": "neon-enculette-last-trick",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/neon-enculette-last-trick-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Voir le dernier pli\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/neon-enculette-last-trick-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/neon-enculette-last-trick-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "neon-coinche-strike",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/neon-coinche-strike-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Coinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/neon-coinche-strike-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Surcoinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0.0001,
+        "screenshot": "interaction-stability-report/neon-coinche-strike-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "decor-panel-arcade",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/decor-panel-arcade-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click [data-decor-open]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-arcade-1920x1080-01.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"neon\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0.0001,
+        "screenshot": "interaction-stability-report/decor-panel-arcade-1920x1080-02.png"
+      },
+      {
+        "label": "click [data-decor-back=\"art-deco\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-arcade-1920x1080-03.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"classic\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0.0007,
+        "screenshot": "interaction-stability-report/decor-panel-arcade-1920x1080-04.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-arcade-1920x1080-05.png"
+      }
+    ]
+  },
+  {
+    "journey": "jungle-enculette-last-trick",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/jungle-enculette-last-trick-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button[aria-label=\"Voir le dernier pli\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/jungle-enculette-last-trick-1920x1080-01.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/jungle-enculette-last-trick-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "jungle-coinche-strike",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/jungle-coinche-strike-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click button:text-is(\"Coinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/jungle-coinche-strike-1920x1080-01.png"
+      },
+      {
+        "label": "click button:text-is(\"Surcoinche !\")",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/jungle-coinche-strike-1920x1080-02.png"
+      }
+    ]
+  },
+  {
+    "journey": "decor-panel-jungle",
+    "viewport": "1920x1080",
+    "video": "interaction-stability-report/decor-panel-jungle-1920x1080.webm",
+    "steps": [
+      {
+        "label": "click [data-decor-open]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-jungle-1920x1080-01.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"jungle\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0.0006,
+        "screenshot": "interaction-stability-report/decor-panel-jungle-1920x1080-02.png"
+      },
+      {
+        "label": "click [data-decor-back=\"art-deco\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-jungle-1920x1080-03.png"
+      },
+      {
+        "label": "click [data-decor-ambiance=\"classic\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0.0007,
+        "screenshot": "interaction-stability-report/decor-panel-jungle-1920x1080-04.png"
+      },
+      {
+        "label": "click button[aria-label=\"Fermer\"]",
+        "failures": [],
+        "notes": [],
+        "scroll": [
+          0,
+          0
+        ],
+        "shift": 0,
+        "screenshot": "interaction-stability-report/decor-panel-jungle-1920x1080-05.png"
+      }
+    ]
+  }
+]
