@@ -50,6 +50,7 @@ const CLIPS = keep(
     'neon-surcoinche',
     'neon-next-deal',
     'neon-fall',
+    'neon-gather',
     'neon-game-end',
     'neon-enculette-game-end',
     'jungle-coinche',

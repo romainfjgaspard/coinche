@@ -5,7 +5,8 @@
  * its own layout; the objects only draw. Pure.
  */
 import type { BiddingState } from '../game/bidding'
-import { type PlayerId, type Seating, seatOf } from '../game/players'
+import type { GameEvent } from '../game/events'
+import { type PlayerId, type Seating, seatOf, teamOfPlayer } from '../game/players'
 import { initialsOf } from './arcade'
 import { stakeOf } from './poker'
 
@@ -38,6 +39,13 @@ export interface TableSpots {
   pot: Box | null
   /** Other free places, the roomiest first (an ashtray, a slate). */
   free: Box[]
+  /**
+   * Beside each player's place, on the PC, a second free place for what keeps their
+   * object company (the Arcade's monster by its coin slot); none on the phone.
+   */
+  beside: Partial<Record<Seat, Box>>
+  /** The box of each pile of tricks, whole deal's worth, where a gathered trick lands. */
+  piles: Partial<Record<Seat, Box>>
   /**
    * Free places at the edges of the screen, where something may lean in from off it (the
    * Jungle's leaves): each touches the screen's corner or side it leans in from.
@@ -95,8 +103,24 @@ export interface TableFacts {
   dealWinner: number | null
   /** Once the game is over, the sides (indexes in `sides`) that won it. */
   winners: number[]
-  /** The deals of the game whose taker fell, so far: none at the enculette. */
-  falls: number
+  /** The deals of the game whose taker fell so far, by side (index in `sides`): none at the enculette. */
+  falls: number[]
+  /** The trick last gathered in the deal, once one is. */
+  gathered: Gathered | null
+}
+
+/** A trick gathered onto a pile, as the table watching it learns of it. */
+export interface Gathered {
+  /** The tricks gathered in the deal so far, this one included: it grows by one at each. */
+  count: number
+  dealNumber: number
+  /** The seat of the pile it went onto, and the side (index in `sides`) it scores for. */
+  seat: Seat
+  side: number
+  /** What it is worth: its cards, ten more for the last trick of the deal. */
+  points: number
+  /** The side whose belote it completes (it holds the rebelote), or null. */
+  belote: number | null
 }
 
 /** What a surface hands to its ambiance's objects. */
@@ -118,8 +142,10 @@ export function coincheFacts(input: {
   dealScores: [number, number] | null
   /** The team that won the game, once it is over. */
   winner: 0 | 1 | null
-  /** The deals of the game whose taker fell, so far. */
-  falls?: number
+  /** The deals of the game whose taker fell so far, by team (`fallsByTeam`). */
+  falls?: [number, number]
+  /** The trick last gathered in the deal: the team it scores for, that of a belote it completes. */
+  gathered?: { count: number; seat: Seat; team: number; points: number; beloteTeam: number | null } | null
   /** The players' names; a player without one is signed by their id. */
   names?: Readonly<Partial<Record<PlayerId, string>>>
 }): TableFacts {
@@ -131,6 +157,9 @@ export function coincheFacts(input: {
   const sign = (...players: PlayerId[]) => players.map((p) => initialsOf(input.names?.[p] ?? p)).join(' ')
   const stake = input.bidding && input.phase !== 'lobby' ? stakeOf(input.bidding) : null
   const scored = input.dealScores
+  const sideOfTeam = (team: number) => (team === myTeam ? 0 : 1)
+  const falls = input.falls ?? [0, 0]
+  const g = input.gathered
   return {
     players: 4,
     phase: input.phase,
@@ -149,7 +178,17 @@ export function coincheFacts(input: {
     stake: stake && { value: stake.value, multiplier: stake.multiplier, taker: seatOfPlayer(stake.taker) },
     dealWinner: !scored ? null : scored[myTeam] > 0 ? 0 : scored[1 - myTeam] > 0 ? 1 : null,
     winners: input.phase === 'finished' && input.winner !== null ? [input.winner === myTeam ? 0 : 1] : [],
-    falls: input.falls ?? 0,
+    falls: [falls[myTeam], falls[1 - myTeam]],
+    gathered: g
+      ? {
+          count: g.count,
+          dealNumber: input.dealNumber,
+          seat: g.seat,
+          side: sideOfTeam(g.team),
+          points: g.points,
+          belote: g.beloteTeam === null ? null : sideOfTeam(g.beloteTeam),
+        }
+      : null,
   }
 }
 
@@ -162,6 +201,8 @@ export function enculetteFacts(input: {
   names: Record<PlayerId, string>
   /** The players who won the game, once it is over. */
   winners: readonly PlayerId[]
+  /** The trick last gathered in the deal: who took it, what it is worth. */
+  gathered?: { count: number; winner: PlayerId; points: number } | null
 }): TableFacts {
   const mine = input.seating.indexOf(input.me)
   const order: { seat: Seat; index: number }[] = (['me', 'left', 'right'] as const).map((seat, i) => ({
@@ -184,8 +225,54 @@ export function enculetteFacts(input: {
       input.phase === 'finished'
         ? order.flatMap(({ index }, side) => (input.winners.includes(input.seating[index]) ? [side] : []))
         : [],
-    falls: 0,
+    falls: [0, 0, 0],
+    gathered: gatheredAt(input.gathered ?? null),
   }
+
+  function gatheredAt(g: { count: number; winner: PlayerId; points: number } | null): Gathered | null {
+    const side = g ? order.findIndex(({ index }) => input.seating[index] === g.winner) : -1
+    return g && side >= 0
+      ? {
+          count: g.count,
+          dealNumber: input.dealNumber,
+          seat: order[side].seat,
+          side,
+          points: g.points,
+          belote: null,
+        }
+      : null
+  }
+}
+
+/** The deals of the game whose taker fell, by team: each `deal_done` down counts against the last taker's. */
+export function fallsByTeam(events: readonly GameEvent[], seating: Seating): [number, number] {
+  const falls: [number, number] = [0, 0]
+  let taker: PlayerId | null = null
+  for (const e of events) {
+    if (e.type === 'contract_set') taker = e.taker
+    if (e.type === 'deal_done') {
+      if (e.status === 'down' && taker) falls[teamOfPlayer(taker, seating)] += 1
+      taker = null
+    }
+  }
+  return falls
+}
+
+/**
+ * Whether the last of these tricks holds the rebelote: the second of the declarer's king
+ * and queen of trumps, the one that wins the belote's points.
+ */
+export function beloteCompleted(
+  tricks: readonly { plays: readonly { player: PlayerId; card: string }[] }[],
+  trump: string | null,
+  declarer: PlayerId | null,
+): boolean {
+  if (!trump || !declarer || tricks.length === 0) return false
+  const pair = new Set([`K${trump}`, `Q${trump}`])
+  const halves = (t: (typeof tricks)[number]) =>
+    t.plays.filter((p) => p.player === declarer && pair.has(p.card)).length
+  const before = tricks.slice(0, -1).reduce((n, t) => n + halves(t), 0)
+  return before < 2 && before + halves(tricks.at(-1)!) === 2
 }
 
 /** The side of a seat: me and my partner against the two on my sides; each player at the enculette. */

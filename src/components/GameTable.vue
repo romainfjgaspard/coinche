@@ -283,6 +283,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
       free: [box(rightColLeft, underPiles, W - 6 - rightColLeft - rightGlassW - 6, namesTop - underPiles)],
       // A phone leaves no margin worth leaning anything in from.
       margins: [],
+      beside: {},
+      piles: Object.fromEntries(spots.map((s) => [s, box(piled[s].x, piled[s].y, pileBox.w, pileBox.h)])),
       seats: {
         top: box(W / 2 - 64 - 6 - glass.w, 60, glass.w, partnerGlassH),
         left: box(

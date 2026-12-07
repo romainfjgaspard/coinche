@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   COINS_AT_START,
   MAX_LIVES,
+  arcadePixel,
+  coinText,
   coinsLeft,
+  gatherSeen,
+  hopFrames,
+  pixelPath,
+  insideFrame,
+  pairOnGrid,
+  placeOnGrid,
+  risingLines,
+  snap,
   comboOf,
   initialsOf,
   livesLeft,
@@ -115,5 +125,183 @@ describe('starField', () => {
       expect([1, 2]).toContain(s.size)
     }
     expect(new Set(stars.map((s) => s.x)).size).toBe(40)
+  })
+})
+
+describe('arcadePixel', () => {
+  it('makes a pixel of 3 screen pixels on a PC in 1920, 2 on a phone', () => {
+    expect(arcadePixel('pc', 1)).toBe(3)
+    expect(arcadePixel('phone', 1)).toBe(2)
+    expect(arcadePixel('lobby', 1)).toBe(2)
+  })
+
+  it('follows the size of the screen in whole pixels, never under 2', () => {
+    expect(arcadePixel('pc', 4 / 3)).toBe(4)
+    expect(arcadePixel('pc', 0.8)).toBe(2)
+    expect(arcadePixel('pc', 0.5)).toBe(2)
+    for (const u of [0.6, 0.71, 0.9, 1.1, 1.5, 2]) expect(Number.isInteger(arcadePixel('pc', u))).toBe(true)
+  })
+})
+
+describe('snap', () => {
+  it('puts a length on the grid of the pixel, the nearest whole number of pixels', () => {
+    expect(snap(10, 3)).toBe(9)
+    expect(snap(11, 3)).toBe(12)
+    expect(snap(-4, 2)).toBe(-4)
+  })
+})
+
+describe('coinText', () => {
+  it('writes the credits left on two figures after a times sign', () => {
+    expect(coinText(7)).toBe('×07')
+    expect(coinText(10)).toBe('×10')
+  })
+})
+
+describe('risingLines', () => {
+  const sides = [{ tone: 'us' as const }, { tone: 'them' as const }]
+  const trick = { count: 3, dealNumber: 2, seat: 'left' as const, side: 1, points: 25, belote: null }
+
+  it("raises what the trick is worth over its pile, in its side's colour", () => {
+    expect(risingLines(trick, sides)).toEqual([{ text: '+25', tone: 'them' }])
+  })
+
+  it('says a trick of no points for what it is', () => {
+    expect(risingLines({ ...trick, points: 0 }, sides)).toEqual([{ text: '+0', tone: 'them' }])
+  })
+
+  it('adds BELOTE ! in the colour of the side whose belote the trick completes', () => {
+    expect(risingLines({ ...trick, belote: 0 }, sides)).toEqual([
+      { text: '+25', tone: 'them' },
+      { text: 'BELOTE !', tone: 'us' },
+    ])
+  })
+})
+
+describe('gatherSeen', () => {
+  const at = (count: number, dealNumber = 4) => ({ count, dealNumber })
+
+  it('sees a trick gathered under the eyes of the player, the first of a deal too', () => {
+    expect(gatherSeen(at(2), at(3))).toBe(true)
+    expect(gatherSeen(null, at(1))).toBe(true)
+    expect(gatherSeen(at(8), at(1, 5))).toBe(true)
+  })
+
+  it('sees nothing new in the same trick, nor when a deal starts without one', () => {
+    expect(gatherSeen(at(3), at(3))).toBe(false)
+    expect(gatherSeen(at(3), null)).toBe(false)
+  })
+})
+
+describe('pixelPath', () => {
+  const shifts = (frames: Keyframe[]) =>
+    frames.map((f) =>
+      String(f.transform)
+        .match(/-?\d+(\.\d+)?/g)!
+        .map(Number),
+    )
+
+  it('goes through its points in whole pixels of the grid', () => {
+    const frames = pixelPath(
+      [
+        [0, 0],
+        [0, -6],
+        [-5, -6],
+        [-5, 2],
+      ],
+      3,
+    )
+    expect(shifts(frames)).toEqual([
+      [0, 0],
+      [0, -18],
+      [-15, -18],
+      [-15, 6],
+    ])
+  })
+
+  it('moves one pixel at a time: as many steps as pixels on each leg', () => {
+    const frames = pixelPath(
+      [
+        [0, 0],
+        [0, -6],
+        [-5, -6],
+      ],
+      3,
+    )
+    expect(frames.map((f) => f.easing)).toEqual(['steps(6, end)', 'steps(5, end)', undefined])
+  })
+
+  it('times each leg by its length', () => {
+    const frames = pixelPath(
+      [
+        [0, 0],
+        [0, -6],
+        [-2, -6],
+      ],
+      2,
+    )
+    expect(frames.map((f) => f.offset)).toEqual([0, 0.75, 1])
+  })
+})
+
+describe('hopFrames', () => {
+  it('goes up and comes down by whole pixels', () => {
+    const frames = hopFrames(4, 3)
+    expect(frames[1].transform).toBe('translate(0px, -12px)')
+    expect(frames.at(-1)!.transform).toBe('translate(0px, 0px)')
+    expect(frames[0].easing).toBe('steps(4, end)')
+  })
+})
+
+describe('placeOnGrid', () => {
+  it('centres a sprite in a free place, on the grid of the pixel', () => {
+    expect(placeOnGrid({ x: 10, y: 20, w: 72, h: 115 }, 16, 18, 3)).toEqual({ x: 21, y: 51 })
+  })
+
+  it('keeps it inside its place, the grid notwithstanding', () => {
+    const at = placeOnGrid({ x: 1, y: 1, w: 52, h: 58 }, 16, 18, 3)!
+    expect(at.x).toBeGreaterThanOrEqual(1)
+    expect(at.x + 48).toBeLessThanOrEqual(53)
+    expect(at.x % 3).toBe(0)
+    expect(at.y % 3).toBe(0)
+  })
+
+  it('lays nothing where it does not fit, nor in a place out of the surface', () => {
+    expect(placeOnGrid({ x: 0, y: 0, w: 40, h: 100 }, 16, 18, 3)).toBeNull()
+    expect(placeOnGrid({ x: -4, y: 0, w: 400, h: 100 }, 16, 18, 3)).toBeNull()
+    expect(placeOnGrid({ x: 1, y: 0, w: 48, h: 100 }, 16, 18, 3)).toBeNull()
+  })
+})
+
+describe('insideFrame', () => {
+  it('cuts a place down to the inside of the neon frame', () => {
+    expect(insideFrame({ x: 4, y: 600, w: 380, h: 60 }, { w: 390, h: 788 }, 20)).toEqual({
+      x: 20,
+      y: 600,
+      w: 350,
+      h: 60,
+    })
+  })
+
+  it('leaves a place well inside as it is, and an empty one where nothing is left', () => {
+    expect(insideFrame({ x: 40, y: 40, w: 10, h: 10 }, { w: 390, h: 788 }, 20)).toEqual({
+      x: 40,
+      y: 40,
+      w: 10,
+      h: 10,
+    })
+    expect(insideFrame({ x: 0, y: 0, w: 15, h: 15 }, { w: 390, h: 788 }, 20).w).toBe(0)
+  })
+})
+
+describe('pairOnGrid', () => {
+  it('lays two sprites side by side, standing on one line, centred together on the grid', () => {
+    const pair = pairOnGrid({ x: 0, y: 0, w: 120, h: 120 }, { w: 26, h: 34 }, { w: 16, h: 18 }, 1, 2)!
+    expect(pair.first).toEqual({ x: 18, y: 26 })
+    expect(pair.second).toEqual({ x: 18 + 27 * 2, y: 26 + 16 * 2 })
+  })
+
+  it('lays nothing when the two do not fit', () => {
+    expect(pairOnGrid({ x: 0, y: 0, w: 80, h: 120 }, { w: 26, h: 34 }, { w: 16, h: 18 }, 1, 2)).toBeNull()
   })
 })

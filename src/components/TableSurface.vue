@@ -74,6 +74,13 @@ const feltCorner = computed(() => Math.max(0, corner.value - L.value.rim))
 /** The line printed by a reshaped table, or none: the stitching then. */
 const line = computed(() => table.value?.line ?? null)
 /**
+ * A kit that draws its table's frame itself (the Arcade's pixel neon): the table keeps
+ * its line's box, invisible, for the checks, and neither the rim's colour nor the felt's
+ * edging; the frame covers the glass's corners.
+ */
+const frame = computed(() => (props.felt ? undefined : kit.value?.Frame))
+const PHONE_LINE = { x: 9, y: 12 }
+/**
  * The stitching, 12 in from the rail (or as far as a reshaped table says), rounded like the
  * felt (more softly than it by default).
  */
@@ -184,7 +191,7 @@ const pcTable = computed(() =>
         width: px(L.value.felt.w),
         height: px(L.value.felt.h),
         borderRadius: px(corner.value),
-        border: `${L.value.rim}px solid ${edge.value === null ? 'var(--color-rim)' : 'transparent'}`,
+        border: `${L.value.rim}px solid ${edge.value === null && !frame.value ? 'var(--color-rim)' : 'transparent'}`,
       }
     : {},
 )
@@ -192,7 +199,9 @@ const pcTable = computed(() =>
 const pcCloth = computed(() => ({
   ...cloth.value,
   inset: px(bare.value ? -L.value.rim : pc.value.inward),
-  borderRadius: px(bare.value ? corner.value : Math.max(0, feltCorner.value - pc.value.inward)),
+  borderRadius: frame.value
+    ? '0'
+    : px(bare.value ? corner.value : Math.max(0, feltCorner.value - pc.value.inward)),
 }))
 
 /**
@@ -247,17 +256,28 @@ const lobbyCloth = computed(() => ({
         :suit-size="suitSize"
         :medallion="asset(bar.medallion)"
       />
-      <!-- The casino's oval, the arcade's neon: where it was before the rail, or just inside it -->
+      <!-- The casino's oval: where it was before the rail, or just inside it -->
       <div
-        v-if="table && line !== null && !bar"
+        v-if="table && line !== null && !bar && !frame"
         class="pointer-events-none absolute border-2 border-(--ambiance-stitch)"
         :class="{ 'neon-breathe': table.breathes }"
         :style="{
-          inset: rail ? '1px' : '12px 9px',
+          inset: rail ? '1px' : `${PHONE_LINE.y}px ${PHONE_LINE.x}px`,
           borderRadius: table.phoneRadius ?? '46% / 20%',
           ...table.lineStyle,
         }"
       ></div>
+    </div>
+    <div v-if="frame" class="pointer-events-none absolute inset-0">
+      <component
+        :is="frame"
+        shape="phone"
+        :unit="1"
+        :width="L.width"
+        :height="L.height - 56"
+        :line="{ ...PHONE_LINE, radius: parseFloat(table?.phoneRadius ?? '18') }"
+        :strike="strike"
+      />
     </div>
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
       <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" :strike="strike" />
@@ -289,19 +309,38 @@ const lobbyCloth = computed(() => ({
       :knots="!corner"
     />
     <div
-      class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]"
+      class="absolute"
+      :class="
+        frame
+          ? 'shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]'
+          : 'shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]'
+      "
       :style="pcCloth"
     ></div>
+    <component
+      :is="frame"
+      v-if="frame && table && line !== null"
+      shape="pc"
+      :unit="L.u"
+      :width="L.felt.w - 2 * L.rim"
+      :height="L.felt.h - 2 * L.rim"
+      :line="{ x: line * L.u, y: line * L.u, radius: Math.max(0, feltCorner - line * L.u) }"
+      :rim="{ width: L.rim, outer: corner, inner: feltCorner }"
+      :strike="strike"
+    />
     <!-- A printed mat has its own border, in place of the stitching; a reshaped table, its line -->
     <div
       v-if="table && line !== null && !bar"
       data-table-line
-      class="absolute border-2 border-(--ambiance-stitch)"
-      :class="{ 'neon-breathe': table.breathes }"
+      class="absolute border-2"
+      :class="[
+        frame ? 'border-transparent' : 'border-(--ambiance-stitch)',
+        { 'neon-breathe': table.breathes && !frame },
+      ]"
       :style="{
         inset: px(line * L.u),
         borderRadius: px(Math.max(0, feltCorner - line * L.u)),
-        ...table.lineStyle,
+        ...(frame ? {} : table.lineStyle),
       }"
     ></div>
     <div

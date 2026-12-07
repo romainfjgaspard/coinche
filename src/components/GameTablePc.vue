@@ -256,6 +256,30 @@ const ambianceScene = computed<AmbianceScene>(() => {
   /** My side's stacks, at the foot of that corner: the pot takes what is left above them. */
   const stacksTop = fh - 24 * u - 130 * u
   const myStacks = box(edge, stacksTop, bottomLeft.w, 130 * u)
+  const seats = {
+    me: mine,
+    // Between the bidding history and the bidding panel, where a taller glass would touch
+    // the history on a small screen: the glass across the table stands a little smaller.
+    top: box(panelLeft - 70 * u, 2 * u, 60 * u, 88 * u),
+    left: box(16 * u, cy + 30 * u, glass.w, glass.h),
+    // Standing where a smaller glass stood: it grows upwards, clear of the tricks' count.
+    right: box(fw - 16 * u - glass.w, cy + 46 * u - th / 2 - glass.h, glass.w, glass.h),
+  }
+  /**
+   * Beside each place, towards the middle of the table: left of mine, right of the left
+   * one, under my partner's (between the bidding history and the bidding panel), left of
+   * the right one.
+   */
+  const companion = { w: 84 * u, h: 110 * u }
+  /** Right of the bidding history (300 wide, at the scale of the blocks): my partner's companion stops there. */
+  const afterHistory = edge + 300 * l.t + 10 * u
+  const topBeside = Math.max(panelLeft - 10 * u - companion.w, afterHistory)
+  const beside = {
+    me: box(mine.x - 10 * u - companion.w, fh - companion.h - 28 * u, companion.w, companion.h),
+    left: box(seats.left.x + seats.left.w + 10 * u, seats.left.y, companion.w, companion.h),
+    top: box(topBeside, 98 * u, Math.max(0, panelLeft - 10 * u - topBeside), companion.h),
+    right: box(seats.right.x - 10 * u - companion.w, seats.right.y, companion.w, companion.h),
+  }
   return {
     facts: ambianceFacts.value,
     spots: {
@@ -265,15 +289,11 @@ const ambianceScene = computed<AmbianceScene>(() => {
       board: topRight,
       free: [bottomLeft],
       margins: roomMargins(l, sideFanTop.value),
-      seats: {
-        me: mine,
-        // Between the bidding history and the bidding panel, where a taller glass would touch
-        // the history on a small screen: the glass across the table stands a little smaller.
-        top: box(panelLeft - 70 * u, 2 * u, 60 * u, 88 * u),
-        left: box(16 * u, cy + 30 * u, glass.w, glass.h),
-        // Standing where a smaller glass stood: it grows upwards, clear of the tricks' count.
-        right: box(fw - 16 * u - glass.w, cy + 46 * u - th / 2 - glass.h, glass.w, glass.h),
-      },
+      seats,
+      beside,
+      piles: Object.fromEntries(
+        spots.map((s) => [s, box(pile(s).x, pile(s).y, pileBox.value.w, pileBox.value.h)]),
+      ),
     },
   }
 })

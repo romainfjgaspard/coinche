@@ -10,7 +10,7 @@
  * écran (`useTableLayout` : le tapis au centre, les mains autour).
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { type Card, isTrump, suitOf } from '../game/cards'
+import { type Card, isTrump, suitOf, value } from '../game/cards'
 import { TRICK_VISIBLE_MS } from '../game/display'
 import type { PlayerId } from '../game/players'
 import type { Trick } from '../enculette/engine'
@@ -321,6 +321,14 @@ const sideChipTop = computed(() => Math.min(middle.value - backsLength(8) / 2, p
  * trump (top right), the last trick (bottom left) and the names. Places of different
  * kinds may overlap: an ambiance lays its objects in places that do not.
  */
+/** The trick last gathered in the deal, and what it is worth at the trump known so far. */
+const lastGathered = computed(() => {
+  const last = taken.value.at(-1)
+  if (!last) return null
+  const count = taken.value.length
+  const points = last.plays.reduce((sum, p) => sum + value(p.card, trump.value), 0) + (count === 8 ? 10 : 0)
+  return { count, winner: last.winner, points }
+})
 const ambianceScene = computed<AmbianceScene>(() => {
   const g = enc.game!
   const facts = enculetteFacts({
@@ -331,6 +339,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
     totals: g.totals,
     names: Object.fromEntries([me.value, ...enc.others].map((p) => [p, p === me.value ? 'toi' : nameOf(p)])),
     winners: g.winners,
+    gathered: lastGathered.value,
   })
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
   if (large.value) {
@@ -346,6 +355,17 @@ const ambianceScene = computed<AmbianceScene>(() => {
     const glass = { w: 72 * u, h: 115 * u }
     const bottomRight = box(fw - edge - corner.w, fh - 24 * u - corner.h, corner.w, corner.h)
     const topLeft = box(edge, 24 * u, corner.w, corner.h)
+    const seats = {
+      me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
+      left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
+      right: box(fw - 16 * u - glass.w, cy - glass.h / 2, glass.w, glass.h),
+    }
+    /** Beside each place, towards the middle of the table. */
+    const companion = { w: 84 * u, h: 110 * u }
+    const pile = (s: Spot) => ({
+      x: pileAt.value[s].x - l.felt.x - l.rim,
+      y: pileAt.value[s].y - l.felt.y - l.rim,
+    })
     return {
       facts,
       spots: {
@@ -355,11 +375,15 @@ const ambianceScene = computed<AmbianceScene>(() => {
         board: bottomRight,
         free: [topLeft],
         margins: roomMargins(l, sideFanTop.value),
-        seats: {
-          me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
-          left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
-          right: box(fw - 16 * u - glass.w, cy - glass.h / 2, glass.w, glass.h),
+        seats,
+        beside: {
+          me: box(seats.me.x - 10 * u - companion.w, fh - companion.h - 28 * u, companion.w, companion.h),
+          left: box(seats.left.x + seats.left.w + 10 * u, seats.left.y, companion.w, companion.h),
+          right: box(seats.right.x - 10 * u - companion.w, seats.right.y, companion.w, companion.h),
         },
+        piles: Object.fromEntries(
+          SPOTS.map((s) => [s, box(pile(s).x, pile(s).y, pileBox.value.w, pileBox.value.h)]),
+        ),
       },
     }
   }
@@ -391,6 +415,10 @@ const ambianceScene = computed<AmbianceScene>(() => {
       free: [lowerRight],
       // A phone leaves no margin worth leaning anything in from.
       margins: [],
+      beside: {},
+      piles: Object.fromEntries(
+        SPOTS.map((s) => [s, at(piled[s].x, piled[s].y, pileBox.value.w, pileBox.value.h)]),
+      ),
       seats: {
         left: at(6, chips - glass.h - 4, glass.w, glass.h),
         right: at(

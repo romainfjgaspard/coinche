@@ -10,7 +10,13 @@ import { type PlayerId, playerAtSeat, seatOf, teamOfPlayer } from '../game/playe
 import { pileOwner, trickPiles } from '../game/trickPiles'
 import type { Declaration } from '../game/bidding'
 import { currentDeal } from '../game/replay'
-import { type TableFacts, type TablePhase, coincheFacts } from '../decor/tableScene'
+import {
+  type TableFacts,
+  type TablePhase,
+  beloteCompleted,
+  coincheFacts,
+  fallsByTeam,
+} from '../decor/tableScene'
 import { nameOf } from '../stores/roster'
 import { useSession } from '../stores/session'
 
@@ -189,13 +195,33 @@ export function useTableState() {
     return placedCards >= 2 ? null : 'belote'
   }
 
+  /**
+   * The trick last gathered in the deal: the pile it went onto, the team it scores for,
+   * its worth (ten more for the last), and the team whose belote it completes.
+   */
+  function gathered() {
+    const tricks = session.tricksTaken
+    const last = tricks.at(-1)
+    const seat = lastPileSpot()
+    if (!last || !seat) return null
+    const count = tricks.length
+    const declarer = [...session.beloteCalls.keys()][0] ?? null
+    const belote = beloteCompleted(tricks, contract.value?.trump ?? null, declarer)
+    return {
+      count,
+      seat,
+      team: teamOf(last.winner),
+      points: last.points + (count === 8 ? 10 : 0),
+      beloteTeam: belote && declarer ? teamOf(declarer) : null,
+    }
+  }
+
   /** What the ambiance's objects show (docs/DECOR.md): the scores, the stake, the deal counted. */
   const ambianceFacts = computed<TableFacts>(() => {
     const g = session.game
     const phase: TablePhase = !g || g.phase === 'cancelled' ? 'finished' : g.phase
     const done = [...currentDeal(session.events)].reverse().find((e) => e.type === 'deal_done')
     const over = [...session.events].reverse().find((e) => e.type === 'game_over')
-    const falls = session.events.filter((e) => e.type === 'deal_done' && e.status === 'down').length
     return coincheFacts({
       phase,
       dealNumber: g?.dealNumber ?? 0,
@@ -205,7 +231,8 @@ export function useTableState() {
       bidding: session.bidding,
       dealScores: done && done.type === 'deal_done' ? done.scores : null,
       winner: over && over.type === 'game_over' ? over.winner : null,
-      falls,
+      falls: fallsByTeam(session.events, session.seating),
+      gathered: gathered(),
       names: Object.fromEntries(session.seating.map((p) => [p, nameOf(p)])),
     })
   })
