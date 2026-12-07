@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AMBIANCE_VOLUME, RAIN_VOLUME, createSoundManager } from '../soundManager'
+import { AMBIANCE_VOLUME, createSoundManager } from '../soundManager'
 import { SOUNDS, readSoundSettings } from '../sounds'
 import { impactsOf } from '../../decor/strike'
 
@@ -127,9 +127,8 @@ describe('SOUNDS', () => {
     expect(SOUNDS.grandma).toBeUndefined()
   })
 
-  it("gives the Jungle its shower, heard over its loop, and the parrot's cry in its strike", () => {
-    expect(SOUNDS.jungle).toEqual({ hit: 'jungle-hit.mp3', loop: 'jungle-loop.mp3', rain: 'jungle-rain.mp3' })
-    for (const id of ['classic', 'poker', 'foyer', 'neon'] as const) expect(SOUNDS[id]?.rain).toBeUndefined()
+  it("gives the Jungle its forest loop, and the parrot's cry in its strike", () => {
+    expect(SOUNDS.jungle).toEqual({ hit: 'jungle-hit.mp3', loop: 'jungle-loop.mp3' })
   })
 })
 
@@ -202,33 +201,6 @@ describe('createSoundManager', () => {
     expect(ctx().played.filter((p) => !p.loop)).toEqual([])
     page.show()
     expect(ctx().state).toBe('running')
-  })
-
-  it('lays the shower over the loop while it rains, and stops it when the rain does', async () => {
-    const { manager, page, ctx, settle } = setUp()
-    manager.set({ ambiance: 'jungle', hits: false, loop: true, rain: false })
-    page.fire('pointerdown')
-    await settle()
-    manager.set({ ambiance: 'jungle', hits: false, loop: true, rain: true })
-    await settle()
-    expect(ctx().played.map((p) => [p.url, p.loop, p.volume, p.stopped])).toEqual([
-      ['/s/jungle-loop.mp3', true, AMBIANCE_VOLUME, false],
-      ['/s/jungle-rain.mp3', true, RAIN_VOLUME, false],
-    ])
-    manager.set({ ambiance: 'jungle', hits: false, loop: true, rain: false })
-    await settle()
-    expect(ctx().played.map((p) => p.stopped)).toEqual([false, true])
-  })
-
-  it('never plays the shower with the ambiance off, nor where it does not rain', async () => {
-    const { manager, page, ctx, loaded, settle } = setUp()
-    manager.set({ ambiance: 'jungle', hits: false, loop: false, rain: true })
-    page.fire('pointerdown')
-    await settle()
-    manager.set({ ambiance: 'foyer', hits: false, loop: true, rain: true })
-    await settle()
-    expect(ctx().played.map((p) => p.url)).toEqual(['/s/foyer-loop.mp3'])
-    expect(loaded).not.toContain('/s/jungle-rain.mp3')
   })
 
   it('changes the loop with the ambiance, and stops it when the ambiance is turned off', async () => {

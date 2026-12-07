@@ -265,8 +265,9 @@ export interface ShownDecor {
   edge: ShownEdgeId | null
   deck: DeckId
   /**
-   * The back of the cards: "matching" shows the deck's own back, or else the ambiance's;
-   * `matching` left while the ambiance's own back is not drawn yet.
+   * The back of the cards: "matching" shows the ambiance's own back, so that it follows the
+   * ambiance; in Classic, whose red lattice is only the plain default, the deck's own back
+   * first. `matching` left while the ambiance's own back is not drawn yet.
    */
   back: DrawnBackId
 }
@@ -277,6 +278,10 @@ export const edgeOf = (id: EdgeId): Edge => EDGES.find((e) => e.id === id)!
 
 const known = <T extends string>(list: readonly { id: T }[], value: unknown): T | null =>
   list.find((x) => x.id === value)?.id ?? null
+
+/** The back "matching" shows: the ambiance's own, or the deck's in Classic (see `ShownDecor`). */
+export const matchingBack = (a: Ambiance, deck: Deck): DrawnBackId | 'matching' =>
+  (a.id === CLASSIC_DECOR.ambiance ? deck.ownBack : null) ?? a.ownBack ?? deck.ownBack ?? 'matching'
 
 /**
  * A decor read from anywhere, made showable: an unknown id (a screen older than the
@@ -304,6 +309,6 @@ export function resolveDecor(raw: unknown): ShownDecor {
     felt: a.hasFelt ? felt : null,
     edge: a.hasFelt ? (edge ?? a.ownEdge) : a.surfaceEdge,
     deck,
-    back: back === 'matching' ? (deckOf(deck).ownBack ?? a.ownBack ?? 'matching') : back,
+    back: back === 'matching' ? matchingBack(a, deckOf(deck)) : back,
   }
 }

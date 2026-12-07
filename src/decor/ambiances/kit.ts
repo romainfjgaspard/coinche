@@ -25,6 +25,17 @@ export interface AmbianceKit {
   table?: AmbianceTable
 }
 
+/**
+ * How much thicker than the others a padded table's rail is, in units of the layout:
+ * outwards into the room, inwards over the felt. Only by as much as the room keeps free
+ * around the table, and clear of its line: the felt, its line and the blocks laid on it
+ * keep their place.
+ */
+export interface RailPadding {
+  outward: number
+  inward: number
+}
+
 export interface AmbianceTable {
   /** 0 for a square table, its rail mitred at the corners like a frame. */
   corner: number
@@ -36,4 +47,16 @@ export interface AmbianceTable {
   phoneRadius?: string
   /** The line breathes slowly, cut by `prefers-reduced-motion` (`neon-breathe`, `style.css`). */
   breathes?: boolean
+  /** A padded rail, thicker than the others (the Poker's): see `RailPadding`. */
+  rail?: RailPadding
+}
+
+/**
+ * The PC rail of a table, in pixels: how far it reaches out beyond the table's box and in
+ * over its felt, and its whole thickness, from today's (`rim`) at the layout's scale (`u`).
+ */
+export function pcRail(rim: number, u: number, table?: AmbianceTable) {
+  const outward = Math.round((table?.rail?.outward ?? 0) * u)
+  const inward = Math.round((table?.rail?.inward ?? 0) * u)
+  return { outward, inward, thickness: rim + outward + inward }
 }

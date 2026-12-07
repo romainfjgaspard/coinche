@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   MILK_FLOOR,
-  SHOWER_FADE_MS,
-  SHOWER_MS,
-  SHOWER_PERIOD_MS,
   coconutLevel,
   coconutOf,
   dappleSpots,
   type LeafPlace,
   leafLayout,
   milkSurface,
-  nextWeatherChange,
   parrotLandings,
-  rainDrops,
   repainted,
-  showerAt,
   signLines,
 } from '../jungle'
 import type { Margin, TableFacts } from '../tableScene'
@@ -159,35 +153,6 @@ describe('repainted', () => {
   })
 })
 
-describe('showerAt', () => {
-  it('rains now and then: once a period, for a while, the same moment on every screen', () => {
-    const start = 7 * SHOWER_PERIOD_MS
-    expect(showerAt(start - 1).raining).toBe(false)
-    expect(showerAt(start + 1).raining).toBe(true)
-    expect(showerAt(start + SHOWER_MS - 1).raining).toBe(true)
-    expect(showerAt(start + SHOWER_MS).raining).toBe(false)
-    expect(SHOWER_MS).toBeLessThan(SHOWER_PERIOD_MS / 4)
-  })
-
-  it('comes and goes softly: its strength rises and falls over the fade', () => {
-    const start = 3 * SHOWER_PERIOD_MS
-    expect(showerAt(start).strength).toBe(0)
-    expect(showerAt(start + SHOWER_FADE_MS / 2).strength).toBeCloseTo(0.5, 5)
-    expect(showerAt(start + SHOWER_MS / 2).strength).toBe(1)
-    expect(showerAt(start + SHOWER_MS - SHOWER_FADE_MS / 2).strength).toBeCloseTo(0.5, 5)
-    expect(showerAt(start + SHOWER_MS + 10).strength).toBe(0)
-  })
-})
-
-describe('nextWeatherChange', () => {
-  it('says how long until the shower starts, or until it stops', () => {
-    const start = 5 * SHOWER_PERIOD_MS
-    expect(nextWeatherChange(start - 1000)).toBe(1000)
-    expect(nextWeatherChange(start + 1000)).toBe(SHOWER_MS - 1000)
-    expect(nextWeatherChange(start + SHOWER_MS)).toBe(SHOWER_PERIOD_MS - SHOWER_MS)
-  })
-})
-
 describe('leafLayout', () => {
   /** The corners of a leaf laid out, in its margin's frame: its stem, its tip, its width. */
   const corners = (l: LeafPlace) => {
@@ -203,18 +168,40 @@ describe('leafLayout', () => {
   }
   const near = (x: number) => Math.round(x * 1000) / 1000
 
-  it('leans a leaf in from each corner along its margin, its stem off the screen, the three leaves in turn', () => {
+  /** The leaf that leans in along a margin: the last of its tuft, drawn over the others. */
+  const along = (layout: LeafPlace[], from: Margin['from']) =>
+    layout.filter((l) => l.margin.from === from).at(-1)!
+
+  it('leans a tuft of the three leaves in from each corner, the longest along its margin, the others fanned either side', () => {
     const box = { x: 0, y: 0, w: 300, h: 300 }
     const layout = leafLayout(
       (['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((from) => ({ box, from })),
       500,
     )
-    expect(layout.map((l) => l.kind)).toEqual(['monstera', 'palm', 'banana', 'monstera'])
-    expect(layout.map((l) => near(l.angle))).toEqual([135, -135, 45, -45])
+    expect(layout).toHaveLength(12)
+    for (const from of ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const) {
+      const tuft = layout.filter((l) => l.margin.from === from)
+      expect(new Set(tuft.map((l) => l.kind)).size).toBe(3)
+      const [a, b, main] = tuft
+      expect(near(a.angle - main.angle)).toBe(-24)
+      expect(near(b.angle - main.angle)).toBe(24)
+      expect(a.length).toBeLessThan(main.length)
+      expect(b.length).toBeLessThan(main.length)
+    }
+    expect(
+      ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map((f) =>
+        near(along(layout, f as Margin['from']).angle),
+      ),
+    ).toEqual([135, -135, 45, -45])
+    expect(new Set(layout.filter((l) => l.margin.from === 'top-left').map((l) => l.kind))).toEqual(
+      new Set(['monstera', 'palm', 'banana']),
+    )
+    expect(along(layout, 'top-left').kind).not.toBe(along(layout, 'top-right').kind)
     for (const l of layout) expect(l.width).toBeCloseTo((l.length * 2) / 3, 5)
-    expect(layout[0].stem.x).toBeLessThan(0)
-    expect(layout[0].stem.y).toBeLessThan(0)
-    expect(layout[3].stem.x).toBeGreaterThan(300)
+    const tl = along(layout, 'top-left')
+    expect(tl.stem.x).toBeLessThan(0)
+    expect(tl.stem.y).toBeLessThan(0)
+    expect(along(layout, 'bottom-right').stem.x).toBeGreaterThan(300)
   })
 
   it('keeps each leaf within its margin, but for what lies off the screen', () => {
@@ -224,36 +211,28 @@ describe('leafLayout', () => {
       { box: { x: 0, y: 0, w: 90, h: 100 }, from: 'left' },
       { box: { x: 0, y: 0, w: 90, h: 100 }, from: 'right' },
     ]
-    const [top, foot, left, right] = leafLayout(margins, 1000).map(corners)
-    for (const c of top) expect(c.x <= 600.001 && c.y <= 140.001).toBe(true)
-    for (const c of foot) expect(c.x >= -0.001 && c.y >= -0.001).toBe(true)
-    for (const c of left) expect(c.x <= 90.001 && c.y >= -0.001 && c.y <= 100.001).toBe(true)
-    for (const c of right) expect(c.x >= -0.001 && c.y >= -0.001 && c.y <= 100.001).toBe(true)
+    const layout = leafLayout(margins, 1000)
+    const of = (from: Margin['from']) => layout.filter((l) => l.margin.from === from).flatMap(corners)
+    for (const c of of('top-left')) expect(c.x <= 600.001 && c.y <= 140.001).toBe(true)
+    for (const c of of('bottom-right')) expect(c.x >= -0.001 && c.y >= -0.001).toBe(true)
+    for (const c of of('left')) expect(c.x <= 90.001 && c.y >= -0.001 && c.y <= 100.001).toBe(true)
+    for (const c of of('right')) expect(c.x >= -0.001 && c.y >= -0.001 && c.y <= 100.001).toBe(true)
   })
 
-  it('lays a leaf along a long margin rather than across it, and never longer than wished', () => {
-    const [wide] = leafLayout([{ box: { x: 0, y: 0, w: 600, h: 140 }, from: 'top-left' }], 1000)
+  it('lays the longest leaf along a long margin rather than across it, and never longer than wished', () => {
+    const wide = along(
+      leafLayout([{ box: { x: 0, y: 0, w: 600, h: 140 }, from: 'top-left' }], 1000),
+      'top-left',
+    )
     expect(wide.angle).toBeGreaterThan(90)
     expect(wide.angle).toBeLessThan(115)
-    const [side] = leafLayout([{ box: { x: 0, y: 0, w: 90, h: 100 }, from: 'left' }], 1000)
+    const side = along(leafLayout([{ box: { x: 0, y: 0, w: 90, h: 100 }, from: 'left' }], 1000), 'left')
     expect(side.angle).toBe(90)
-    const [small] = leafLayout([{ box: { x: 0, y: 0, w: 900, h: 900 }, from: 'top-left' }], 200)
+    const small = along(
+      leafLayout([{ box: { x: 0, y: 0, w: 900, h: 900 }, from: 'top-left' }], 200),
+      'top-left',
+    )
     expect(small.length).toBe(200)
-  })
-})
-
-describe('rainDrops', () => {
-  it('scatters the same drops on every screen, each in its box, falling at its own pace', () => {
-    const drops = rainDrops(30)
-    expect(drops).toHaveLength(30)
-    expect(rainDrops(30)).toEqual(drops)
-    for (const d of drops) {
-      expect(d.x).toBeGreaterThanOrEqual(0)
-      expect(d.x).toBeLessThan(1)
-      expect(d.delay).toBeGreaterThanOrEqual(0)
-      expect(d.duration).toBeGreaterThan(0)
-    }
-    expect(new Set(drops.map((d) => d.delay)).size).toBeGreaterThan(20)
   })
 })
 

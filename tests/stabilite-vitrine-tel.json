@@ -545,16 +545,6 @@
           "target": "any"
         }
       ]
-    },
-    {
-      "name": "jungle-shower",
-      "start": "?vitrine=jungle&moment=play&rain=soon",
-      "steps": [
-        {
-          "name": "the shower starts",
-          "wait": 2400
-        }
-      ]
     }
   ]
 }

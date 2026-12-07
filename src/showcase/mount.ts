@@ -7,8 +7,7 @@
  * fill them; nothing listens to the database. A change to play out (`&then=`) fills them
  * again a moment later, as the listeners would when the game moves on: a coinche arriving
  * so strikes the table through the table's own detector. `&strike=` plays the strike
- * again without changing the game; `&rain=` lets the Jungle's shower fall, which never falls
- * otherwise. The showcase turns the strikes and the sounds on.
+ * again without changing the game. The showcase turns the strikes and the sounds on.
  * Buttons that would write lead nowhere, and the showcase opens in emulator mode only:
  * with the real project's keys, a screen's incidental read (the players' names) would
  * reach the real database.
@@ -21,7 +20,6 @@ import { useEnculette } from '../stores/enculette'
 import { useSession } from '../stores/session'
 import { useSound } from '../stores/sound'
 import { useStrike } from '../stores/strike'
-import { useWeather } from '../stores/weather'
 import { readShowcaseAddress } from './address'
 import {
   type CoincheScene,
@@ -60,9 +58,6 @@ export function mountShowcase(selector: string): void {
   const strike = useStrike()
   strike.live = true
   useSound().start()
-  const weather = useWeather()
-  weather.forced = request.rain === 'on'
-  if (request.rain === 'soon') setTimeout(() => (weather.forced = true), THEN_DELAY_MS)
 
   if (request.players === 3) {
     const enc = useEnculette()

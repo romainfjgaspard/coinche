@@ -135,10 +135,10 @@ export const JUNGLE_PICTURES = {
 } as const
 
 /**
- * The Jungle's cloth, a softened madras: a tile shown `JUNGLE_CLOTH.tile` px wide, the same
+ * The Jungle's cloth, a warm madras with large checks: a tile shown `JUNGLE_CLOTH.tile` px wide, the same
  * both ways; under it until it is loaded, its mean colour.
  */
-export const JUNGLE_CLOTH = { file: 'decor/jungle/madras.webp', cloth: '#9b672d', tile: 320 } as const
+export const JUNGLE_CLOTH = { file: 'decor/jungle/madras.webp', cloth: '#c57f34', tile: 640 } as const
 
 /**
  * The Jungle's rail, three canes of bamboo: its tile along the top and the bottom (`x`),

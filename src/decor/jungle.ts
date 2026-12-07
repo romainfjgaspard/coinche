@@ -3,10 +3,9 @@
  * its milk going down at every deal, emptied at once by the taker who falls, fresh ones
  * brought to the losers at the end of the game; a parrot perched on the edge, landing in
  * front of the winners; the score painted on a sign, its figures painted again when they
- * change; a tropical shower now and then, at the same moment on every screen; the leaves
- * leaning in from the edges of the screen; the light coming through them. Pure: the
- * drawing is `ambiances/jungle/`. Nothing here moves while a card is played: the levels
- * change with the deal and its count only, the shower with the clock.
+ * change; the leaves leaning in from the edges of the screen; the light coming through
+ * them. Pure: the drawing is `ambiances/jungle/`. Nothing here moves while a card is
+ * played: the levels change with the deal and its count only.
  */
 import { type Margin, type Seat, type Side, type TableFacts, sideOfSeat } from './tableScene'
 
@@ -93,27 +92,6 @@ export function repainted(before: readonly number[] | null, now: readonly number
   return now.map((score, i) => before !== null && before[i] !== score)
 }
 
-/** A shower every period, for a while: the same moment on every screen, by the clock. */
-export const SHOWER_PERIOD_MS = 6 * 60_000
-export const SHOWER_MS = 30_000
-/** The shower comes and goes over this long. */
-export const SHOWER_FADE_MS = 4_000
-
-const phaseOf = (nowMs: number) => ((nowMs % SHOWER_PERIOD_MS) + SHOWER_PERIOD_MS) % SHOWER_PERIOD_MS
-
-/** Whether it rains at this time, and how hard (0 to 1, rising and falling over the fade). */
-export function showerAt(nowMs: number): { raining: boolean; strength: number } {
-  const t = phaseOf(nowMs)
-  if (t >= SHOWER_MS) return { raining: false, strength: 0 }
-  return { raining: true, strength: Math.min(1, t / SHOWER_FADE_MS, (SHOWER_MS - t) / SHOWER_FADE_MS) }
-}
-
-/** How long until the shower starts, or stops. */
-export function nextWeatherChange(nowMs: number): number {
-  const t = phaseOf(nowMs)
-  return t < SHOWER_MS ? SHOWER_MS - t : SHOWER_PERIOD_MS - t
-}
-
 export type LeafKind = 'monstera' | 'palm' | 'banana'
 const LEAVES: readonly LeafKind[] = ['monstera', 'palm', 'banana']
 /** A leaf's picture: two thirds as wide as it is long, its stem at the bottom. */
@@ -164,40 +142,58 @@ function leafFrame(margin: Margin): {
 }
 
 /**
- * A leaf in each margin, the three leaves in turn, each leaning in from off the screen along
- * its margin: as long as `wished`, shorter where its box, turned, would leave the margin
- * (but for what lies off the screen).
+ * A corner's tuft: two shorter leaves fanned either side of the margin's line, then the
+ * longest along it, drawn last, over them. A turn is in degrees, clockwise.
+ */
+const TUFT: readonly { turn: number; reach: number }[] = [
+  { turn: -24, reach: 0.8 },
+  { turn: 24, reach: 0.8 },
+  { turn: 0, reach: 1 },
+]
+
+/**
+ * A tuft of the three leaves in each margin, leaning in from off the screen: the longest
+ * along its margin, the others fanned either side of it, each kind in turn from one margin
+ * to the next. Each leaf is as long as its share of `wished`, shorter where its box, turned,
+ * would leave the margin (but for what lies off the screen).
  */
 export function leafLayout(margins: readonly Margin[], wished: number): LeafPlace[] {
-  return margins.map((margin, i) => {
-    const { anchor, d, keep } = leafFrame(margin)
-    const n = { x: -d.y, y: d.x }
-    /** The corners of a leaf one pixel long, from its anchor: its stem pushed off the screen. */
-    const unit = [0, 1].flatMap((t) =>
-      [-1, 1].map((side) => ({
-        x: (t - OVERHANG) * d.x + (side * LEAF_ASPECT * n.x) / 2,
-        y: (t - OVERHANG) * d.y + (side * LEAF_ASPECT * n.y) / 2,
-      })),
-    )
-    let length = wished
-    const bound = (k: number, room: number) => {
-      if (k > 1e-9) length = Math.min(length, room / k)
-    }
-    for (const p of unit) {
-      if (keep.maxX !== undefined) bound(p.x, keep.maxX - anchor.x)
-      if (keep.minX !== undefined) bound(-p.x, anchor.x - keep.minX)
-      if (keep.maxY !== undefined) bound(p.y, keep.maxY - anchor.y)
-      if (keep.minY !== undefined) bound(-p.y, anchor.y - keep.minY)
-    }
-    const angle = (Math.atan2(d.x, -d.y) * 180) / Math.PI
-    return {
-      kind: LEAVES[i % LEAVES.length],
-      angle: Math.round(angle * 1000) / 1000,
-      length,
-      width: length * LEAF_ASPECT,
-      stem: { x: anchor.x - OVERHANG * length * d.x, y: anchor.y - OVERHANG * length * d.y },
-      margin,
-    }
+  return margins.flatMap((margin, i) => {
+    const { anchor, d: along, keep } = leafFrame(margin)
+    return TUFT.map(({ turn, reach }, j) => {
+      const t = (turn * Math.PI) / 180
+      const d = {
+        x: along.x * Math.cos(t) - along.y * Math.sin(t),
+        y: along.x * Math.sin(t) + along.y * Math.cos(t),
+      }
+      const n = { x: -d.y, y: d.x }
+      /** The corners of a leaf one pixel long, from its anchor: its stem pushed off the screen. */
+      const unit = [0, 1].flatMap((k) =>
+        [-1, 1].map((side) => ({
+          x: (k - OVERHANG) * d.x + (side * LEAF_ASPECT * n.x) / 2,
+          y: (k - OVERHANG) * d.y + (side * LEAF_ASPECT * n.y) / 2,
+        })),
+      )
+      let length = wished * reach
+      const bound = (k: number, room: number) => {
+        if (k > 1e-9) length = Math.min(length, room / k)
+      }
+      for (const p of unit) {
+        if (keep.maxX !== undefined) bound(p.x, keep.maxX - anchor.x)
+        if (keep.minX !== undefined) bound(-p.x, anchor.x - keep.minX)
+        if (keep.maxY !== undefined) bound(p.y, keep.maxY - anchor.y)
+        if (keep.minY !== undefined) bound(-p.y, anchor.y - keep.minY)
+      }
+      const angle = (Math.atan2(d.x, -d.y) * 180) / Math.PI
+      return {
+        kind: LEAVES[(i + j) % LEAVES.length],
+        angle: Math.round(angle * 1000) / 1000,
+        length,
+        width: length * LEAF_ASPECT,
+        stem: { x: anchor.x - OVERHANG * length * d.x, y: anchor.y - OVERHANG * length * d.y },
+        margin,
+      }
+    })
   })
 }
 
@@ -208,24 +204,6 @@ function sequence(seed: number): () => number {
     s = (s * 1103515245 + 12345) % 2147483648
     return s / 2147483648
   }
-}
-
-export interface RainDrop {
-  /** Across its box, 0 to 1. */
-  x: number
-  /** When it first falls, and how long it takes, in milliseconds. */
-  delay: number
-  duration: number
-}
-
-/** The drops of the shower, the same on every screen. */
-export function rainDrops(count: number): RainDrop[] {
-  const next = sequence(0x51a7)
-  return Array.from({ length: count }, () => ({
-    x: next(),
-    delay: Math.round(next() * 1400),
-    duration: Math.round(520 + next() * 380),
-  }))
 }
 
 export interface Dapple {

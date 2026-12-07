@@ -164,15 +164,12 @@ export function arcadeBackSvg(): string {
 }
 
 /**
- * The Arcade's thumbnail in the decor panel, 5:3 like the pictures of the others: a corner
- * of the glass table and its neon, two cards, a pile of coins, the monster, the score.
+ * The Arcade's thumbnail in the decor panel, 5:3 like the pictures of the others: the glass
+ * table and its neon, the score, and in the middle what stands on it, a pile of coins and
+ * the monster, without cards like the others.
  */
 export function arcadeTileSvg(): string {
-  const card = (x: number, y: number, suit: Sprite, colour: string) =>
-    `<rect x="${x}" y="${y}" width="30" height="43" rx="3" fill="#fbf8f0"/>` +
-    spriteAt(suit, x + 10, y + 16, 2, { r: colour, k: colour })
-  const spade: Sprite = ['..k..', '.kkk.', 'kkkkk', '..k..', '.kkk.']
-  const pile = [0, 1, 2, 3, 4].map((i) => spriteAt(COIN, 24, 86 - i * COIN_STEP * 2, 2)).join('')
+  const pile = [0, 1, 2, 3, 4].map((i) => spriteAt(COIN, 54, 78 - i * COIN_STEP * 3, 3)).join('')
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">' +
     `<defs>${GLOW}<radialGradient id="screen" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#2a1d6e" stop-opacity=".55"/><stop offset="1" stop-color="#07071a" stop-opacity="0"/></radialGradient></defs>` +
@@ -188,10 +185,8 @@ export function arcadeTileSvg(): string {
     neonRect(8, 8, 184, 104, 14, ARCADE_INK.p, 2) +
     neonRect(14, 14, 172, 92, 10, ARCADE_INK.c, 1) +
     '<g shape-rendering="crispEdges">' +
-    card(76, 40, HEART, '#c0392b') +
-    card(108, 44, spade, '#1d1d2b') +
     pile +
-    spriteAt(MONSTER.idle, 150, 70, 2.5) +
+    spriteAt(MONSTER.idle, 104, 57, 3.5) +
     spriteAt(pixelText('NOUS 0340', 'g'), 24, 22, 1.6) +
     spriteAt(pixelText('EUX 0260', 'b'), 24, 33, 1.6) +
     '</g></svg>'

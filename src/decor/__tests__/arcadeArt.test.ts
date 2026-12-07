@@ -62,6 +62,10 @@ describe('arcadeTileSvg', () => {
   it('draws the thumbnail at the 5:3 of the other ambiances', () => {
     expect(arcadeTileSvg()).toContain('viewBox="0 0 200 120"')
   })
+
+  it('lays no card on the table, like the thumbnails of the other ambiances', () => {
+    expect(arcadeTileSvg()).not.toContain('#fbf8f0')
+  })
 })
 
 describe('svgUri', () => {

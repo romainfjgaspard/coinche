@@ -22,6 +22,7 @@ import {
   ambianceOf,
   deckOf,
   edgeOf,
+  matchingBack,
 } from '../decor/catalog'
 import type { Card } from '../game/cards'
 import { CHOOSABLE_AMBIANCES, phrase } from '../decor/shared'
@@ -54,9 +55,12 @@ const edge = computed<EdgeId>(
   () => choice.value.edge ?? ambiance.value.ownEdge ?? ambianceOf('classic').ownEdge!,
 )
 
-/** The back a thumbnail shows: "matching" is the deck's own, or else the ambiance's. */
-const drawnBack = (id: BackId) =>
-  id === 'matching' ? (deckOf(choice.value.deck).ownBack ?? ambiance.value.ownBack ?? 'red-lattice') : id
+/** The back a thumbnail shows: "matching" as the table shows it, the red lattice while undrawn. */
+const drawnBack = (id: BackId) => {
+  if (id !== 'matching') return id
+  const back = matchingBack(ambiance.value, deckOf(choice.value.deck))
+  return back === 'matching' ? 'red-lattice' : back
+}
 /** The three court cards a deck's thumbnail fans out. */
 const SAMPLE: readonly Card[] = ['Kh', 'Qs', 'Jd']
 

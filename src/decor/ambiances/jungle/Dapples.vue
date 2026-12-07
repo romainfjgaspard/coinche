@@ -2,13 +2,12 @@
 /**
  * The sunlight coming through the leaves onto the cloth (docs/DECOR.md): soft spots of
  * warm light (`dappleSpots`), drifting very slowly, under the cards like everything on the
- * table. While the shower falls, the sun goes and the cloth darkens a little; it comes back
- * after. Without motion (`prefers-reduced-motion`), the spots stay where they are.
+ * table. Without motion (`prefers-reduced-motion`), the spots stay where they are.
  */
 import { computed } from 'vue'
 import { dappleSpots } from '../../jungle'
 
-const props = defineProps<{ raining: boolean; strength: number }>()
+const props = defineProps<{ strength: number }>()
 
 const SPOTS = dappleSpots(14)
 const light = computed(() =>
@@ -21,14 +20,7 @@ const light = computed(() =>
 
 <template>
   <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden="true">
-    <div
-      class="dapples absolute -inset-[6%] mix-blend-screen transition-opacity duration-[4000ms]"
-      :style="{ backgroundImage: light, opacity: raining ? 0 : 1 }"
-    ></div>
-    <div
-      class="absolute inset-0 bg-[#0c2430] transition-opacity duration-[4000ms]"
-      :style="{ opacity: raining ? 0.2 : 0 }"
-    ></div>
+    <div class="dapples absolute -inset-[6%] mix-blend-screen" :style="{ backgroundImage: light }"></div>
   </div>
 </template>
 

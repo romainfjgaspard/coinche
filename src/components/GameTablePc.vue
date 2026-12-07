@@ -264,7 +264,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: box(edge, underContract, Math.min(column, leftOfLeftPile - edge), stacksTop - underContract),
       board: topRight,
       free: [bottomLeft],
-      margins: roomMargins(l),
+      margins: roomMargins(l, sideFanTop.value),
       seats: {
         me: mine,
         // Between the bidding history and the bidding panel, where a taller glass would touch

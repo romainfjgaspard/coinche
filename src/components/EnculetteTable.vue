@@ -354,7 +354,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
         pot: null,
         board: bottomRight,
         free: [topLeft],
-        margins: roomMargins(l),
+        margins: roomMargins(l, sideFanTop.value),
         seats: {
           me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
           left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
