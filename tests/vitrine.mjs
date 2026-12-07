@@ -10,7 +10,8 @@
  *
  * OUT_DIR sets the capture folder (captures by default); AMBIANCES the ambiances, comma
  * separated (classic by default); FELTS, EDGES and BACKS felts, edges and backs, comma
- * separated, each captured in turn (FELT, EDGE and BACK: a single one); PHONE_RIM draws the
+ * separated, each captured in turn (FELT, EDGE and BACK: a single one); DECK the deck the
+ * cards are drawn in (named after the ambiance's look, classic-arcade-play-pc.png); PHONE_RIM draws the
  * phone's rail that many pixels thick instead of its own (a choice to weigh, named
  * -rim<N> in the file); PANEL=1 opens the decor panel over each table and captures it
  * (…-panel-<size>.png); MOMENTS keeps only these moments;
@@ -41,6 +42,7 @@ const orOwn = (values) => (values.length ? values : [''])
 const FELTS = orOwn(list(process.env.FELTS ?? process.env.FELT, ''))
 const EDGES = orOwn(list(process.env.EDGES ?? process.env.EDGE, ''))
 const BACKS = orOwn(list(process.env.BACKS ?? process.env.BACK, ''))
+const DECK = process.env.DECK
 const PHONE_RIM = process.env.PHONE_RIM
 const keep = (all, value) => (value ? all.filter((x) => value.split(',').includes(x.name ?? x)) : all)
 /** The phone at 360 px, the narrowest it must hold, is taken only when SIZES names it. */
@@ -174,9 +176,10 @@ async function open(params, size, where) {
 /** A felt, an edge and a back of the address ('' for the decor's own), and how a file names them. */
 function decorParams(params, look) {
   for (const key of ['felt', 'edge', 'back']) if (look[key]) params.set(key, look[key])
+  if (DECK) params.set('deck', DECK)
 }
 const decorName = (ambiance, look) =>
-  [ambiance, look.felt, look.edge, look.back, PHONE_RIM && `rim${PHONE_RIM}`].filter(Boolean).join('-')
+  [ambiance, look.felt, look.edge, look.back, DECK, PHONE_RIM && `rim${PHONE_RIM}`].filter(Boolean).join('-')
 
 async function capture(ambiance, look, moment, players, size, tricks = '') {
   const params = new URLSearchParams({ vitrine: ambiance, moment })

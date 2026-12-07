@@ -236,11 +236,11 @@ export function pixelText(text: string, ink = 'x'): Sprite {
   )
 }
 
-/** A sprite as an SVG document, one unit per pixel, crisp at any size. */
+/** A sprite as an SVG document, one unit per pixel, crisp at any size, its runs stacked. */
 export function svgOf(sprite: Sprite, palette: Readonly<Record<string, string>>): string {
   const { w, h } = spriteSize(sprite)
-  const rects = spriteRuns(sprite)
-    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="1" fill="${palette[r.c] ?? r.c}"/>`)
+  const rects = mergeRuns(spriteRuns(sprite))
+    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${palette[r.c] ?? r.c}"/>`)
     .join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${rects}</svg>`
 }

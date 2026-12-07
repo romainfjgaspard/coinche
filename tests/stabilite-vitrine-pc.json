@@ -224,6 +224,10 @@
           "target": "stay"
         },
         {
+          "click": "[data-decor-deck=\"arcade\"]",
+          "target": "stay"
+        },
+        {
           "click": "[data-decor-back=\"canopee\"]",
           "target": "stay"
         },

@@ -75,6 +75,12 @@ describe('svgOf', () => {
     expect(svg).toContain('fill="#ff0000"')
     expect(svg).toContain('fill="#00ffff"')
   })
+
+  it('stacks the same run on rows that follow into one rectangle, a card staying light', () => {
+    const svg = svgOf(['xx.', 'xx.', 'xxy'], { x: '#ff0000', y: '#00ffff' })
+    expect(svg.match(/<rect /g)).toHaveLength(2)
+    expect(svg).toContain('<rect x="0" y="0" width="2" height="3" fill="#ff0000"/>')
+  })
 })
 
 describe('scale2x', () => {

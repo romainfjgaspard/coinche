@@ -15,12 +15,12 @@ import {
 const ID = /^[a-z0-9-]{1,24}$/
 
 describe('decor catalogue', () => {
-  it('lists eight ambiances, twelve felts, six edges, three decks and ten backs, each id short and unique', () => {
+  it('lists eight ambiances, twelve felts, six edges, four decks and ten backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 8],
       [FELTS, 12],
       [EDGES, 6],
-      [DECKS, 3],
+      [DECKS, 4],
       [BACKS, 10],
     ] as const) {
       expect(list).toHaveLength(count)
@@ -67,13 +67,17 @@ describe('decor catalogue', () => {
     ])
   })
 
-  it('lists three decks, each pictured one with its own back, chosen apart too', () => {
+  it('lists four decks, each pictured one with its own back, chosen apart too; the Arcade deck with the Arcade back', () => {
     expect(DECKS.map((d) => [d.id, d.label, d.ownBack])).toEqual([
       ['classic', 'Classique', null],
       ['presidentiel', 'Présidentiel', 'marianne'],
       ['canopee', 'Canopée', 'canopee'],
+      ['arcade', 'Arcade', 'arcade'],
     ])
-    for (const d of DECKS.filter((x) => x.ownBack)) expect(BACKS.map((b) => b.id)).toContain(d.ownBack)
+    for (const d of DECKS.filter((x) => x.ownBack && x.id !== 'arcade'))
+      expect(BACKS.map((b) => b.id)).toContain(d.ownBack)
+    // The Arcade back belongs to its ambiance: shown by matching, never chosen apart.
+    expect(AMBIANCE_BACKS).toContain('arcade')
   })
 
   it('lays a felt in Classic and Poker only', () => {
@@ -242,6 +246,10 @@ describe('resolveDecor', () => {
     expect(resolveDecor({ ambiance: 'classic', deck: 'presidentiel' }).back).toBe('marianne')
     expect(resolveDecor({ ambiance: 'classic', deck: 'canopee', back: 'matching' }).back).toBe('canopee')
     expect(resolveDecor({ ambiance: 'classic', deck: 'classic' }).back).toBe('red-lattice')
+    expect(resolveDecor({ ambiance: 'classic', deck: 'arcade' }).back).toBe('arcade')
+    // Elsewhere, the ambiance's own back first, as with every deck.
+    expect(resolveDecor({ ambiance: 'poker', deck: 'arcade' }).back).toBe('casino')
+    expect(resolveDecor({ ambiance: 'neon', deck: 'classic' }).back).toBe('arcade')
   })
 
   it('keeps the Canopée back as a choice', () => {

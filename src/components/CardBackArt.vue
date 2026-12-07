@@ -4,13 +4,13 @@
  * ChatGPT, `public/decor/backs/` (`pictures.ts`), already cut to the card, the table's name
  * written in the cartouche of its own; and four whole pictures (two portraits, a poster
  * and the Présidentiel deck's Marianne, `public/portraits/`), cut to the card; the Arcade's
- * neon back, drawn by the app as an SVG of a whole card (`arcadeArt.ts`). Laid on a
- * 100 × 144 card, scaled to the size of the back. In another player's hand, turned its top
+ * neon back, drawn by the app in its pixels (`arcadeArt.ts`), inline and crisp: a picture
+ * scaled down would blur them. Laid on a 100 × 144 card, scaled to the size of the back. In another player's hand, turned its top
  * towards the centre: a quarter at a side seat, half a turn at my partner's.
  */
 import { computed } from 'vue'
 import type { DrawnBackId } from '../decor/catalog'
-import { arcadeBackSvg, svgUri } from '../decor/arcadeArt'
+import { BACK_SIZE, arcadeBackRects } from '../decor/arcadeArt'
 import { BACK_PICTURES, asset } from '../decor/pictures'
 import { type BackSeat, backTurn, lies } from '../decor/backTurn'
 
@@ -24,8 +24,8 @@ const CX = W / 2
 const CY = H / 2
 const f1 = (x: number) => Math.round(x * 10) / 10
 
-/** The backs drawn by the app as a whole card. */
-const DRAWN: Readonly<Partial<Record<Art, string>>> = { arcade: svgUri(arcadeBackSvg()) }
+/** The Arcade back's pixels, computed once. */
+const ARCADE_PIXELS = arcadeBackRects()
 /** Each other back's picture: a retouched back, or a whole picture cut to the card. */
 const PICTURES: Readonly<Record<Exclude<Art, 'arcade'>, string>> = {
   ...BACK_PICTURES,
@@ -34,9 +34,9 @@ const PICTURES: Readonly<Record<Exclude<Art, 'arcade'>, string>> = {
   antifascisti: 'portraits/antifascisti-card.webp',
   marianne: 'portraits/marianne-card.webp',
 }
-const picture = computed(() => (props.art === 'arcade' ? DRAWN.arcade! : asset(PICTURES[props.art])))
-/** A retouched or drawn back is already cut to the card; a whole picture is cut here. */
-const retouched = computed(() => props.art in BACK_PICTURES || props.art in DRAWN)
+const picture = computed(() => (props.art === 'arcade' ? null : asset(PICTURES[props.art])))
+/** A retouched back is already cut to the card; a whole picture is cut here. */
+const retouched = computed(() => props.art in BACK_PICTURES)
 
 /**
  * The table's name in the cartouche of the pictured back: once, in the middle, as large as
@@ -62,8 +62,28 @@ const turn = computed(() => (props.seat ? backTurn(props.seat, W, H) : undefined
 <template>
   <svg class="block h-full w-full" :viewBox="viewBox" preserveAspectRatio="none" aria-hidden="true">
     <g :transform="turn">
+      <svg
+        v-if="art === 'arcade'"
+        :width="W"
+        :height="H"
+        :viewBox="`0 0 ${BACK_SIZE.w} ${BACK_SIZE.h}`"
+        preserveAspectRatio="none"
+        shape-rendering="crispEdges"
+      >
+        <rect
+          v-for="(r, i) in ARCADE_PIXELS"
+          :key="i"
+          :x="r.x"
+          :y="r.y"
+          :width="r.w"
+          :height="r.h"
+          :fill="r.fill"
+          :opacity="r.opacity === 1 ? undefined : r.opacity"
+        />
+      </svg>
       <image
-        :href="picture"
+        v-else
+        :href="picture!"
         :width="W"
         :height="H"
         :preserveAspectRatio="retouched ? 'none' : 'xMidYMid slice'"

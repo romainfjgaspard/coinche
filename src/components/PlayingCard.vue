@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * A French playing card: indices in the four corners, pips laid out by rank, a picture for
- * the court cards. In a pictured deck (docs/DECOR.md), every card is its picture.
+ * the court cards. In a pictured deck (docs/DECOR.md), every card is its picture; in the
+ * Arcade deck, its pixels, whose stepped corners no paper or rounded shadow hides: a
+ * trump's band, the winner's ring and the veil are laid in its pixels too (`arcadeMarks`).
  * Every size derives from `width`, to serve the hand as well as the trick or the last
  * trick's thumbnails.
  */
@@ -10,6 +12,7 @@ import { type Card, rankOf, suitOf } from '../game/cards'
 import { RANK_LABEL, cardLabel, courtCrop, courtImage, isRed, pipLayout } from '../game/display'
 import type { DeckId } from '../decor/catalog'
 import { DECK_PAPER, deckImage } from '../decor/decks'
+import { CARD_SIZE, MINI_SIZE, arcadeMarks } from '../decor/arcadeDeck'
 import { useDecor } from '../stores/decor'
 import SuitIcon from './SuitIcon.vue'
 
@@ -47,12 +50,40 @@ const pips = computed(() => pipLayout(rank.value))
  */
 const mini = computed(() => props.width < 44)
 /**
- * The picture of a pictured deck. As a thumbnail, its small indices would not read: the
- * pip cards go back to the mini card, on the deck's paper; the court cards keep their
- * picture, as in the Classic deck.
+ * The picture of a pictured deck, or the pixels of the Arcade deck. As a thumbnail, small
+ * indices would not read: a pip card goes back to the mini card, on the deck's paper, or
+ * to the Arcade's own thumbnail; a court card keeps its picture, as in the Classic deck.
  */
-const deckPicture = computed(() => (mini.value && !image.value ? null : deckImage(deck.value, props.card)))
+const deckPicture = computed(() => deckImage(deck.value, props.card, mini.value))
 const paper = computed(() => DECK_PAPER[deck.value] ?? '#ffffff')
+const arcade = computed(() => deck.value === 'arcade')
+
+/** On an Arcade card, its grid (that of its thumbnail for a small pip card) and its marks. */
+const grid = computed(() => (mini.value && !image.value ? MINI_SIZE : CARD_SIZE))
+const marks = computed(() =>
+  arcade.value
+    ? arcadeMarks(
+        { trump: props.trump, winner: props.winner, dimmed: props.dimmed },
+        props.width,
+        grid.value === MINI_SIZE,
+      )
+    : [],
+)
+/** The marks' box, three pixels of the grid beyond the card all round, for the winner's ring. */
+const MARGIN = 3
+const marksBox = computed(() => {
+  const { w, h } = grid.value
+  const cell = { x: props.width / w, y: Math.round(props.width * 1.44) / h }
+  return {
+    viewBox: `${-MARGIN} ${-MARGIN} ${w + 2 * MARGIN} ${h + 2 * MARGIN}`,
+    style: {
+      left: `${-MARGIN * cell.x}px`,
+      top: `${-MARGIN * cell.y}px`,
+      width: `${(w + 2 * MARGIN) * cell.x}px`,
+      height: `${(h + 2 * MARGIN) * cell.y}px`,
+    },
+  }
+})
 
 const s = computed(() => {
   const w = props.width
@@ -72,6 +103,8 @@ const s = computed(() => {
     bigPip: `${Math.round(w * 0.36)}px`,
     smallPip: `${Math.round(w * 0.18)}px`,
     band: `${Math.max(2, Math.round(w * 0.03))}px`,
+    // An Arcade card's shadow follows its stepped outline.
+    dropShadow: `drop-shadow(0 ${Math.max(1, Math.round(w * 0.03))}px ${Math.max(1, Math.round(w * 0.04))}px rgba(0,0,0,.45))`,
     // The winner's halo follows the card's size: a fixed one overflowed the thumbnails.
     shadow: props.winner
       ? `0 0 0 ${Math.max(2, Math.round(w * 0.025))}px #d9a441, 0 0 ${Math.round(w * 0.15)}px ${Math.round(w * 0.03)}px rgba(217,164,65,.55)`
@@ -85,15 +118,19 @@ const s = computed(() => {
     :is="clickable ? 'button' : 'div'"
     :type="clickable ? 'button' : undefined"
     :aria-label="clickable ? `Jouer le ${cardLabel(card)}` : cardLabel(card)"
-    class="relative block shrink-0 overflow-hidden p-0 transition duration-150"
-    :class="clickable ? 'cursor-pointer' : ''"
-    :style="{
-      width: s.width,
-      height: s.height,
-      borderRadius: s.radius,
-      boxShadow: s.shadow,
-      backgroundColor: paper,
-    }"
+    class="relative block shrink-0 p-0 transition duration-150"
+    :class="[clickable ? 'cursor-pointer' : '', arcade ? 'overflow-visible' : 'overflow-hidden']"
+    :style="
+      arcade
+        ? { width: s.width, height: s.height }
+        : {
+            width: s.width,
+            height: s.height,
+            borderRadius: s.radius,
+            boxShadow: s.shadow,
+            backgroundColor: paper,
+          }
+    "
     data-card
     @click="clickable && emit('select', card)"
   >
@@ -104,6 +141,7 @@ const s = computed(() => {
       alt=""
       decoding="sync"
       class="absolute inset-0 size-full max-w-none"
+      :style="arcade ? { filter: s.dropShadow } : undefined"
       draggable="false"
     />
     <!--
@@ -194,7 +232,7 @@ const s = computed(() => {
       an unfinished border in the hand, cut at the bottom.
     -->
     <span
-      v-if="trump"
+      v-if="trump && !arcade"
       class="pointer-events-none absolute inset-0"
       :style="{ borderRadius: s.radius, boxShadow: `inset 0 0 0 ${s.band} #d9a441` }"
     ></span>
@@ -203,6 +241,22 @@ const s = computed(() => {
       A card that cannot be played: an opaque veil over it, the same on court and pip
       cards. Transparency let the next card show through.
     -->
-    <span v-if="dimmed" class="pointer-events-none absolute inset-0 bg-[#0c2a20]/60"></span>
+    <span v-if="dimmed && !arcade" class="pointer-events-none absolute inset-0 bg-[#0c2a20]/60"></span>
+
+    <!-- On an Arcade card, the same marks in its pixels, following its stepped corners -->
+    <svg
+      v-if="marks.length"
+      data-card-marks
+      class="pointer-events-none absolute overflow-visible"
+      :style="marksBox.style"
+      :viewBox="marksBox.viewBox"
+      preserveAspectRatio="none"
+      shape-rendering="crispEdges"
+      aria-hidden="true"
+    >
+      <g v-for="(mark, i) in marks" :key="i" :fill="mark.fill" :opacity="mark.opacity">
+        <rect v-for="(r, j) in mark.rects" :key="j" :x="r.x" :y="r.y" :width="r.w" :height="r.h" />
+      </g>
+    </svg>
   </component>
 </template>

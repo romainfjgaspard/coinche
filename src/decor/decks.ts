@@ -1,13 +1,16 @@
 /**
  * The pictured decks (docs/DECOR.md): every card a picture, `public/cards/<deck>/`, named
  * `<rank>-<suit>.webp` (`king-hearts.webp`, `7-spades.webp`). The Classic deck has none:
- * the app draws its cards, the French portrait for the court cards.
+ * the app draws its cards, the French portrait for the court cards. The Arcade deck's
+ * cards are SVG documents the app draws in pixels (`arcadeDeck.ts`).
  *
  * The pictures are cut to the card (their own drawn outline removed) and padded to its
  * proportions with the deck's own paper colour, which the card takes as its background.
  */
 import { type Card, DECK, type Rank, type Suit, rankOf, suitOf } from '../game/cards'
 import type { DeckId } from './catalog'
+import { svgUri } from './arcadeArt'
+import { arcadeCardSvg } from './arcadeDeck'
 import { asset } from './pictures'
 import { preloadPictures } from './preload'
 
@@ -32,9 +35,18 @@ function deckFile(deck: DeckId, card: Card): string | null {
   return `cards/${deck}/${RANK_FILE[rankOf(card)]}-${SUIT_FILE[suitOf(card)]}.webp`
 }
 
-/** The picture of a card in a deck; null in the Classic deck, which the app draws. */
-export function deckImage(deck: DeckId, card: Card): string | null {
-  const file = deckFile(deck, card)
+const isCourt = (card: Card) => ['J', 'Q', 'K'].includes(rankOf(card))
+
+/**
+ * The picture of a card in a deck; null in the Classic deck, which the app draws. As a
+ * `thumbnail`, a court card keeps its picture; a pip card, whose small indices would not
+ * read, has none in a pictured deck (the app draws it large on the deck's paper) and its
+ * thumbnail of pixels in the Arcade deck.
+ */
+export function deckImage(deck: DeckId, card: Card, thumbnail = false): string | null {
+  const small = thumbnail && !isCourt(card)
+  if (deck === 'arcade') return svgUri(arcadeCardSvg(card, small))
+  const file = small ? null : deckFile(deck, card)
   return file && asset(file)
 }
 

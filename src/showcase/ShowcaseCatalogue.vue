@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
  * The catalogue page of the showcase (`?vitrine=catalogue`, docs/DECOR.md): every felt,
- * every edge, every back and the 32 cards of every pictured deck at once, drawn by the
+ * every edge, every back and the 32 cards of every deck but Classic at once, drawn by the
  * table's own components. Each edge is a corner of the table, at the thickness of the
  * phone's rail and of the PC's. Each back is shown at the size of the phone's opponents'
  * backs (the smallest), lying on its side, and large. Each deck is shown at about the size
  * of a hand, and its court cards and aces at the size of the phone's last trick.
  */
 import { BACKS, DECKS, EDGES, FELTS } from '../decor/catalog'
-import { DECK_PAPER } from '../decor/decks'
 import { type Card, DECK } from '../game/cards'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import CardBack from '../components/CardBack.vue'
@@ -31,8 +30,8 @@ const NAMES = [
 ]
 
 const large = useLargeScreen()
-/** The decks made of pictures; the Classic deck, drawn by the app, is everywhere else. */
-const PICTURED = DECKS.filter((d) => DECK_PAPER[d.id])
+/** The decks besides Classic, which is everywhere else: the pictured ones and the Arcade's. */
+const PICTURED = DECKS.filter((d) => d.id !== 'classic')
 /** The phone's last trick (`GameTable.vue`), where a pip card turns into a mini card. */
 const LAST_TRICK = 34
 /** The court cards and the aces, shown at the last trick's size. */

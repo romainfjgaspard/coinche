@@ -345,29 +345,59 @@ export const BACK_SIZE = { w: 57, h: 82 }
  * steps, a few stars, the monster in the middle. 57 × 82 pixels, like the Arcade's cards:
  * its large shapes read on the smallest backs, those of the opponents on the phone.
  */
-export function arcadeBackSvg(): string {
+export const arcadeBackSvg = (): string =>
+  pixelSvg(
+    BACK_SIZE.w,
+    BACK_SIZE.h,
+    arcadeBackRects()
+      .map(
+        (r) =>
+          `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${r.fill}"${r.opacity === 1 ? '' : ` opacity="${r.opacity}"`}/>`,
+      )
+      .join(''),
+  )
+
+/** A rectangle of pixels in its colour. */
+export interface InkRect {
+  x: number
+  y: number
+  w: number
+  h: number
+  fill: string
+  opacity: number
+}
+
+const inked = (rects: readonly PixelRect[], ink: Readonly<Record<string, string>>, x = 0, y = 0): InkRect[] =>
+  rects.map((r) => ({ x: r.x + x, y: r.y + y, w: r.w, h: r.h, fill: ink[r.c] ?? r.c, opacity: 1 }))
+
+/** The Arcade back's pixels, in rectangles: drawn inline, they stay crisp at any size. */
+export function arcadeBackRects(): InkRect[] {
   const { w, h } = BACK_SIZE
   const monster = MONSTER.large.idle
   const m = spriteSize(monster)
   const card: CellRect = { x: 0, y: 0, w, h, r: 5 }
   const line: CellRect = { x: 6, y: 6, w: w - 12, h: h - 12, r: 3 }
-  return pixelSvg(
-    w,
-    h,
-    svgRects(bandRuns(card, null, ARCADE_INK.n)) +
-      stars([
-        [12, 13, 1],
-        [44, 17, 2],
-        [15, 66, 2],
-        [41, 68, 1],
-        [47, 42, 1],
-        [9, 39, 1],
-        [30, 12, 1],
-        [28, 71, 1],
-      ]) +
-      svgRects(neonFrame(line)) +
-      spriteAt(monster, Math.floor((w - m.w) / 2), Math.floor((h - m.h) / 2), monsterInk('us', 0)),
-  )
+  const stars: [number, number, number][] = [
+    [12, 13, 1],
+    [44, 17, 2],
+    [15, 66, 2],
+    [41, 68, 1],
+    [47, 42, 1],
+    [9, 39, 1],
+    [30, 12, 1],
+    [28, 71, 1],
+  ]
+  return [
+    ...inked(bandRuns(card, null, ARCADE_INK.n), ARCADE_INK),
+    ...stars.map(([x, y, s]) => ({ x, y, w: s, h: s, fill: '#ffffff', opacity: s > 1 ? 0.7 : 0.45 })),
+    ...inked(neonFrame(line), ARCADE_INK),
+    ...inked(
+      mergeRuns(spriteRuns(monster)),
+      monsterInk('us', 0),
+      Math.floor((w - m.w) / 2),
+      Math.floor((h - m.h) / 2),
+    ),
+  ]
 }
 
 /** The size of the Arcade's thumbnail, in pixels: 5:3 like the pictures of the others. */
