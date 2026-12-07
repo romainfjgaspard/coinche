@@ -6,8 +6,7 @@
  * screen, extended off the screen past the screen's own edges: what would leave it is cut
  * (under the header, on the PC). Off the screen, it hides nothing: `data-ambiance-overhang`
  * tells the placement checks to judge only what shows. It is the room's backdrop
- * (`data-ambiance-backdrop`): the other leaves of its tuft, a fruit or the parrot on the
- * rail's corner may lie on it. Without motion
+ * (`data-ambiance-backdrop`): the other leaves or a fruit on the rail may lie on it. Without motion
  * (`prefers-reduced-motion`), it does not sway.
  */
 import { computed } from 'vue'
@@ -21,6 +20,7 @@ const PICTURES: Record<LeafKind, string> = {
   monstera: JUNGLE_PICTURES.leafMonstera,
   palm: JUNGLE_PICTURES.leafPalm,
   banana: JUNGLE_PICTURES.leafBanana,
+  heliconia: JUNGLE_PICTURES.leafHeliconia,
 }
 const px = (n: number) => `${Math.round(n * 10) / 10}px`
 

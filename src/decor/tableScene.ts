@@ -46,7 +46,8 @@ export interface TableSpots {
 }
 
 /** Where something leans in from: a corner of the screen, or a side. */
-export type MarginFrom = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'left' | 'right'
+export type MarginFrom =
+  'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'left' | 'right' | 'top' | 'bottom'
 
 /** A side of a box. */
 export type BoxSide = 'left' | 'right' | 'top' | 'bottom'
@@ -236,12 +237,13 @@ export interface RoomLayout {
 }
 
 /**
- * The room's corners on a PC, in the felt's frame (inside its rim): under the felt, either
- * side of my hand, as wide as eight cards; over it, either side of my partner's (or where
- * it would be), under the header, which cuts what leans in from them; and the room's sides
- * left of the felt and right of it, from the header down to the top of the side players'
- * hands (`sideTop`, in the screen's frame). Under their names, the bidding panel may reach
- * the edges of the screen: nothing leans in there.
+ * The room around a PC table, in the felt's frame (inside its rim): its foot, under the
+ * felt, either side of my hand, as wide as eight cards; its top corners and sides, left of
+ * the felt and right of it, from the header down to the top of the side players' hands
+ * (`sideTop`, in the screen's frame); and its top, under the header, which cuts what leans
+ * in from it, from those corners to my partner's hand (or where it would be). Under the
+ * side players' names, the bidding panel may reach the edges of the screen: nothing leans
+ * in there.
  */
 export function roomMargins(l: RoomLayout, sideTop: number): Margin[] {
   const room = (x: number, y: number, w: number, h: number): Box => ({
@@ -259,8 +261,8 @@ export function roomMargins(l: RoomLayout, sideTop: number): Margin[] {
   return [
     { box: room(0, under, besideHand, l.height - under), from: 'bottom-left' },
     { box: room(l.width - besideHand, under, besideHand, l.height - under), from: 'bottom-right' },
-    { box: room(0, l.header, besideFan, over), from: 'top-left', open: ['left'] },
-    { box: room(l.width - besideFan, l.header, besideFan, over), from: 'top-right', open: ['right'] },
+    { box: room(beside, l.header, besideFan - beside, over), from: 'top', open: [] },
+    { box: room(l.width - besideFan, l.header, besideFan - beside, over), from: 'top', open: [] },
     { box: room(0, l.header, beside, column), from: 'top-left', open: ['left'] },
     { box: room(l.width - beside, l.header, beside, column), from: 'top-right', open: ['right'] },
   ]

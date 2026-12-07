@@ -1,7 +1,7 @@
 /**
  * The sounds of the table (docs/DECOR.md): for each ambiance drawn, the strike of the
- * coinche on the table with the ambiance's own noise (the chips, the glasses, the
- * parrot's cry), and a quiet loop of the room. Short files in the public domain (CC0),
+ * coinche on the table with the ambiance's own noise (the chips, the glasses; the
+ * Jungle's fist alone), and a quiet loop of the room. Short files in the public domain (CC0),
  * listed with their sources in
  * `public/sounds/LICENCE.md`. Pure.
  *
@@ -28,7 +28,7 @@ export const SOUNDS: Partial<Record<AmbianceId, AmbianceSounds>> = {
   poker: { hit: 'poker-hit.mp3', loop: 'poker-loop.mp3' },
   foyer: { hit: 'foyer-hit.mp3', loop: 'foyer-loop.mp3' },
   neon: { hit: 'neon-hit.mp3', loop: 'neon-loop.mp3', cues: { life: 'neon-life.mp3' } },
-  jungle: { hit: 'jungle-hit.mp3', loop: 'jungle-loop.mp3' },
+  jungle: { hit: 'classic-hit.mp3', loop: 'jungle-loop.mp3' },
 }
 
 export interface SoundSettings {

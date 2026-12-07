@@ -30,7 +30,7 @@
 import { computed, ref, watch } from 'vue'
 import { pcRail } from '../decor/ambiances/kit'
 import type { EdgeId, FeltId, ShownEdgeId } from '../decor/catalog'
-import type { DrawnEdgeId } from '../decor/edgeLooks'
+import { type DrawnEdgeId, phoneFeltCorner } from '../decor/edgeLooks'
 import { FELT_LOOKS, type FeltLook, type Orientation } from '../decor/feltLooks'
 import { asset } from '../decor/pictures'
 import type { AmbianceScene } from '../decor/tableScene'
@@ -73,9 +73,13 @@ const corner = computed(() => (table.value?.corner ?? 44) * L.value.u)
 const feltCorner = computed(() => Math.max(0, corner.value - L.value.rim))
 /** The line printed by a reshaped table, or none: the stitching then. */
 const line = computed(() => table.value?.line ?? null)
-/** The stitching, 12 in from the rail, rounded like the felt (more softly than it by default). */
+/**
+ * The stitching, 12 in from the rail (or as far as a reshaped table says), rounded like the
+ * felt (more softly than it by default).
+ */
+const stitch = computed(() => table.value?.stitch ?? 12)
 const stitchCorner = computed(() =>
-  table.value ? Math.max(0, feltCorner.value - 12 * L.value.u) : 30 * L.value.u,
+  table.value ? Math.max(0, feltCorner.value - stitch.value * L.value.u) : 30 * L.value.u,
 )
 const orientation = computed<Orientation>(() => (props.shape === 'phone' ? 'portrait' : 'landscape'))
 
@@ -91,7 +95,7 @@ const bare = computed(() => edge.value === 'none')
 const pc = computed(() => pcRail(L.value.rim, L.value.u, rail.value ? table.value : undefined))
 /** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */
 const PHONE_RIM = 12
-const PHONE_FELT_CORNER = 12
+const phoneCorner = computed(() => phoneFeltCorner(rail.value))
 const LOBBY_RIM = 7
 /** A corner thumbnail: its rail, rounded like the PC table's (44 u outside a 16 u rail). */
 const cornerRim = computed(() => props.rim ?? 7)
@@ -188,7 +192,7 @@ const pcTable = computed(() =>
 const pcCloth = computed(() => ({
   ...cloth.value,
   inset: px(bare.value ? -L.value.rim : pc.value.inward),
-  borderRadius: px(bare.value ? corner.value : feltCorner.value - pc.value.inward),
+  borderRadius: px(bare.value ? corner.value : Math.max(0, feltCorner.value - pc.value.inward)),
 }))
 
 /**
@@ -200,7 +204,7 @@ const phoneCloth = computed(() => ({
   ...(rail.value
     ? {
         border: 'var(--rim) solid transparent',
-        borderRadius: `calc(var(--rim) + ${PHONE_FELT_CORNER}px)`,
+        borderRadius: `calc(var(--rim) + ${phoneCorner.value}px)`,
         backgroundClip: 'padding-box',
         backgroundOrigin: 'border-box',
       }
@@ -229,8 +233,9 @@ const lobbyCloth = computed(() => ({
       class="inset-0"
       :edge="rail"
       radius="0"
-      :inner-radius="`${PHONE_FELT_CORNER}px`"
-      :miter="`calc(var(--rim) + ${PHONE_FELT_CORNER}px)`"
+      :inner-radius="`${phoneCorner}px`"
+      :miter="`calc(var(--rim) + ${phoneCorner}px)`"
+      knots
     />
     <div class="absolute inset-0 shadow-[inset_0_26px_64px_rgba(0,0,0,.3)]" :style="phoneCloth"></div>
     <!-- What is printed on the cloth stays on it, inside the rail -->
@@ -278,9 +283,10 @@ const lobbyCloth = computed(() => ({
       v-if="rail"
       :style="{ inset: px(-L.rim - pc.outward), '--rim': px(pc.thickness) }"
       :edge="rail"
-      :radius="px(corner + pc.outward)"
-      :inner-radius="px(feltCorner - pc.inward)"
-      :miter="px(Math.max(corner + pc.outward, pc.thickness))"
+      :radius="px(corner ? corner + pc.outward : 0)"
+      :inner-radius="px(Math.max(0, feltCorner - pc.inward))"
+      :miter="px(Math.max(corner ? corner + pc.outward : 0, pc.thickness))"
+      :knots="!corner"
     />
     <div
       class="absolute shadow-[inset_0_0_0_3px_var(--ambiance-felt-edge),inset_0_26px_64px_rgba(0,0,0,.3)]"
@@ -302,7 +308,7 @@ const lobbyCloth = computed(() => ({
       v-else-if="!bar"
       data-table-line
       class="absolute border border-dashed border-(--ambiance-stitch)"
-      :style="{ inset: px(12 * L.u), borderRadius: px(stitchCorner) }"
+      :style="{ inset: px(stitch * L.u), borderRadius: px(stitchCorner) }"
     ></div>
     <BarMatPrint
       v-if="bar"

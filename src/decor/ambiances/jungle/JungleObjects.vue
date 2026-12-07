@@ -3,26 +3,25 @@
  * What lies on the Jungle's table (docs/DECOR.md): the sunlight through the leaves on the
  * cloth; a coconut in front of each player, its milk going down at every deal; the score
  * painted on a sign; on a PC, fruits and a flower on the rail, near its corners; the great
- * leaves leaning in from the edges of the screen. Each object on the cloth stands in a free
- * place of the table (`scene.spots`), shrunk to fit it, or is left out when the place is
+ * leaves leaning in from the edges of the screen, behind all. Each object on the cloth
+ * stands in a free place of the table (`scene.spots`), shrunk to fit it, or is left out when the place is
  * too small for it; the fruits lie on the rail, where nothing of the game goes; the leaves
  * in the margins, free places at the edges of the screen. The levels change with the deal
  * and its count only, never while a card is played.
  *
  * The table reacts to the game (`coconutOf`): the taker who falls empties their coconut at
- * once; at the end of the game the parrot lands on a winner's coconut and fresh coconuts
- * are brought to the losers. When the coinche strikes the table, the coconuts hop. Without motion
- * (`prefers-reduced-motion`), nothing sways, drifts nor flies.
+ * once; at the end of the game fresh coconuts are brought to the losers. When the coinche
+ * strikes the table, the coconuts hop. Without motion (`prefers-reduced-motion`), nothing
+ * sways, drifts nor hops.
  */
 import { computed } from 'vue'
-import { coconutOf, leafLayout, parrotLandings } from '../../jungle'
+import { LEAF_RHYTHM, coconutOf, leafLayout } from '../../jungle'
 import { type AmbianceScene, type Box, type Seat, fitIn } from '../../tableScene'
 import { JUNGLE_PICTURES, asset } from '../../pictures'
 import type { Strike } from '../../../stores/strike'
 import Coconut from './Coconut.vue'
 import Dapples from './Dapples.vue'
 import Leaf from './Leaf.vue'
-import Parrot from './Parrot.vue'
 import Sign from './Sign.vue'
 
 const props = defineProps<{
@@ -98,24 +97,10 @@ const fruits = computed(() =>
       style: { ...NEAR_CORNER[f.corner], width: px(FRUIT * f.size * scale.value) },
     })),
 )
-/**
- * The parrot comes only at the end of the game: it lands on a winner's coconut, mine
- * first, centred on it, a little lower than it, so that it stands within the coconut's own
- * square. Its pictures stand it on a perch of their own, which on the rail would read as a
- * stick laid on the table: it perches on the rail once it has pictures without one.
- */
-const parrot = computed(() => {
-  const landing = parrotLandings(facts.value)
-    .map((seat) => cocos.value.find((c) => c.seat === seat))
-    .find((c) => !!c)
-  if (landing) {
-    const width = (landing.size / 1.5) * 0.92
-    return { box: landing.box, width }
-  }
-  return null
-})
-/** The leaves, in the room's corners: as long as a third of the PC's height. */
-const leaves = computed(() => leafLayout(spots.value.margins, 380 * unit.value))
+/** The leaves along the room's edges: the longest a third of the PC's height. */
+const leaves = computed(() =>
+  leafLayout(spots.value.margins, 380 * unit.value, { ...LEAF_RHYTHM, step: LEAF_RHYTHM.step * unit.value }),
+)
 
 /** The light through the leaves: a soft touch, under the cards. */
 const DAPPLE_STRENGTH = 0.5
@@ -124,6 +109,7 @@ const DAPPLE_STRENGTH = 0.5
 <template>
   <div class="absolute inset-0 rounded-[inherit]">
     <Dapples :strength="DAPPLE_STRENGTH" />
+    <Leaf v-for="(l, i) in leaves" :key="`${l.margin.from} ${i}`" :place="l" :index="i" />
     <div
       v-for="c in cocos"
       :key="c.seat"
@@ -153,9 +139,5 @@ const DAPPLE_STRENGTH = 0.5
       :style="{ ...f.style, rotate: `${f.turn}deg` }"
       draggable="false"
     />
-    <div v-if="parrot" class="absolute flex items-center justify-center" :style="at(parrot.box)">
-      <Parrot data-ambiance-object="perroquet" :width="parrot.width" />
-    </div>
-    <Leaf v-for="(l, i) in leaves" :key="`${l.margin.from} ${i}`" :place="l" :index="i" />
   </div>
 </template>
