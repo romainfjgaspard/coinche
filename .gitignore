@@ -24,3 +24,6 @@ captures/
 !.vscode/extensions.json
 .idea
 .DS_Store
+
+# Output of the interaction stability script (frontend-interaction-stability skill)
+interaction-stability-report/
