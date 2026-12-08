@@ -57,13 +57,16 @@ describe('felt looks', () => {
       expect(layers).toContain('data:image/svg+xml')
       expect(layers).not.toContain('.webp')
       expect(decodeURIComponent(layers)).toContain('Siamo tutti')
+      // The second word on one line, on the phone too.
+      expect(decodeURIComponent(layers)).toContain('>ANTIFASCISTI !</text>')
       // The fist and the words alone: no rule, which reads as a stray "|".
       expect(decodeURIComponent(layers)).not.toContain('<line')
       for (const list of [look.sizes!(o), look.repeat!, look.position!])
         expect(count(list)).toBe(count(layers))
     }
-    // Across the phone; on the PC, low enough to clear the blocks beside the trick.
-    expect(look.sizes!('portrait').endsWith('80% auto')).toBe(true)
+    // Across the phone, whose narrowest (360 px) still holds the line; on the PC, low
+    // enough to clear the blocks beside the trick.
+    expect(look.sizes!('portrait').endsWith('90% auto')).toBe(true)
     expect(look.sizes!('landscape').endsWith('auto 56%')).toBe(true)
     expect(look.repeat!.endsWith('no-repeat')).toBe(true)
   })

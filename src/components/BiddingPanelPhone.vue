@@ -152,7 +152,7 @@ const best = computed(() => {
           ]"
           @click="declaration = s"
         >
-          <SuitIcon :suit="s" class="size-6" />
+          <SuitIcon :suit="s" large class="size-6" />
         </button>
         <button
           v-for="d in ['sa', 'ta'] as const"

@@ -10,7 +10,7 @@
  * ne jamais fausser les positions.
  */
 import { computed, ref } from 'vue'
-import { usePixelUi, zoomed } from '../composables/pixelUi'
+import { READING_PIXEL, usePixelUi, zoomed } from '../composables/pixelUi'
 import PlayingCard from './PlayingCard.vue'
 import CardBack from './CardBack.vue'
 import PlayerChip from './PlayerChip.vue'
@@ -61,22 +61,15 @@ const {
 } = useTableState()
 const L = useTableLayout()
 /**
- * At the Arcade, its wide letters: the bids' history widens, and coinching keeps clear of
- * « à toi de parler », longer beside my name.
+ * At the Arcade, its wide letters: coinching keeps clear of « à toi de parler », longer
+ * beside my name.
  */
 const pixel = usePixelUi()
 /**
- * The bids' history, before the zoom: 300 wide; at the Arcade wider, as far as my partner's
- * companion leaves it, at most 340 (`ambianceScene`, `afterHistory`).
+ * The bids' history, before the zoom: 300 wide, at the Arcade too, whose history is on the
+ * reading pixel (`READING_PIXEL`).
  */
-const historyWidth = computed(() => {
-  if (!pixel.value) return 300
-  const l = L.value
-  const fw = l.felt.w - 2 * l.rim
-  const edge = 28 * l.u + inset.value
-  const room = (fw / 2 - 290 * l.t - 10 * l.u - 84 * l.u - 10 * l.u - edge) / l.t
-  return Math.max(300, Math.min(340, Math.floor(room)))
-})
+const HISTORY_WIDTH = 300
 /**
  * At the Arcade, the history keeps above the left player's place, its bids scrolling past
  * that, the last ones in view: in pixels before the zoom.
@@ -156,12 +149,14 @@ const origins = computed<Record<Spot, Vector>>(() => {
 })
 
 /**
- * The piles of tricks gathered (docs/DECOR.md), face down, one per team, in front of the
- * seat of its first taker, each by its player's card of the trick, turning round the
- * cross: mine right of my card, my partner's left of theirs, the left opponent's under
- * theirs, the right one's over theirs. A box per seat, always the same, that holds a whole
- * deal's tricks: a pile grows inside it.
+ * The piles of tricks gathered (docs/DECOR.md), face down, one per team at a fixed place,
+ * facing each other across the trick: ours right of my card, at the foot of the felt;
+ * theirs left of the left opponent's card, in its upper half. A box each, always the
+ * same, that holds a whole deal's tricks: a pile grows inside it.
  */
+type PileSpot = 'me' | 'left'
+const PILE_SPOTS: readonly PileSpot[] = ['me', 'left']
+const isPileSpot = (s: Spot): s is PileSpot => (PILE_SPOTS as readonly Spot[]).includes(s)
 const pileCardW = computed(() => Math.round(64 * L.value.u))
 const pileStep = computed(() => ({ x: Math.round(5 * L.value.u), y: -Math.round(4 * L.value.u) }))
 const pileBox = computed(() =>
@@ -181,7 +176,12 @@ const lastBlock = computed(() => {
   const bottom = l.felt.y + l.felt.h - l.rim - Math.round(22 * l.u)
   return { left: right - size.w * l.t, top: bottom - size.h * l.t }
 })
-const pileAt = computed<Record<Spot, Vector>>(() => {
+/** The right of the bidding history and of what keeps clear of it, in the felt's frame. */
+const historyRight = computed(() => {
+  const l = L.value
+  return Math.round(28 * l.u + inset.value + HISTORY_WIDTH * l.t + 10 * l.u)
+})
+const pileAt = computed<Record<PileSpot, Vector>>(() => {
   const l = L.value
   const c = trickCenters.value
   const b = pileBox.value
@@ -192,17 +192,23 @@ const pileAt = computed<Record<Spot, Vector>>(() => {
   const top = l.felt.y + l.rim + lineMargin.value
   const bottom = l.felt.y + l.felt.h - l.rim - lineMargin.value
   const last = lastBlock.value
+  /**
+   * Theirs right of the bidding history, which stands there while the bidding lasts: left
+   * of the left opponent's card, in its upper half; on a rounder table, whose blocks stand
+   * further in, there is no room for it there, and it lies over that card.
+   */
+  const theirPile = (): Vector => {
+    const x = Math.max(l.felt.x + l.rim + historyRight.value, c.left.x - half.w - gap - b.w)
+    return x + b.w <= c.left.x - half.w - tight
+      ? { x, y: Math.max(top, c.left.y - Math.round(24 * l.u) - b.h) }
+      : { x, y: c.left.y - half.h - tight - b.h }
+  }
   return {
     me: {
       x: Math.max(c.me.x + half.w + tight, Math.min(c.me.x + half.w + gap, last.left - tight - b.w)),
       y: bottom - b.h,
     },
-    top: { x: c.top.x - half.w - gap - b.w, y: top },
-    left: { x: c.left.x - half.w - gap - b.w, y: c.left.y + Math.round(24 * l.u) },
-    right: {
-      x: c.right.x + half.w + gap,
-      y: Math.max(top, Math.min(c.right.y - Math.round(24 * l.u), last.top - gap / 2) - b.h),
-    },
+    left: theirPile(),
   }
 })
 const pileShown = computed(() =>
@@ -213,7 +219,7 @@ const pileOf = (spot: Spot) => pileShown.value.find((p) => p.spot === spot)
 function gatherTo(): PileTop | null {
   const spot = lastPileSpot()
   const pile = piles.value.find((p) => p.spot === spot)
-  if (!spot || !pile) return null
+  if (!spot || !pile || !isPileSpot(spot)) return null
   const at = pileCardAt(pileStep.value, 8, pile.count - 1)
   const box = pileAt.value[spot]
   return {
@@ -242,10 +248,13 @@ const bidsVisible = ref(false)
 const lift = computed(() => L.value.cardH - L.value.handVisible + Math.round(10 * L.value.u))
 
 /**
- * The free places of the felt for the ambiance's objects (docs/DECOR.md), inside its rim:
- * around the trick's cross, clear of the contract (top left), the last trick and the
- * tricks won (bottom right), the bidding panel in the middle, and a place in front of each
- * player.
+ * The free places of the felt for the ambiance's objects (docs/DECOR.md), inside its rim,
+ * the same in every ambiance: the score's frame at the top right, facing the contract;
+ * each player's object at the edge of the felt, in front of their name; the stake against
+ * the contract; each side's stacks by its pile of tricks; one more place, by the score's
+ * frame. All clear of the trick's cross, the piles, the contract and the bidding's history
+ * (top left), the last trick and the tricks' count (bottom right). The bidding panel, in
+ * the middle from the top, hides my partner's object whole while it is open.
  */
 const ambianceScene = computed<AmbianceScene>(() => {
   const l = L.value
@@ -253,76 +262,91 @@ const ambianceScene = computed<AmbianceScene>(() => {
   const fw = l.felt.w - 2 * l.rim
   const fh = l.felt.h - 2 * l.rim
   const tw = l.trickW
-  const th = Math.round(tw * 1.44)
   const cx = fw / 2
   const cy = fh / 2
-  const crossLeft = cx - Math.round(tw * 1.06) - tw / 2
   const edge = 28 * u + inset.value
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
-  const column = crossLeft - 20 * u - edge
   /** Under the contract (and the bidding history, as tall as four rounds of bids). */
   const underContract = 24 * u + 300 * l.t
-  const lower = fh * 0.66
-  /** The bidding panel lies over the middle of the felt, from its top. */
-  const panelLeft = cx - 290 * l.t
+  /** Right of the bidding history (`HISTORY_WIDTH`, at the scale of the blocks). */
+  const afterHistory = historyRight.value
   const glass = { w: 72 * u, h: 115 * u }
-  /** The piles of tricks, in the felt's frame: the objects keep clear of them. */
-  const pile = (spot: Spot) => ({
-    x: pileAt.value[spot].x - l.felt.x - l.rim,
-    y: pileAt.value[spot].y - l.felt.y - l.rim,
-  })
-  const rightOfRightPile = pile('right').x + pileBox.value.w + 10 * u
-  const topRight = box(rightOfRightPile, 24 * u, fw - edge - rightOfRightPile, 200 * u)
-  /** My glass, at the foot of the felt, clear of the bidding panel too. */
-  const mine = box(panelLeft - 10 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h)
-  const leftOfLeftPile = pile('left').x - 10 * u
-  const bottomLeft = box(
-    edge,
-    lower,
-    Math.min(column, mine.x - 10 * u - edge, leftOfLeftPile - edge),
-    fh - 24 * u - lower,
-  )
-  /** My side's stacks, at the foot of that corner: the pot takes what is left above them. */
-  const stacksTop = fh - 24 * u - 130 * u
-  const myStacks = box(edge, stacksTop, bottomLeft.w, 130 * u)
+  const companion = { w: 84 * u, h: 110 * u }
+  const gap = 10 * u
+  /** The piles of tricks and the last trick's block, in the felt's frame. */
+  const pile = (spot: PileSpot) =>
+    box(
+      pileAt.value[spot].x - l.felt.x - l.rim,
+      pileAt.value[spot].y - l.felt.y - l.rim,
+      pileBox.value.w,
+      pileBox.value.h,
+    )
+  const ourPile = pile('me')
+  const theirPile = pile('left')
+  const last = { x: lastBlock.value.left - l.felt.x - l.rim, y: lastBlock.value.top - l.felt.y - l.rim }
+  /** The score's frame: one place and one size for the slate, the sign and the screen. */
+  const board = box(fw - edge - 240 * u, 20 * u, 240 * u, 140 * u)
+  /**
+   * The bidding panel at its smallest (`BiddingPanel`: 480 wide, at the blocks' scale and a
+   * little more, 22 from the felt's top; as short as the answer to a coinche): an object in
+   * front of my partner lies wholly under it, or the panel would hide half of it.
+   */
+  const panelZoom = l.t * 1.15
+  const panel = { left: cx - 240 * panelZoom, top: 22 * u, h: 160 * panelZoom }
+  /** Left of a card of the trick's cross. */
+  const besideCard = cx - tw / 2 - 14 * u - glass.w
   const seats = {
-    me: mine,
-    // Between the bidding history and the bidding panel, where a taller glass would touch
-    // the history on a small screen: the glass across the table stands a little smaller.
-    top: box(panelLeft - 70 * u, 2 * u, 60 * u, 88 * u),
+    // Left of my card, and of the bidding panel, which may reach the felt's foot.
+    me: box(Math.min(besideCard, panel.left - gap - glass.w), fh - glass.h - 8 * u, glass.w, glass.h),
+    top: box(
+      Math.max(besideCard, panel.left + 4 * u),
+      panel.top + 4 * u,
+      glass.w,
+      Math.min(glass.h, panel.h - 8 * u),
+    ),
     left: box(16 * u, cy + 30 * u, glass.w, glass.h),
-    // Standing where a smaller glass stood: it grows upwards, clear of the tricks' count.
-    right: box(fw - 16 * u - glass.w, cy + 46 * u - th / 2 - glass.h, glass.w, glass.h),
+    // Between the score's frame and the last trick, as high as they leave it.
+    right: box(
+      fw - 16 * u - glass.w,
+      board.y + board.h + gap,
+      glass.w,
+      Math.max(0, last.y - gap - board.y - board.h - gap),
+    ),
+  }
+  /** Beside each place, towards the middle of the table (the Arcade's monsters). */
+  const beside = {
+    me: box(seats.me.x - gap - companion.w, fh - companion.h - 8 * u, companion.w, companion.h),
+    top: box(
+      Math.max(afterHistory, panel.left + 4 * u, seats.top.x - gap - companion.w),
+      panel.top + 4 * u,
+      Math.max(0, Math.min(companion.w, seats.top.x - gap - Math.max(afterHistory, panel.left + 4 * u))),
+      Math.min(companion.h, panel.h - 8 * u),
+    ),
+    left: box(seats.left.x + seats.left.w + gap, seats.left.y, companion.w, companion.h),
+    right: box(seats.right.x - gap - companion.w, seats.right.y, companion.w, seats.right.h),
   }
   /**
-   * Beside each place, towards the middle of the table: left of mine, right of the left
-   * one, under my partner's (between the bidding history and the bidding panel), left of
-   * the right one.
+   * The Poker's score, its two sides' stacks, at the score's frame, ours above: taller than
+   * the frame, down to the last trick (Romain, 08/12/2026: as big as the stacks were), the
+   * Poker laying no other object there; the stake under the contract.
    */
-  const companion = { w: 84 * u, h: 110 * u }
-  /** Right of the bidding history (`historyWidth`, at the scale of the blocks): my partner's companion stops there. */
-  const afterHistory = edge + historyWidth.value * l.t + 10 * u
-  const topBeside = Math.max(panelLeft - 10 * u - companion.w, afterHistory)
-  const beside = {
-    me: box(mine.x - 10 * u - companion.w, fh - companion.h - 28 * u, companion.w, companion.h),
-    left: box(seats.left.x + seats.left.w + 10 * u, seats.left.y, companion.w, companion.h),
-    top: box(topBeside, 98 * u, Math.max(0, panelLeft - 10 * u - topBeside), companion.h),
-    right: box(seats.right.x - 10 * u - companion.w, seats.right.y, companion.w, companion.h),
-  }
+  const scoreH = Math.min(200 * u, last.y - gap - board.y)
+  const ours = box(board.x, board.y, board.w, scoreH / 2)
+  const theirs = box(board.x, board.y + scoreH / 2, board.w, scoreH / 2)
+  /** By the score's frame, on its left: the ashtray. */
+  const byBoard = box(board.x - gap - 130 * u, 20 * u, 130 * u, 120 * u)
   return {
     facts: ambianceFacts.value,
     spots: {
       unit: u,
-      sides: [myStacks, topRight],
-      pot: box(edge, underContract, Math.min(column, leftOfLeftPile - edge), stacksTop - underContract),
-      board: topRight,
-      free: [bottomLeft],
+      sides: [ours, theirs],
+      pot: box(edge, underContract, Math.max(0, theirPile.x - gap - edge), fh - 24 * u - underContract),
+      board,
+      free: [byBoard],
       margins: roomMargins(l, sideFanTop.value),
       seats,
       beside,
-      piles: Object.fromEntries(
-        spots.map((s) => [s, box(pile(s).x, pile(s).y, pileBox.value.w, pileBox.value.h)]),
-      ),
+      piles: { me: ourPile, left: theirPile },
     },
   }
 })
@@ -545,7 +569,7 @@ const teams = computed(() => [
 
     <!-- The piles of tricks gathered, face down, round the trick's cross -->
     <TrickPile
-      v-for="spot in spots"
+      v-for="spot in PILE_SPOTS"
       :key="`pile-${spot}`"
       :seat="spot"
       class="absolute"
@@ -640,7 +664,7 @@ const teams = computed(() => [
         top: px(L.felt.y + L.rim + Math.round(24 * L.u)),
       }"
     >
-      <div :style="{ ...zoomed(L.t), width: px(historyWidth) }">
+      <div :style="{ ...zoomed(L.t, READING_PIXEL), width: px(HISTORY_WIDTH) }">
         <BiddingHistory :max-height="historyHeight" />
       </div>
     </div>

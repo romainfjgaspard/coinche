@@ -78,6 +78,33 @@ export function milkSurface(level: number): { radius: number; depth: number } {
   return { radius: Math.sqrt(1 - depth * depth), depth }
 }
 
+/** An ellipse, its centre and its two radii. */
+export interface Ellipse {
+  cx: number
+  cy: number
+  rx: number
+  ry: number
+}
+
+/** How far down the milk's centre sinks when the coconut is empty, in radii of its opening. */
+const MILK_SINK = 0.6
+
+/**
+ * The milk's surface in a coconut seen in three quarters, in the frame of its picture: the
+ * whole opening (`opening`) when full; going down, narrower as in a round bowl
+ * (`milkSurface`) and lower, its near side then hidden by the rim (the painter clips it to
+ * the opening).
+ */
+export function milkEllipse(level: number, opening: Ellipse): Ellipse {
+  const { radius, depth } = milkSurface(level)
+  return {
+    cx: opening.cx,
+    cy: opening.cy + MILK_SINK * depth * opening.ry,
+    rx: opening.rx * radius,
+    ry: opening.ry * radius,
+  }
+}
+
 /** A line of the painted sign. */
 export interface SignLine {
   label: string
@@ -173,6 +200,24 @@ export const LEAF_RHYTHM: LeafRhythm = {
     ],
   ],
   lean: 55,
+}
+
+/**
+ * A phone's leaves (Romain, 08/12/2026, Q5): in each side's margin a single small tuft of
+ * three leaves at its middle, coming straight in from the edge and fanning a little, the
+ * middle one the longest. Its margin bounds it: it bites into the felt only as deep.
+ */
+export const LEAF_TUFT: LeafRhythm = {
+  step: 1000,
+  corner: [],
+  groups: [
+    [
+      { shift: 0, turn: -24, reach: 0.8 },
+      { shift: 0, turn: 24, reach: 0.75 },
+      { shift: 0, turn: 0, reach: 1 },
+    ],
+  ],
+  lean: 0,
 }
 
 type Point = { x: number; y: number }

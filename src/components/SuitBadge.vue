@@ -1,34 +1,41 @@
 <script setup lang="ts">
 /**
- * La pastille ivoire qui porte une couleur d'atout — ou SA / TA. Une seule pastille pour
- * toute l'app : chaque écran avait la sienne, avec un caractère de police jamais centré.
+ * The ivory badge that carries a trump suit, or SA / TA. One badge for the whole app:
+ * every screen used to have its own, with a font character never centred.
  *
- * Le symbole occupe un peu plus des deux tiers du rond, avec des marges égales au pixel
- * près. Centré par son cadre, le cœur paraissait trop haut : sa masse est en haut (centre
- * de masse 10,8 % au-dessus du centre de son cadre, mesuré le 21/10/2026). On le descend
- * de la moitié de cet écart, le réglage optique d'usage ; les trois autres sont équilibrés.
+ * The symbol takes a little over two thirds of the disc, with margins equal to the pixel.
+ * Centred by its frame, the heart looked too high: its mass is at the top (centre of mass
+ * 10.8 % above the centre of its frame, measured on 21/10/2026). It goes down by half that
+ * gap, the usual optical adjustment; the three others are balanced.
+ *
+ * On the game screen of an ambiance that imposes its look (the Arcade), a square of its
+ * grid, its corners cut by a pixel, the suit of its deck two pixels in from each side: the
+ * index's suit, or the pip's on a large badge (the contract), sized in the text's eighths
+ * like the letters (`PixelSuit`).
  */
 import { computed } from 'vue'
 import type { Declaration } from '../game/bidding'
 import type { Suit } from '../game/cards'
 import { isRed } from '../game/display'
+import { usePixelUi } from '../composables/pixelUi'
 import SuitIcon from './SuitIcon.vue'
+import PixelSuit from './PixelSuit.vue'
 
 const props = withDefaults(defineProps<{ suit: Declaration; size?: number }>(), { size: 24 })
 
 const text = computed(() => props.suit === 'sa' || props.suit === 'ta')
-/** La couleur, quand c'en est une : SA et TA s'écrivent en lettres. */
+/** The suit, when it is one: SA and TA are written in letters. */
 const color = computed<Suit | null>(() => (text.value ? null : (props.suit as Suit)))
-/** Le symbole : 68 % du rond, arrondi pour laisser la même marge de chaque côté. */
+/** The symbol: 68 % of the disc, rounded to leave the same margin on each side. */
 const iconSize = computed(() => {
   const margin = Math.round((props.size * (1 - 0.68)) / 2)
   return props.size - 2 * margin
 })
-/** Le décalage optique, vers le bas, en part de la taille du symbole. */
+/** The optical offset, downwards, as a share of the symbol's size. */
 const OPTICAL_DROP: Record<Suit, number> = { h: 0.054, s: 0, d: 0, c: 0 }
 /**
- * Le carreau est étroit (51 % du rond en largeur, contre 60 à 69 % pour les autres) : à
- * hauteur égale, il paraissait plus petit. Il grandit d'un cran.
+ * The diamond is narrow (51 % of the disc in width, against 60 to 69 % for the others): at
+ * the same height, it looked smaller. It grows a notch.
  */
 const OPTICAL_SCALE: Record<Suit, number> = { h: 1, s: 1, d: 1.12, c: 1 }
 const transform = computed(() => {
@@ -49,10 +56,33 @@ const label = computed(() =>
       ? 'tout-atout'
       : { s: 'pique', h: 'cœur', d: 'carreau', c: 'trèfle' }[props.suit],
 )
+
+const pixel = usePixelUi()
+/** On the grid, a large badge (the contract's) carries the pip's suit, 9 × 9, else the index's, 7 × 7. */
+const large = computed(() => props.size >= 30)
+/** The badge's side on the grid, in pixels of the grid: the suit and two pixels around it. */
+const side = computed(() => (large.value ? 13 : 11))
 </script>
 
 <template>
   <span
+    v-if="pixel"
+    role="img"
+    :aria-label="label"
+    class="inline-flex shrink-0 items-center justify-center rounded-sm bg-ivory"
+    :class="color && isRed(color) ? 'text-red-card' : 'text-felt-dark'"
+    :style="{
+      width: text ? undefined : `${side / 8}em`,
+      minWidth: `${side / 8}em`,
+      height: `${side / 8}em`,
+      padding: text ? '0 0.25em' : undefined,
+    }"
+  >
+    <template v-if="!color">{{ suit.toUpperCase() }}</template>
+    <PixelSuit v-else :suit="color" :large="large" />
+  </span>
+  <span
+    v-else
     role="img"
     :aria-label="label"
     class="inline-flex shrink-0 items-center justify-center rounded-full bg-ivory leading-none font-bold"

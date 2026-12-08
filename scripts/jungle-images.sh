@@ -55,18 +55,25 @@ for id in "${!LEAVES[@]}"; do
   ff -i "$SRC/${LEAVES[$id]}" -vf "scale=400:600:flags=lanczos" $(alpha) $(webp 78) "$OUT/jungle/leaf-$id.webp"
 done
 
-# The empty coconut, cut to its round shell (the app draws its milk), and the straw.
-ff -i "$SRC/Demi-noix de coco détaillée.png" -vf "crop=1080:1080:81:106,scale=192:192:flags=lanczos" \
+# The opened coconut, seen in three quarters, its milk and its straw in the picture: cut to
+# its outline (692 × 906 from 280, 150), the colour under its transparent ground made the
+# shell's green, that scaling does not bleed it into the edge. The app paints its milk in
+# the opening (`Coconut.vue`), then the straw over it: the same pixels, cut from the same
+# picture along the straw's two edges (x = 848 - 0.461 (y - 236) and 816 - 0.467 (y - 446)
+# on the original), down to where it enters the milk.
+coconut="$SRC/Noix de coco ouverte et sa paille.png"
+coco_box="crop=692:906:280:150"
+coco_ground="geq=r='if(lt(alpha(X,Y),1),104,r(X,Y))':g='if(lt(alpha(X,Y),1),134,g(X,Y))':b='if(lt(alpha(X,Y),1),48,b(X,Y))':a='alpha(X,Y)'"
+straw_band="between(X+280,848-0.461*(Y+150-236)-2,816-0.467*(Y+150-446)+2)*lte(Y+150,548)"
+ff -i "$coconut" -vf "format=rgba,$coco_box,$coco_ground,scale=192:-2:flags=lanczos" \
   $(alpha) $(webp 82) "$OUT/jungle/coconut.webp"
-ff -i "$SRC/Paille en papier rayée verte et blanche.png" -vf "crop=1190:1196:36:40,scale=192:-2:flags=lanczos" \
+ff -i "$coconut" -vf "format=rgba,$coco_box,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*$straw_band',scale=192:-2:flags=lanczos" \
   $(alpha) $(webp 82) "$OUT/jungle/straw.webp"
 
-# The fruits, three pieces of one picture: the mango, the two halves of the lime, the
-# hibiscus.
-fruits="$SRC/Mangue, citrons verts et hibiscus tropical.png"
-ff -i "$fruits" -vf "crop=392:550:25:210,scale=136:-2:flags=lanczos" $(alpha) $(webp 82) "$OUT/jungle/mango.webp"
-ff -i "$fruits" -vf "crop=536:280:423:382,scale=180:-2:flags=lanczos" $(alpha) $(webp 82) "$OUT/jungle/lime.webp"
-ff -i "$fruits" -vf "crop=552:544:972:246,scale=160:-2:flags=lanczos" $(alpha) $(webp 82) "$OUT/jungle/hibiscus.webp"
+# The fruits and the flower, one picture each, cut to their outline.
+ff -i "$SRC/jungle_mangue.png" -vf "crop=603:623:210:201,scale=128:-2:flags=lanczos" $(alpha) $(webp 82) "$OUT/jungle/mango.webp"
+ff -i "$SRC/jungle_citrons_verts.png" -vf "crop=719:428:152:297,scale=144:-2:flags=lanczos" $(alpha) $(webp 82) "$OUT/jungle/lime.webp"
+ff -i "$SRC/jungle_hibiscus.png" -vf "crop=684:622:169:200,scale=128:-2:flags=lanczos" $(alpha) $(webp 82) "$OUT/jungle/hibiscus.webp"
 
 # The painted sign, blank (the app paints the score on it).
 ff -i "$SRC/Panneau en bois blanc patiné.png" -vf "crop=1474:764:30:143,scale=360:-2:flags=lanczos" \

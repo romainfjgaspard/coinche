@@ -77,29 +77,19 @@ const FIST =
 
 /**
  * The slogan, laid once in the middle of the cloth: a raised fist over "Siamo tutti",
- * "ANTIFASCISTI !" in a typewriter's letters. Taller on the phone's upright felt, where
- * the second line breaks in two.
+ * "ANTIFASCISTI !" on one line, in a typewriter's letters; the same drawing on the phone
+ * and the PC, only sized apart (`FELT_LOOKS`).
  */
-function slogan(o: Orientation): string {
+const SLOGAN = (() => {
   const ink = '#f4f1ea'
   const type = `font-family='Courier New, Courier, Nimbus Mono PS, monospace' font-weight='700' fill='${ink}' text-anchor='middle'`
-  const lines =
-    o === 'portrait'
-      ? [
-          `<text x='500' y='390' font-size='118' ${type}>Siamo tutti</text>`,
-          `<text x='500' y='520' font-size='118' ${type} letter-spacing='4'>ANTIFA-</text>`,
-          `<text x='500' y='650' font-size='118' ${type} letter-spacing='4'>SCISTI !</text>`,
-        ]
-      : [
-          `<text x='500' y='390' font-size='112' ${type}>Siamo tutti</text>`,
-          `<text x='500' y='520' font-size='112' ${type} letter-spacing='2'>ANTIFASCISTI !</text>`,
-        ]
-  const height = o === 'portrait' ? 790 : 660
   return svgUrl(
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 ${height}' width='1000' height='${height}'>` +
-      `<g transform='translate(450 30)'>${FIST}</g>${lines.join('')}</svg>`,
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 660' width='1000' height='660'>` +
+      `<g transform='translate(450 30)'>${FIST}</g>` +
+      `<text x='500' y='390' font-size='112' ${type}>Siamo tutti</text>` +
+      `<text x='500' y='520' font-size='112' ${type} letter-spacing='2'>ANTIFASCISTI !</text></svg>`,
   )
-}
+})()
 
 /** A bar mat: the weave on its cloth, its print in its ink around its medallion. */
 const bar = (id: BarFeltId, cloth: string, ink: string): FeltLook => ({
@@ -131,8 +121,8 @@ export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
   melenchon: portrait('#37202c', 'portraits/melenchon-tile.webp'),
   antifascisti: {
     cloth: '#0b0b0b',
-    layers: (o) => `${WEAVE},${slogan(o)}`,
-    sizes: (o) => (o === 'portrait' ? 'auto,auto,80% auto' : 'auto,auto,auto 56%'),
+    layers: () => `${WEAVE},${SLOGAN}`,
+    sizes: (o) => (o === 'portrait' ? 'auto,auto,90% auto' : 'auto,auto,auto 56%'),
     repeat: 'repeat,repeat,no-repeat',
     position: '0 0,0 0,center',
   },

@@ -426,7 +426,9 @@ const ambianceScene = computed<AmbianceScene>(() => {
       pot: null,
       // At the Arcade, narrower: the trump's badge, in its wide letters, reaches further left.
       board: at(W / 2 - 62, 64, narrow.value ? 100 : 124, b.top - 72),
-      free: [lowerRight],
+      // Nothing more on a phone: a small screen keeps only the score, the players' objects
+      // and the piles.
+      free: [],
       // A phone leaves no margin worth leaning anything in from.
       margins: [],
       beside: {},
@@ -441,7 +443,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
           glass.w,
           Math.min(glass.h, chips - 4 - 102),
         ),
-        me: at(4, L.value.height - visibleMain.value - 44, 34, 42),
+        // Right of my card, under the right player's pile.
+        me: lowerRight,
       },
     },
   }

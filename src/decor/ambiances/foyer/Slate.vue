@@ -14,12 +14,12 @@ const props = defineProps<{ sides: Side[]; size: number }>()
 
 const id = useId()
 /**
- * The slate's picture, 120 × 81 on the drawing, its board between x 10 and 110 and y 9 and
- * 69: the lines are written from y 12 to 66, smaller for three sides.
+ * The slate's picture, 120 × 81 on the drawing, seen straight from above, its board between
+ * x 9 and 111 and y 9 and 72: the lines are written from y 12 to 69, smaller for three sides.
  */
 const picture = asset(FOYER_PICTURES.slate)
 const SLATE_HEIGHT = 81
-const BOARD = { top: 12, bottom: 66 }
+const BOARD = { top: 12, bottom: 69 }
 const LINE = computed(() => (BOARD.bottom - BOARD.top) / props.sides.length)
 const top = BOARD.top
 const type = computed(() => (props.sides.length > 2 ? 0.74 : 1))

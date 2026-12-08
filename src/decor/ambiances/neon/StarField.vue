@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The attract screen under the Arcade's glass (docs/DECOR.md, A3, A8): dim stars, one or
- * two pixels of the grid, and two or three planets standing still, one with its rings.
- * Neither objects nor obstacles: the background, dim so that the cards read over it. Each
+ * two pixels of the grid, and on a PC three planets standing still at fixed places, far
+ * from the cards, one with its rings; none on a phone, whose small screen keeps only the
+ * score, the players' objects and the piles. Neither objects nor obstacles: the background, dim so that the cards read over it. Each
  * is placed on the grid of the glass (CSS `round()`), never between two of its pixels.
  */
 import { starField } from '../../arcade'
@@ -18,12 +19,9 @@ const PLANETS = {
   pc: [
     { x: 0.58, y: 0.06, r: 9, ringed: true, ink: 0 },
     { x: 0.31, y: 0.7, r: 6, ringed: false, ink: 1 },
-    { x: 0.88, y: 0.86, r: 4, ringed: false, ink: 2 },
+    { x: 0.2, y: 0.9, r: 4, ringed: false, ink: 2 },
   ],
-  phone: [
-    { x: 0.06, y: 0.19, r: 6, ringed: true, ink: 0 },
-    { x: 0.06, y: 0.62, r: 4, ringed: false, ink: 1 },
-  ],
+  phone: [],
 }
 const planets = (props.shape === 'pc' ? PLANETS.pc : PLANETS.phone).map((p) => ({
   ...p,

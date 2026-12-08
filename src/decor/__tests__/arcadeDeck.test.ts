@@ -3,6 +3,7 @@ import { DECK, rankOf, suitOf } from '../../game/cards'
 import {
   CARD_SIZE,
   MINI_SIZE,
+  aceSuit,
   arcadeCardSvg,
   arcadeMarks,
   cardIndex,
@@ -10,10 +11,11 @@ import {
   cardSprite,
   courtMonster,
   miniSprite,
+  pipSuit,
   turned,
 } from '../arcadeDeck'
 import { BACK_SIZE } from '../arcadeArt'
-import { spriteSize } from '../pixels'
+import { scale2x, spriteSize } from '../pixels'
 
 const at = (sprite: readonly string[], x: number, y: number) => sprite[y][x]
 const COURTS = DECK.filter((c) => ['J', 'Q', 'K'].includes(rankOf(c)))
@@ -81,11 +83,38 @@ describe('the Arcade cards', () => {
     expect(s.slice(41).join('\n')).not.toEqual(s.slice(0, 41).join('\n'))
   })
 
-  it("draws the ace's one suit with twice the pixels, never pixels twice as big", () => {
-    const pipsOf = (card: '7s' | 'As') =>
-      count(cardSprite(card), 'x') - 2 * count(cardIndex(rankOf(card), 's'), 'x')
-    // Scale2x: four times the pixels of a 9 × 9 pip, give or take its refined edges.
-    expect(pipsOf('As') / (pipsOf('7s') / 7)).toBeCloseTo(4, 0)
+  it("draws the ace's one suit by hand, about twice a pip, never pixels twice as big", () => {
+    for (const suit of ['h', 'd', 's', 'c'] as const) {
+      const ace = aceSuit(suit)
+      const { w, h } = spriteSize(ace)
+      expect(w).toBeGreaterThanOrEqual(13)
+      expect(h).toBeGreaterThanOrEqual(16)
+      // Drawn as it is, not a pip refined by Scale2x.
+      expect(ace).not.toEqual(scale2x(pipSuit(suit)))
+      // Laid in the middle of the ace.
+      const card = cardSprite(`A${suit}`)
+      const x = Math.round((CARD_SIZE.w - w) / 2)
+      const y = Math.round((CARD_SIZE.h - h) / 2)
+      expect(card.slice(y, y + h).map((row) => row.slice(x, x + w).replaceAll('e', '.'))).toEqual(ace)
+    }
+  })
+
+  it("never joins two parts of the ace's suit by a corner alone", () => {
+    // Two inked pixels meeting only at a corner, the two beside them empty: the stray
+    // links Scale2x drew between the leaves of the spade and the club.
+    const corners = (sprite: readonly string[]) => {
+      const found: [number, number][] = []
+      const ink = (x: number, y: number) => sprite[y][x] !== '.'
+      for (let y = 0; y + 1 < sprite.length; y++)
+        for (let x = 0; x + 1 < sprite[0].length; x++)
+          if (
+            (ink(x, y) && ink(x + 1, y + 1) && !ink(x + 1, y) && !ink(x, y + 1)) ||
+            (ink(x + 1, y) && ink(x, y + 1) && !ink(x, y) && !ink(x + 1, y + 1))
+          )
+            found.push([x, y])
+      return found
+    }
+    for (const suit of ['h', 'd', 's', 'c'] as const) expect(corners(aceSuit(suit))).toEqual([])
   })
 
   it('makes each of the 12 court cards its own: a monster per suit, a headgear per rank', () => {

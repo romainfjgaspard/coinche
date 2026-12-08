@@ -228,28 +228,42 @@ describe('resolveDecor', () => {
     expect(resolveDecor({ ambiance: 'foyer', back: 'blue-lattice' }).back).toBe('blue-lattice')
   })
 
-  it("shows the ambiance's own back for the matching one, before the deck's: it follows the ambiance", () => {
-    expect(resolveDecor({ ambiance: 'poker', deck: 'presidentiel' }).back).toBe('casino')
-    expect(resolveDecor({ ambiance: 'foyer', deck: 'classic' }).back).toBe('coaster')
+  it.each([
+    ['poker', 'canopee', 'canopee'],
+    ['foyer', 'arcade', 'arcade'],
+    ['classic', 'presidentiel', 'marianne'],
+    ['poker', 'presidentiel', 'marianne'],
+    ['foyer', 'presidentiel', 'marianne'],
+    ['neon', 'presidentiel', 'marianne'],
+    ['jungle', 'presidentiel', 'marianne'],
+    ['neon', 'canopee', 'canopee'],
+    ['jungle', 'arcade', 'arcade'],
+    ['classic', 'canopee', 'canopee'],
+    ['classic', 'arcade', 'arcade'],
+  ])(
+    "shows, in %s with the %s deck, that deck's back: the last deck chosen leads",
+    (ambiance, deck, back) => {
+      expect(resolveDecor({ ambiance, deck, back: 'matching' }).back).toBe(back)
+    },
+  )
+
+  it("shows the ambiance's own back with its own deck, and with the Classic deck, which has none", () => {
+    expect(resolveDecor({ ambiance: 'neon', deck: 'arcade' }).back).toBe('arcade')
+    expect(resolveDecor({ ambiance: 'jungle', deck: 'canopee' }).back).toBe('foliage')
     for (const [ambiance, back] of [
+      ['classic', 'red-lattice'],
       ['poker', 'casino'],
       ['foyer', 'coaster'],
       ['neon', 'arcade'],
       ['jungle', 'foliage'],
     ])
-      expect(resolveDecor({ ambiance, deck: 'canopee', back: 'matching' }).back).toBe(back)
-    const chosen = resolveDecor({ deck: 'presidentiel', back: 'art-deco' })
-    expect(chosen.back).toBe('art-deco')
+      expect(resolveDecor({ ambiance, deck: 'classic', back: 'matching' }).back).toBe(back)
   })
 
-  it("shows the deck's own back in Classic, whose red lattice is only the plain default", () => {
-    expect(resolveDecor({ ambiance: 'classic', deck: 'presidentiel' }).back).toBe('marianne')
-    expect(resolveDecor({ ambiance: 'classic', deck: 'canopee', back: 'matching' }).back).toBe('canopee')
-    expect(resolveDecor({ ambiance: 'classic', deck: 'classic' }).back).toBe('red-lattice')
-    expect(resolveDecor({ ambiance: 'classic', deck: 'arcade' }).back).toBe('arcade')
-    // Elsewhere, the ambiance's own back first, as with every deck.
-    expect(resolveDecor({ ambiance: 'poker', deck: 'arcade' }).back).toBe('casino')
-    expect(resolveDecor({ ambiance: 'neon', deck: 'classic' }).back).toBe('arcade')
+  it('keeps a back chosen apart whatever the deck', () => {
+    for (const deck of ['classic', 'presidentiel', 'canopee', 'arcade'])
+      for (const ambiance of ['classic', 'poker', 'jungle'])
+        expect(resolveDecor({ ambiance, deck, back: 'art-deco' }).back).toBe('art-deco')
   })
 
   it('keeps the Canopée back as a choice', () => {

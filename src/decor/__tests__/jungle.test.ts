@@ -6,7 +6,9 @@ import {
   dappleSpots,
   type LeafPlace,
   type LeafRhythm,
+  LEAF_TUFT,
   leafLayout,
+  milkEllipse,
   milkSurface,
   JUNGLE_TABLE,
   repainted,
@@ -105,6 +107,33 @@ describe('coconutOf', () => {
   })
 })
 
+describe('milkEllipse', () => {
+  const opening = { cx: 340, cy: 360, rx: 180, ry: 70 }
+
+  it('brims over the whole opening when full, and is gone when empty', () => {
+    expect(milkEllipse(1, opening)).toEqual(opening)
+    const empty = milkEllipse(0, opening)
+    expect(empty.rx).toBe(0)
+    expect(empty.ry).toBe(0)
+  })
+
+  it('goes down into the coconut seen in three quarters: narrower, and lower, as it sinks', () => {
+    let last = milkEllipse(1, opening)
+    for (const level of [0.8, 0.6, 0.4, 0.2]) {
+      const e = milkEllipse(level, opening)
+      expect(e.cx).toBe(opening.cx)
+      expect(e.rx).toBeLessThan(last.rx)
+      expect(e.ry / e.rx).toBeCloseTo(opening.ry / opening.rx, 5)
+      expect(e.cy).toBeGreaterThan(last.cy)
+      last = e
+    }
+    // Half full: as narrow as in a round bowl (`milkSurface`), its far edge below the rim's.
+    const half = milkEllipse(0.5, opening)
+    expect(half.rx / opening.rx).toBeCloseTo(milkSurface(0.5).radius, 5)
+    expect(half.cy - half.ry).toBeGreaterThan(opening.cy - opening.ry)
+  })
+})
+
 describe('milkSurface', () => {
   it('fills the bowl to its rim when full, and narrows the milk as it goes down the round bowl', () => {
     expect(milkSurface(1)).toEqual({ radius: 1, depth: 0 })
@@ -150,6 +179,30 @@ describe('repainted', () => {
     expect(repainted([340, 260], [340, 260])).toEqual([false, false])
     expect(repainted([340, 260], [420, 260])).toEqual([true, false])
     expect(repainted([340, 260], [0, 0])).toEqual([true, true])
+  })
+})
+
+describe('LEAF_TUFT', () => {
+  it("lays one small tuft of leaves in each of a phone's side margins, coming straight in and biting into it", () => {
+    const left = { box: { x: 0, y: 450, w: 44, h: 80 }, from: 'left' as const }
+    const right = { box: { x: 346, y: 450, w: 44, h: 80 }, from: 'right' as const }
+    const layout = leafLayout([left, right], 90, LEAF_TUFT)
+    for (const margin of [left, right]) {
+      const tuft = layout.filter((l) => l.margin === margin)
+      expect(tuft.length).toBeGreaterThanOrEqual(2)
+      expect(tuft.length).toBeLessThanOrEqual(3)
+      for (const leaf of tuft) {
+        // Within 30 degrees of straight in, from the middle of the side.
+        const inward = margin.from === 'left' ? 90 : -90
+        expect(Math.abs(leaf.angle - inward)).toBeLessThanOrEqual(30)
+        expect(leaf.at.y).toBeCloseTo(margin.box.h / 2, 0)
+      }
+      // The longest bites across most of its margin, not a few pixels of it.
+      const bite = Math.max(
+        ...tuft.map((l) => (1 - 0.16) * l.length * Math.abs(Math.sin((l.angle * Math.PI) / 180))),
+      )
+      expect(bite).toBeGreaterThan(0.6 * margin.box.w)
+    }
   })
 })
 

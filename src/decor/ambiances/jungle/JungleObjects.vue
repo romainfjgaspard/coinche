@@ -3,7 +3,8 @@
  * What lies on the Jungle's table (docs/DECOR.md): the sunlight through the leaves on the
  * cloth; a coconut in front of each player, its milk going down at every deal; the score
  * painted on a sign; on a PC, fruits and a flower on the rail, near its corners; the great
- * leaves leaning in from the edges of the screen, behind all. Each object on the cloth
+ * leaves leaning in from the edges of the screen, behind all (on a phone, a small tuft at
+ * each side, at mid-height). Each object on the cloth
  * stands in a free place of the table (`scene.spots`), shrunk to fit it, or is left out when the place is
  * too small for it; the fruits lie on the rail, where nothing of the game goes; the leaves
  * in the margins, free places at the edges of the screen. The levels change with the deal
@@ -15,7 +16,7 @@
  * sways, drifts nor hops.
  */
 import { computed } from 'vue'
-import { LEAF_RHYTHM, coconutOf, leafLayout } from '../../jungle'
+import { LEAF_RHYTHM, LEAF_TUFT, coconutOf, leafLayout } from '../../jungle'
 import { type AmbianceScene, type Box, type Seat, fitIn } from '../../tableScene'
 import { JUNGLE_PICTURES, asset } from '../../pictures'
 import type { Strike } from '../../../stores/strike'
@@ -53,26 +54,28 @@ const rippleDelay = (seat: Seat) => {
   return Math.min(steps, 4 - steps) * 70
 }
 
+/** A coconut's square box, at the phone's scale: the coconut as high, three quarters as wide. */
+const COCONUT = 40
 /** A coconut and its straw stand in a square box. */
 const cocos = computed(() =>
   facts.value.seats.flatMap((player) => {
-    const fit = sized(spots.value.seats[player.seat], 40, 22, 1, 1)
+    const fit = sized(spots.value.seats[player.seat], COCONUT, 22, 1, 1)
     return fit ? [{ seat: player.seat, ...fit, ...coconutOf(facts.value, player) }] : []
   }),
 )
 /** The sign's picture, 120 × 62. */
 const sign = computed(() => sized(spots.value.board, 118, 84, 1, 62 / 120))
-/** A fruit's width, at the phone's scale. */
-const FRUIT = 36
 /**
  * The fruits on the rail, each a little off a corner, along a side, as on ChatGPT's style
- * board: the corner it is near, its picture, its size against a fruit's, its turn, and
- * whether it lies on the bottom of the table (`low`).
+ * board: the corner it is near, its picture, its width against a coconut's box (`size`),
+ * its turn, and whether it lies on the bottom of the table (`low`). Their sizes are those
+ * of life against the coconut, some 20 cm across, three quarters of its box: the mango and
+ * its leaf 15 cm, the two halves of the lime 11, the hibiscus 12.
  */
 const CORNER_FRUITS = [
-  { corner: 'top-left', file: JUNGLE_PICTURES.mango, size: 1.1, turn: -28, low: false },
-  { corner: 'bottom-left', file: JUNGLE_PICTURES.hibiscus, size: 1.15, turn: 12, low: true },
-  { corner: 'bottom-right', file: JUNGLE_PICTURES.lime, size: 1, turn: 8, low: true },
+  { corner: 'top-left', file: JUNGLE_PICTURES.mango, size: 0.56, turn: -28, low: false },
+  { corner: 'bottom-left', file: JUNGLE_PICTURES.hibiscus, size: 0.45, turn: 12, low: true },
+  { corner: 'bottom-right', file: JUNGLE_PICTURES.lime, size: 0.42, turn: 8, low: true },
 ] as const
 /**
  * Where each fruit lies, in the cloth's frame: on the left rail below the top corner and
@@ -94,12 +97,25 @@ const fruits = computed(() =>
     .filter((f) => !(f.low && facts.value.phase === 'bidding'))
     .map((f) => ({
       ...f,
-      style: { ...NEAR_CORNER[f.corner], width: px(FRUIT * f.size * scale.value) },
+      style: { ...NEAR_CORNER[f.corner], width: px(COCONUT * f.size * scale.value) },
     })),
 )
-/** The leaves along the room's edges: the longest a third of the PC's height. */
+/** The longest leaf of a phone's tuft, which its margin may shorten. */
+const TUFT_LEAF = 90
+/**
+ * The leaves along the room's edges on a PC, the longest a third of its height; on a
+ * phone, a small tuft at each side, once the bidding is over: its panel, over the lower
+ * half of the screen, would hide half of them.
+ */
 const leaves = computed(() =>
-  leafLayout(spots.value.margins, 380 * unit.value, { ...LEAF_RHYTHM, step: LEAF_RHYTHM.step * unit.value }),
+  pc.value
+    ? leafLayout(spots.value.margins, 380 * unit.value, {
+        ...LEAF_RHYTHM,
+        step: LEAF_RHYTHM.step * unit.value,
+      })
+    : facts.value.phase === 'bidding'
+      ? []
+      : leafLayout(spots.value.margins, TUFT_LEAF, LEAF_TUFT),
 )
 
 /** The light through the leaves: a soft touch, under the cards. */

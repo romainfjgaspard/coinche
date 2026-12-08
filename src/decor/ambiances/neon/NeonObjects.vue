@@ -31,7 +31,7 @@ import {
 import { HEART, MONSTER, type MonsterSize, monsterInk, scoreScreenSize, slotLayout } from '../../arcadeArt'
 import { spriteSize } from '../../pixels'
 import { impactsOf } from '../../strike'
-import { type AmbianceScene, type Box, sideOfSeat } from '../../tableScene'
+import { type AmbianceScene, type Box, type Seat, sideOfSeat } from '../../tableScene'
 import type { Strike } from '../../../stores/strike'
 import { GATHER_MS } from '../../../composables/useTrickMotion'
 import { useSound } from '../../../stores/sound'
@@ -88,45 +88,40 @@ onMounted(() => {
 const PHONE_INSET = 20
 
 /**
- * On the phone, my monster and my coin slot side by side, in the free column under the
- * piles (the place of the stake, which the Arcade does not lay; at the enculette, the
- * roomiest free place), the monster at its large size or its small one; null where they
- * do not fit.
+ * On the phone, a player's monster and coin slot side by side in their place, the
+ * monster at its large size or its small one; the coin slot alone where the pair does not
+ * fit; nothing where even it does not.
  */
-const phonePair = computed(() => {
-  const place = spots.value.pot ?? spots.value.free[0]
-  if (pc.value || !place || !glass.value.w) return null
-  const room = insideFrame(place, glass.value, PHONE_INSET)
+const phonePair = (seat: Seat) => {
+  const place = spots.value.seats[seat]
+  if (!place) return null
   for (const size of ['large', 'small'] as const) {
-    const pair = pairOnGrid(room, monsterBox(size), SLOT_BOX, 2, pixel.value)
-    if (pair) return { size, monster: pair.first, slot: pair.second }
+    const pair = pairOnGrid(place, monsterBox(size), SLOT_BOX, 2, pixel.value)
+    if (pair) return { slot: pair.second, monster: { size, place: pair.first } }
   }
-  return null
-})
+  const slot = placeOnGrid(place, SLOT_BOX.w, SLOT_BOX.h, pixel.value)
+  return slot ? { slot, monster: null } : null
+}
 
-/** The players who have a coin slot and a monster: all of them on the PC, me on the phone. */
+/** Each player has a coin slot and a monster, in front of their name. */
 const players = computed(() =>
-  facts.value.seats
-    .filter(({ seat }) => pc.value || seat === 'me')
-    .map(({ seat }, i) => {
-      const side = sideOfSeat(facts.value, seat)
-      const tone = facts.value.sides[side]?.tone ?? 'us'
-      const place = spots.value.seats[seat]
-      const pair = phonePair.value
-      return {
-        seat,
-        side,
-        phase: i * 0.27,
-        ink: monsterInk(tone, side),
-        slot: pc.value
-          ? place && placeOnGrid(place, SLOT_BOX.w, SLOT_BOX.h, pixel.value)
-          : (pair?.slot ?? null),
-        monster: pc.value
-          ? monsterIn(spots.value.beside[seat])
-          : pair && { size: pair.size, place: pair.monster },
-        sparks: facts.value.winners.includes(side),
-      }
-    }),
+  facts.value.seats.map(({ seat }, i) => {
+    const side = sideOfSeat(facts.value, seat)
+    const tone = facts.value.sides[side]?.tone ?? 'us'
+    const place = spots.value.seats[seat]
+    const pair = pc.value ? null : phonePair(seat)
+    return {
+      seat,
+      side,
+      phase: i * 0.27,
+      ink: monsterInk(tone, side),
+      slot: pc.value
+        ? place && placeOnGrid(place, SLOT_BOX.w, SLOT_BOX.h, pixel.value)
+        : (pair?.slot ?? null),
+      monster: pc.value ? monsterIn(spots.value.beside[seat]) : (pair?.monster ?? null),
+      sparks: facts.value.winners.includes(side),
+    }
+  }),
 )
 
 /**

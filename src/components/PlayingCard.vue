@@ -7,13 +7,14 @@
  * Every size derives from `width`, to serve the hand as well as the trick or the last
  * trick's thumbnails.
  */
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 import { type Card, rankOf, suitOf } from '../game/cards'
 import { RANK_LABEL, cardLabel, courtCrop, courtImage, isRed, pipLayout } from '../game/display'
 import type { DeckId } from '../decor/catalog'
 import { DECK_PAPER, deckImage } from '../decor/decks'
 import { CARD_SIZE, MINI_SIZE, arcadeMarks } from '../decor/arcadeDeck'
 import { useDecor } from '../stores/decor'
+import { PIXEL_UI } from '../composables/pixelUi'
 import SuitIcon from './SuitIcon.vue'
 
 const props = withDefaults(
@@ -34,6 +35,9 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ select: [card: Card] }>()
+
+/** A card is drawn in its deck, never in the game screen's look (`SuitIcon`). */
+provide(PIXEL_UI, false)
 
 const rank = computed(() => rankOf(props.card))
 const suit = computed(() => suitOf(props.card))

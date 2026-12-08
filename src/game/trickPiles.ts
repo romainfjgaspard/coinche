@@ -1,41 +1,41 @@
 /**
  * The piles of tricks gathered in a deal (docs/DECOR.md): face down, one per team at the
- * coinche, one per player at the enculette. A pile lies in front of whoever of its side
- * took the side's first trick of the deal, and grows trick after trick; the next deal
- * starts with none. Everything follows from the winners of the tricks already gathered,
- * in order: nothing is written for it. Pure.
+ * coinche, one per player at the enculette. Each pile lies at a fixed place: at the
+ * coinche, ours in front of me and theirs in front of the opponent on my left
+ * (`teamPileOwner`), whoever takes the tricks; at the enculette, each player's in front of
+ * them. A pile grows trick after trick; the next deal starts with none. Everything follows
+ * from the winners of the tricks already gathered: nothing is written for it. Pure.
  */
-import type { PlayerId } from './players'
+import { type PlayerId, type Seating, nextPlayer, teamOfPlayer } from './players'
 
 export interface TrickPile {
-  /** In front of whom it lies: the first of its side to take a trick in the deal. */
+  /** In front of whom it lies. */
   owner: PlayerId
   /** The tricks it holds. */
   count: number
 }
 
 /**
- * The piles of a deal, in the order they were started, from the winners of the tricks
- * gathered so far. `sideOf` names the side a player gathers for: their team at the
- * coinche, themself at the enculette.
+ * At the coinche, seen from `me`: in front of whom the pile of a trick taken by `winner`
+ * lies. Our team's in front of me, the other team's in front of the opponent on my left.
  */
-export function trickPiles(winners: readonly PlayerId[], sideOf: (p: PlayerId) => unknown): TrickPile[] {
-  const piles = new Map<unknown, TrickPile>()
+export const teamPileOwner =
+  (me: PlayerId, seating: Seating) =>
+  (winner: PlayerId): PlayerId =>
+    teamOfPlayer(winner, seating) === teamOfPlayer(me, seating) ? me : nextPlayer(me, seating)
+
+/**
+ * The piles of a deal, in the order they were started, from the winners of the tricks
+ * gathered so far. `ownerOf` names in front of whom a winner's trick goes: `teamPileOwner`
+ * at the coinche, the winner themself at the enculette.
+ */
+export function trickPiles(winners: readonly PlayerId[], ownerOf: (p: PlayerId) => PlayerId): TrickPile[] {
+  const piles = new Map<PlayerId, TrickPile>()
   for (const winner of winners) {
-    const side = sideOf(winner)
-    const pile = piles.get(side)
+    const owner = ownerOf(winner)
+    const pile = piles.get(owner)
     if (pile) pile.count += 1
-    else piles.set(side, { owner: winner, count: 1 })
+    else piles.set(owner, { owner, count: 1 })
   }
   return [...piles.values()]
-}
-
-/** Whose pile a trick taken by `winner` goes onto, after the tricks `before` it. */
-export function pileOwner(
-  winners: readonly PlayerId[],
-  winner: PlayerId,
-  sideOf: (p: PlayerId) => unknown,
-): PlayerId {
-  const side = sideOf(winner)
-  return winners.find((w) => sideOf(w) === side) ?? winner
 }

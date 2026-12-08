@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import type { Card } from '../game/cards'
 import { HAND_SIZE } from '../game/deal'
 import { type PlayerId, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
-import { pileOwner, trickPiles } from '../game/trickPiles'
+import { teamPileOwner, trickPiles } from '../game/trickPiles'
 import type { Declaration } from '../game/bidding'
 import { currentDeal } from '../game/replay'
 import {
@@ -105,15 +105,16 @@ export function useTableState() {
   )
 
   /**
-   * The piles of tricks gathered in the deal (docs/DECOR.md): one per team, in front of the
-   * seat of whoever of the team took its first trick. A trick still lying on the felt is in
-   * none yet.
+   * The piles of tricks gathered in the deal (docs/DECOR.md): one per team at a fixed
+   * place, ours in front of me, theirs in front of the opponent on my left. A trick still
+   * lying on the felt is in none yet.
    */
   const teamOf = (p: PlayerId) => teamOfPlayer(p, session.seating)
+  const pileOwnerOf = computed(() => teamPileOwner(me.value, session.seating))
   const piles = computed(() =>
     trickPiles(
       session.tricksTaken.map((t) => t.winner),
-      teamOf,
+      pileOwnerOf.value,
     ).map((pile) => ({
       spot: spotOf(pile.owner),
       count: pile.count,
@@ -122,9 +123,8 @@ export function useTableState() {
   )
   /** The seat of the pile the trick last gathered went onto. */
   const lastPileSpot = (): Spot | null => {
-    const winners = session.tricksTaken.map((t) => t.winner)
-    const last = winners.at(-1)
-    return last ? spotOf(pileOwner(winners.slice(0, -1), last, teamOf)) : null
+    const last = session.tricksTaken.at(-1)?.winner
+    return last ? spotOf(pileOwnerOf.value(last)) : null
   }
 
   const isTrump = (card: Card): boolean => {

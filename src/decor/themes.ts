@@ -75,6 +75,9 @@ export const CLASSIC_THEME: AmbianceTheme = {
   ...FONTS,
 }
 
+/** The pixel of the game screen's grid: its block's own (`--ui-pixel`), else the table's. */
+const DOT = 'var(--ui-pixel, var(--ambiance-pixel))'
+
 /** The ambiances drawn so far, apart from Classic. */
 export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
   /** A casino at night: wine-black panels, warm greys, the padded black rail of the table. */
@@ -124,18 +127,19 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
     'font-sans': FONTS['font-sans'],
     'font-width': '1.57',
     // The game screen in the pixel font, only ever 8 pixels of the grid high (A4, A9),
-    // its corners cut by one pixel; in a zoomed block, divided by its zoom (`zoomed`). Its
-    // letters are wide: a button whose text wraps to two lines grows to hold them, a
-    // table's columns keep four pixels apart.
+    // its corners cut by one pixel; in a zoomed block, divided by its zoom (`zoomed`); in a
+    // block with a pixel of its own (`--ui-pixel`: the bidding panel and its history on a
+    // PC, Q6), on that pixel. Its letters are wide: a button whose text wraps to two lines
+    // grows to hold them, a table's columns keep four pixels apart.
     'ui-font': "'Silkscreen', ui-monospace, monospace",
-    'ui-text': 'calc(8 * var(--ambiance-pixel) / var(--ui-zoom, 1))',
-    'ui-line': 'calc(10 * var(--ambiance-pixel) / var(--ui-zoom, 1))',
+    'ui-text': `calc(8 * ${DOT} / var(--ui-zoom, 1))`,
+    'ui-line': `calc(10 * ${DOT} / var(--ui-zoom, 1))`,
     'ui-weight': '400',
     'ui-spacing': '0',
-    'ui-radius': 'calc(var(--ambiance-pixel) / var(--ui-zoom, 1))',
+    'ui-radius': `calc(${DOT} / var(--ui-zoom, 1))`,
     'ui-corner': 'notch',
     'ui-fit': 'max-content',
-    'ui-cell-gap': 'calc(4 * var(--ambiance-pixel) / var(--ui-zoom, 1))',
+    'ui-cell-gap': `calc(4 * ${DOT} / var(--ui-zoom, 1))`,
   },
   /**
    * A table under the leaves: deep foliage panels, a warm cream text, the sun's yellow and
@@ -185,9 +189,9 @@ export function themeCss(id: AmbianceId, theme: AmbianceTheme): string {
       .join('')
   const root = `:root[data-ambiance='${id}']`
   const ui = declare(PIXEL_UI_VARS)
-  // A variable takes the zoom where it is declared: the game screen's are declared again
-  // in every zoomed block (`zoomed`), to divide by its zoom.
-  const pixelUi = ui ? `${root},${root} [style*='--ui-zoom']{${ui}}` : ''
+  // A variable takes the zoom, and the pixel, where it is declared: the game screen's are
+  // declared again in every zoomed block (`zoomed`) or one with its own pixel.
+  const pixelUi = ui ? `${root},${root} :is([style*='--ui-zoom'],[style*='--ui-pixel']){${ui}}` : ''
   const font = AMBIANCE_FONTS[id]
   const face = font
     ? `@font-face{font-family:'${font.family}';src:url("${asset(font.file)}") format('truetype');font-display:swap}`
