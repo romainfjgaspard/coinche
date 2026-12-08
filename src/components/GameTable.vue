@@ -200,12 +200,13 @@ const origins = computed<Record<Spot, Vector>>(() => {
 const spots: Spot[] = ['top', 'left', 'right', 'me']
 
 /**
- * The piles of tricks gathered (docs/DECOR.md), face down, one per team, in front of the
- * seat of its first taker: mine to the right, over the tricks' count; the left opponent's
- * over their name; my partner's and the right opponent's side by side under the contract,
- * my partner's nearer the middle. A box per seat, always the same, that holds a whole
- * deal's tricks: a pile grows inside it.
+ * The piles of tricks gathered (docs/DECOR.md), face down, one per team at a fixed place:
+ * ours on the right, over the tricks' count; theirs over the left opponent's name. A box
+ * each, always the same, that holds a whole deal's tricks: a pile grows inside it.
  */
+type PileSpot = 'me' | 'left'
+const PILE_SPOTS: readonly PileSpot[] = ['me', 'left']
+const isPileSpot = (s: Spot): s is PileSpot => (PILE_SPOTS as readonly Spot[]).includes(s)
 const PILE_CARD = 24
 const PILE_STEP = { x: 3, y: -3 }
 const pileCard = { w: PILE_CARD, h: Math.round(PILE_CARD * 1.44) }
@@ -214,13 +215,11 @@ const pileBox = pileExtent(pileCard, PILE_STEP, 8)
 const COUNT_H = 46
 /** Under the contract, on the right of the header. */
 const UNDER_CONTRACT = 102
-const pileAt = computed<Record<Spot, Vector>>(() => {
+const pileAt = computed<Record<PileSpot, Vector>>(() => {
   const W = width.value
   return {
     me: { x: W - 12 - pileBox.w, y: L.value.height - visibleMain.value - 50 - COUNT_H - 4 - pileBox.h },
-    top: { x: Math.round(W / 2 + cardWidth.value / 2 + 6), y: UNDER_CONTRACT },
     left: { x: 8, y: Math.max(UNDER_CONTRACT, sideChipTop.value - 6 - pileBox.h) },
-    right: { x: W - 8 - pileBox.w, y: UNDER_CONTRACT },
   }
 })
 const pileShown = computed(() =>
@@ -230,7 +229,7 @@ const pileShown = computed(() =>
 function gatherTo(): PileTop | null {
   const spot = lastPileSpot()
   const pile = piles.value.find((p) => p.spot === spot)
-  if (!spot || !pile) return null
+  if (!spot || !pile || !isPileSpot(spot)) return null
   const at = pileCardAt(PILE_STEP, 8, pile.count - 1)
   const box = pileAt.value[spot]
   return {
@@ -248,66 +247,80 @@ const DEV = import.meta.env.DEV
 
 /**
  * The free places of the felt for the ambiance's objects (docs/DECOR.md), in the felt's
- * frame (it starts under the header): the corners the trick's cross leaves empty, clear of
- * the piles of tricks, and a place in front of each player, clear of their name, their
- * cards and their bid. A glass stands half as big again as it used to wherever it fits (as
- * on the PC), smaller where it does not.
+ * frame (it starts under the header), the same in every ambiance: the score's frame at
+ * the top left, facing the contract; each player's object by their name (my partner's
+ * right of theirs, under the contract; the side ones over theirs, the trick's cards
+ * starting right under them; mine over my name, under my card of the trick); the
+ * stake under the contract; each side's stacks over its pile; a tuft of leaves at each
+ * side's edge. Nothing more: a small screen keeps only these. A glass stands as big as on the PC wherever it fits.
  */
 const HEADER = 56
+/** A tuft of leaves at the edge of the phone: how far it bites into the felt, how high it is. */
+const TUFT = { w: 44, h: 80 }
 const ambianceScene = computed<AmbianceScene>(() => {
   const W = width.value
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y: y - HEADER, w, h })
-  /** The columns either side of the trick's top and bottom cards. */
+  /** The column left of the trick's top and bottom cards. */
   const leftColRight = W / 2 - cardWidth.value / 2 - 6
-  const rightColLeft = W / 2 + cardWidth.value / 2 + 6
   const piled = pileAt.value
-  /** Over the left opponent's name, their pile; on the right, under the two piles. */
-  const leftPileTop = piled.left.y
-  const underPiles = UNDER_CONTRACT + pileBox.h + 6
   const namesTop = sideChipTop.value - 4
-  /** A glass, half as big again as it was: 36 px wide on its coaster, 58 high. */
+  /** Under the right opponent's card of the trick, and over our pile. */
+  const sideCardsBottom = trickBox.value.top + trickCenters.value.right.y + cardHeight.value / 2 + 6
+  const ourPileTop = piled.me.y - 6
+  /** Under my card of the trick, and over my name, whose line starts at the foot of the tricks' count. */
+  const myCardBottom = trickBox.value.top + trickCenters.value.me.y + cardHeight.value / 2 + 4
+  const nameTop = L.value.height - visibleMain.value - 50 - 2
+  /** A glass, 36 px wide on its coaster, 58 high. */
   const glass = { w: 44, h: 60 }
   /**
-   * My partner's glass, left of their backs, the slate under it; on a short screen, my
-   * partner's glass and the left opponent's share the height above the left one's name.
+   * My partner's name, at the middle of the top: their object right of it and of their
+   * word (« Coinche »), under the contract.
    */
-  const partnerGlassH = Math.min(glass.h, Math.floor((namesTop - 60) / 2) - 2)
-  const underPartner = 60 + partnerGlassH + 4
-  const leftGlassTop = Math.max(underPartner, namesTop - glass.h)
-  const upperLeft = leftPileTop - 6 - 62
-  const rightGlassW = Math.min(glass.w, (W - 6 - rightColLeft) / 2)
-  /** Under the right opponent's pile, over their name: on a short screen, a smaller glass. */
-  const rightGlassTop = Math.max(underPiles, namesTop - glass.h)
+  const partnerRight = W / 2 + 60
+  const sideGlassTop = Math.max(UNDER_CONTRACT, namesTop - glass.h)
+  const sideGlassH = Math.min(glass.h, namesTop - sideGlassTop)
+  const board = box(6, 62, leftColRight - 6, piled.left.y - 6 - 62)
   return {
     facts: ambianceFacts.value,
     spots: {
       unit: 1,
+      // The Poker's score, its two sides' stacks, in the score's frame, ours above.
       sides: [
-        box(6, 62, leftColRight - 6, upperLeft / 2),
-        box(6, 62 + upperLeft / 2, leftColRight - 6, upperLeft / 2),
+        { ...board, h: board.h / 2 },
+        { ...board, y: board.y + board.h / 2, h: board.h / 2 },
       ],
-      pot: box(rightColLeft, underPiles, W - 6 - rightColLeft, namesTop - underPiles),
-      board: box(6, underPartner, leftColRight - 6, leftPileTop - 6 - underPartner),
-      free: [box(rightColLeft, underPiles, W - 6 - rightColLeft - rightGlassW - 6, namesTop - underPiles)],
-      // A phone leaves no margin worth leaning anything in from.
-      margins: [],
+      // Under the contract, where my partner's object stands in the other ambiances.
+      pot: box(partnerRight, UNDER_CONTRACT, W - 6 - partnerRight, sideGlassTop - 6 - UNDER_CONTRACT),
+      board,
+      free: [],
+      // A tuft of leaves on each side, at mid-height, between the side opponents' card of the
+      // trick and the last trick: entering from the edge, it bites a finger into the felt.
+      margins: [
+        {
+          box: box(0, sideCardsBottom, TUFT.w, Math.min(TUFT.h, lastTrickTop.value - 4 - sideCardsBottom)),
+          from: 'left',
+        },
+        {
+          box: box(W - TUFT.w, sideCardsBottom, TUFT.w, Math.min(TUFT.h, ourPileTop - sideCardsBottom)),
+          from: 'right',
+        },
+      ],
       beside: {},
-      piles: Object.fromEntries(spots.map((s) => [s, box(piled[s].x, piled[s].y, pileBox.w, pileBox.h)])),
+      piles: {
+        me: box(piled.me.x, piled.me.y, pileBox.w, pileBox.h),
+        left: box(piled.left.x, piled.left.y, pileBox.w, pileBox.h),
+      },
       seats: {
-        top: box(W / 2 - 64 - 6 - glass.w, 60, glass.w, partnerGlassH),
+        top: box(partnerRight, UNDER_CONTRACT, glass.w, glass.h),
         left: box(
           8 + pileBox.w + 6,
-          leftGlassTop,
+          sideGlassTop,
           Math.min(glass.w, leftColRight - 14 - pileBox.w),
-          Math.min(glass.h, namesTop - leftGlassTop),
+          sideGlassH,
         ),
-        right: box(
-          W - 6 - rightGlassW,
-          rightGlassTop,
-          rightGlassW,
-          Math.min(glass.h, namesTop - rightGlassTop),
-        ),
-        me: box(4, L.value.height - visibleMain.value - 44, 34, 42),
+        right: box(W - 6 - glass.w, sideGlassTop, glass.w, sideGlassH),
+        // Over my name, under my card of the trick, between the last trick and our pile.
+        me: box(leftColRight + 6, myCardBottom, piled.me.x - 6 - leftColRight - 6, nameTop - myCardBottom),
       },
     },
   }
@@ -530,7 +543,7 @@ const playing = computed(() => session.game?.phase !== 'bidding')
 
     <!-- The piles of tricks gathered, face down, in front of their first taker -->
     <TrickPile
-      v-for="spot in spots"
+      v-for="spot in PILE_SPOTS"
       :key="`pile-${spot}`"
       :seat="spot"
       class="absolute"

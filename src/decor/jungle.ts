@@ -202,6 +202,24 @@ export const LEAF_RHYTHM: LeafRhythm = {
   lean: 55,
 }
 
+/**
+ * A phone's leaves (Romain, 08/12/2026, Q5): in each side's margin a single small tuft of
+ * three leaves at its middle, coming straight in from the edge and fanning a little, the
+ * middle one the longest. Its margin bounds it: it bites into the felt only as deep.
+ */
+export const LEAF_TUFT: LeafRhythm = {
+  step: 1000,
+  corner: [],
+  groups: [
+    [
+      { shift: 0, turn: -24, reach: 0.8 },
+      { shift: 0, turn: 24, reach: 0.75 },
+      { shift: 0, turn: 0, reach: 1 },
+    ],
+  ],
+  lean: 0,
+}
+
 type Point = { x: number; y: number }
 /** A unit vector, `deg` degrees clockwise from up. */
 const heading = (deg: number): Point => {

@@ -6,6 +6,7 @@ import {
   dappleSpots,
   type LeafPlace,
   type LeafRhythm,
+  LEAF_TUFT,
   leafLayout,
   milkEllipse,
   milkSurface,
@@ -178,6 +179,30 @@ describe('repainted', () => {
     expect(repainted([340, 260], [340, 260])).toEqual([false, false])
     expect(repainted([340, 260], [420, 260])).toEqual([true, false])
     expect(repainted([340, 260], [0, 0])).toEqual([true, true])
+  })
+})
+
+describe('LEAF_TUFT', () => {
+  it("lays one small tuft of leaves in each of a phone's side margins, coming straight in and biting into it", () => {
+    const left = { box: { x: 0, y: 450, w: 44, h: 80 }, from: 'left' as const }
+    const right = { box: { x: 346, y: 450, w: 44, h: 80 }, from: 'right' as const }
+    const layout = leafLayout([left, right], 90, LEAF_TUFT)
+    for (const margin of [left, right]) {
+      const tuft = layout.filter((l) => l.margin === margin)
+      expect(tuft.length).toBeGreaterThanOrEqual(2)
+      expect(tuft.length).toBeLessThanOrEqual(3)
+      for (const leaf of tuft) {
+        // Within 30 degrees of straight in, from the middle of the side.
+        const inward = margin.from === 'left' ? 90 : -90
+        expect(Math.abs(leaf.angle - inward)).toBeLessThanOrEqual(30)
+        expect(leaf.at.y).toBeCloseTo(margin.box.h / 2, 0)
+      }
+      // The longest bites across most of its margin, not a few pixels of it.
+      const bite = Math.max(
+        ...tuft.map((l) => (1 - 0.16) * l.length * Math.abs(Math.sin((l.angle * Math.PI) / 180))),
+      )
+      expect(bite).toBeGreaterThan(0.6 * margin.box.w)
+    }
   })
 })
 

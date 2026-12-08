@@ -199,12 +199,12 @@ async function firstPile(p) {
     const s = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session')
     const seating = s.seating
     const winner = s.tricksTaken[0]?.winner
-    const turn = (seating.indexOf(winner) - seating.indexOf(s.playerId) + 4) % 4
     const shown = [...document.querySelectorAll('[data-trick-pile][role="img"]')].map(
       (e) => `${e.dataset.trickPile}: ${e.getAttribute('aria-label')}`,
     )
     const ours = seating.indexOf(winner) % 2 === seating.indexOf(s.playerId) % 2
-    const want = `${['me', 'left', 'top', 'right'][turn]}: ${ours ? 'Nos' : 'Leurs'} plis : 1 pli`
+    // Ours in front of me, theirs in front of the opponent on my left, whoever took it.
+    const want = ours ? 'me: Nos plis : 1 pli' : 'left: Leurs plis : 1 pli'
     return { gathered: s.tricksTaken.length, shown, want }
   })
 }
@@ -336,7 +336,7 @@ try {
         const { gathered, shown, want } = await firstPile(p)
         check(
           gathered === 1 && shown.length === 1 && shown[0] === want,
-          `the first trick lies on its pile, in front of its taker, on ${name}'s screen`,
+          `the first trick lies on its team's pile, at its fixed place, on ${name}'s screen`,
           `${shown.join(', ') || 'no pile'} (want ${want})`,
         )
       }
@@ -458,7 +458,10 @@ try {
         (await benel.locator('[data-table-edge="bamboo"]').count()) > 0,
         'the Jungle keeps its bamboo rail, even with an edge chosen',
       )
-      check((await benel.locator('[data-ambiance-overhang]').count()) === 0, 'no leaf on the phone')
+      check(
+        (await benel.locator('[data-ambiance-overhang]').count()) === 6,
+        'a tuft of three leaves at each side of the phone, while the cards are played',
+      )
       await benel.screenshot({ path: `${OUT}/decor-live-02-jungle-benel.png` })
       await choose('poker')
       check(await waitAmbiance(benel, 'poker', 8000), 'back to Poker on the other screen')

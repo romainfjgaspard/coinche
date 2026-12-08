@@ -3,7 +3,8 @@
  * What lies on the Jungle's table (docs/DECOR.md): the sunlight through the leaves on the
  * cloth; a coconut in front of each player, its milk going down at every deal; the score
  * painted on a sign; on a PC, fruits and a flower on the rail, near its corners; the great
- * leaves leaning in from the edges of the screen, behind all. Each object on the cloth
+ * leaves leaning in from the edges of the screen, behind all (on a phone, a small tuft at
+ * each side, at mid-height). Each object on the cloth
  * stands in a free place of the table (`scene.spots`), shrunk to fit it, or is left out when the place is
  * too small for it; the fruits lie on the rail, where nothing of the game goes; the leaves
  * in the margins, free places at the edges of the screen. The levels change with the deal
@@ -15,7 +16,7 @@
  * sways, drifts nor hops.
  */
 import { computed } from 'vue'
-import { LEAF_RHYTHM, coconutOf, leafLayout } from '../../jungle'
+import { LEAF_RHYTHM, LEAF_TUFT, coconutOf, leafLayout } from '../../jungle'
 import { type AmbianceScene, type Box, type Seat, fitIn } from '../../tableScene'
 import { JUNGLE_PICTURES, asset } from '../../pictures'
 import type { Strike } from '../../../stores/strike'
@@ -99,9 +100,22 @@ const fruits = computed(() =>
       style: { ...NEAR_CORNER[f.corner], width: px(COCONUT * f.size * scale.value) },
     })),
 )
-/** The leaves along the room's edges: the longest a third of the PC's height. */
+/** The longest leaf of a phone's tuft, which its margin may shorten. */
+const TUFT_LEAF = 90
+/**
+ * The leaves along the room's edges on a PC, the longest a third of its height; on a
+ * phone, a small tuft at each side, once the bidding is over: its panel, over the lower
+ * half of the screen, would hide half of them.
+ */
 const leaves = computed(() =>
-  leafLayout(spots.value.margins, 380 * unit.value, { ...LEAF_RHYTHM, step: LEAF_RHYTHM.step * unit.value }),
+  pc.value
+    ? leafLayout(spots.value.margins, 380 * unit.value, {
+        ...LEAF_RHYTHM,
+        step: LEAF_RHYTHM.step * unit.value,
+      })
+    : facts.value.phase === 'bidding'
+      ? []
+      : leafLayout(spots.value.margins, TUFT_LEAF, LEAF_TUFT),
 )
 
 /** The light through the leaves: a soft touch, under the cards. */
