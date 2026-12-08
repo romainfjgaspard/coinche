@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
- * A coconut seen from above, its straw standing in it (docs/DECOR.md): a picture of the
- * shell (`pictures.ts`), its hollow and the milk in it drawn by the app, the milk's surface
- * narrower as it goes down (`milkSurface`), edged with a light meniscus. Its level goes down between two deals, slowly (`sip`); it is
- * emptied at once by the taker who falls (`downed`); a fresh one is brought to a loser at
- * the end of the game (`fresh`). When the coinche strikes the table, it hops; twice at a
- * surcoinche. Without motion (`prefers-reduced-motion`), the level changes at once and
- * nothing hops.
+ * An opened coconut seen in three quarters, its straw standing in it (docs/DECOR.md): a
+ * picture of the shell (`pictures.ts`), its opening's hollow and the milk in it painted by
+ * the app over the picture's own milk, then the straw, cut from the same picture, over
+ * them. The milk's surface is narrower and lower as it goes down (`milkEllipse`), its near
+ * side hidden by the rim, edged with a light meniscus. Its level goes down between two
+ * deals, slowly (`sip`); it is emptied at once by the taker who falls (`downed`); a fresh
+ * one is brought to a loser at the end of the game (`fresh`). When the coinche strikes
+ * the table, it hops; twice at a surcoinche. Without motion (`prefers-reduced-motion`),
+ * the level changes at once and nothing hops.
  *
- * Its box is square, `size` wide: the shell in its bottom left part, the straw leaning out
- * towards the top right.
+ * Its box is square, `size` wide: the coconut in its middle, as high as the box.
  */
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { type Serve, milkSurface } from '../../jungle'
+import { type Ellipse, type Serve, milkEllipse, milkSurface } from '../../jungle'
 import { JUNGLE_PICTURES, asset } from '../../pictures'
 import { impactsOf } from '../../strike'
 import type { Strike } from '../../../stores/strike'
@@ -23,10 +24,13 @@ const props = withDefaults(
 )
 
 const id = useId()
-/** The shell, its diameter in fractions of the box; the bowl inside its ring of flesh. */
-const SHELL = 0.89
-const BOWL = 0.6
+/** The picture of the coconut, cut to its outline, and the straw cut from it at the same size. */
+const PICTURE = { w: 692, h: 906 } as const
+/** The opening, in the picture's pixels: the milk's surface brimming, inside its ring of flesh. */
+const OPENING: Ellipse = { cx: 342, cy: 361, rx: 182, ry: 70 }
 const shell = asset(JUNGLE_PICTURES.coconut)
+/** The coconut as high as the box, in its middle. */
+const width = computed(() => (props.size * PICTURE.w) / PICTURE.h)
 const straw = asset(JUNGLE_PICTURES.straw)
 
 /** How the milk goes down: slowly sipped, or downed in one go. */
@@ -35,12 +39,12 @@ const PACES: Record<Serve, string> = {
   downed: '.6s cubic-bezier(.55,0,.85,.45)',
   fresh: '0s',
 }
-const milk = computed(() => milkSurface(props.level))
-/** The milk's surface on the 100 × 100 drawing of the shell, centred on the bowl. */
-const milkRadius = computed(() => (50 * BOWL * milk.value.radius).toFixed(2))
-const milkStyle = computed(() => ({ transition: `r ${PACES[props.pour]}, opacity ${PACES[props.pour]}` }))
-/** Deeper in the bowl, the milk lies in the shade of its rim. */
-const shade = computed(() => (0.38 * milk.value.depth).toFixed(3))
+const milk = computed(() => milkEllipse(props.level, OPENING))
+const milkStyle = computed(() => ({
+  transition: ['cy', 'rx', 'ry', 'opacity'].map((p) => `${p} ${PACES[props.pour]}`).join(', '),
+}))
+/** Deeper in the coconut, the milk lies in the shade of its rim. */
+const shade = computed(() => (0.38 * milkSurface(props.level).depth).toFixed(3))
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const body = ref<HTMLElement | null>(null)
@@ -88,57 +92,63 @@ onBeforeUnmount(() => running.forEach((a) => a.cancel()))
 
 <template>
   <div class="relative" :style="{ width: `${size}px`, height: `${size}px` }" aria-hidden="true">
-    <div ref="body" class="absolute inset-0 origin-[45%_60%]">
-      <!-- The shell, its milk, then the straw over them -->
-      <div
-        class="absolute bottom-0 left-0 drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]"
-        :style="{ width: `${SHELL * 100}%`, height: `${SHELL * 100}%` }"
-      >
-        <img :src="shell" alt="" class="absolute inset-0 size-full" draggable="false" />
-        <svg class="absolute inset-0 size-full" viewBox="0 0 100 100">
-          <defs>
-            <!-- The hollow of the shell, its far side in the shade, under the milk -->
-            <radialGradient :id="`${id}-hollow`" cx="56%" cy="60%" r="58%">
-              <stop offset="0" stop-color="#d9c29b" />
-              <stop offset=".7" stop-color="#a98657" />
-              <stop offset="1" stop-color="#6e4f2a" />
-            </radialGradient>
-            <radialGradient :id="`${id}-milk`" cx="44%" cy="40%" r="62%">
-              <stop offset="0" stop-color="#fffdf6" />
-              <stop offset=".72" stop-color="#f1ecdf" />
-              <stop offset="1" stop-color="#d8d0bd" />
-            </radialGradient>
-          </defs>
-          <circle cx="50" cy="50" :r="50 * BOWL" :fill="`url(#${id}-hollow)`" />
-          <circle
+    <div
+      ref="body"
+      class="absolute inset-y-0 origin-[50%_70%] drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]"
+      :style="{ width: `${width}px`, left: `${(size - width) / 2}px` }"
+    >
+      <!-- The shell, the hollow and the milk painted in its opening, then the straw over them -->
+      <img :src="shell" alt="" class="absolute inset-0 size-full" draggable="false" />
+      <svg class="absolute inset-0 size-full" :viewBox="`0 0 ${PICTURE.w} ${PICTURE.h}`">
+        <defs>
+          <clipPath :id="`${id}-opening`">
+            <ellipse :cx="OPENING.cx" :cy="OPENING.cy" :rx="OPENING.rx" :ry="OPENING.ry" />
+          </clipPath>
+          <!-- The flesh inside the shell, its far side in the light, its near side in the shade -->
+          <linearGradient :id="`${id}-hollow`" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f3e7cf" />
+            <stop offset=".55" stop-color="#dcc6a0" />
+            <stop offset="1" stop-color="#a8865a" />
+          </linearGradient>
+          <radialGradient :id="`${id}-milk`" cx="42%" cy="38%" r="70%">
+            <stop offset="0" stop-color="#f3f1ec" />
+            <stop offset=".7" stop-color="#e2dfd8" />
+            <stop offset="1" stop-color="#c9c4b8" />
+          </radialGradient>
+        </defs>
+        <g :clip-path="`url(#${id}-opening)`">
+          <ellipse
+            :cx="OPENING.cx"
+            :cy="OPENING.cy"
+            :rx="OPENING.rx"
+            :ry="OPENING.ry"
+            :fill="`url(#${id}-hollow)`"
+          />
+          <ellipse
             class="coconut-milk"
-            cx="50"
-            cy="50"
-            :r="milkRadius"
+            :cx="milk.cx"
+            :cy="milk.cy"
+            :rx="milk.rx"
+            :ry="milk.ry"
             :fill="`url(#${id}-milk)`"
             stroke="#fffdf7"
-            stroke-width="1.2"
+            stroke-width="4"
             :opacity="level > 0 ? 1 : 0"
             :style="milkStyle"
           />
-          <circle
+          <ellipse
             class="coconut-milk"
-            cx="50"
-            cy="50"
-            :r="milkRadius"
+            :cx="milk.cx"
+            :cy="milk.cy"
+            :rx="milk.rx"
+            :ry="milk.ry"
             fill="#3a2a14"
             :opacity="shade"
             :style="milkStyle"
           />
-        </svg>
-      </div>
-      <img
-        :src="straw"
-        alt=""
-        class="absolute drop-shadow-[0_2px_1px_rgba(0,0,0,.4)]"
-        :style="{ width: '58%', height: '58%', left: `${SHELL * 50 - 2}%`, top: `${100 - SHELL * 50 - 56}%` }"
-        draggable="false"
-      />
+        </g>
+      </svg>
+      <img :src="straw" alt="" class="absolute inset-0 size-full" draggable="false" />
     </div>
   </div>
 </template>

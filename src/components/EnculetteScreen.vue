@@ -5,7 +5,6 @@
  * donne une fois le dernier pli ramassé, la fin de partie et la feuille de scores.
  */
 import { computed, ref } from 'vue'
-import { SUIT_GLYPH } from '../game/display'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { useEnculette } from '../stores/enculette'
@@ -14,6 +13,7 @@ import { TARGETS } from '../firebase/enculette'
 import EnculetteTable from './EnculetteTable.vue'
 import ModalDialog from './ModalDialog.vue'
 import PixelUi from './PixelUi.vue'
+import SuitGlyph from './SuitGlyph.vue'
 import DecorButton from './DecorButton.vue'
 
 const enc = useEnculette()
@@ -158,9 +158,9 @@ function cancelAndLeave(): void {
             <tr v-for="d in g.history" :key="d.dealNumber" class="border-t border-white/8">
               <td class="py-1 text-sage">
                 {{ d.dealNumber }}
-                <span v-if="d.trump" :class="['h', 'd'].includes(d.trump) ? 'text-[#f0a293]' : ''">{{
-                  SUIT_GLYPH[d.trump]
-                }}</span>
+                <span v-if="d.trump" :class="['h', 'd'].includes(d.trump) ? 'text-[#f0a293]' : ''"
+                  ><SuitGlyph :suit="d.trump"
+                /></span>
                 <span v-if="d.capot" class="text-gold"> capot</span>
               </td>
               <td v-for="p in order" :key="p" class="py-1 text-right">{{ d.points[p] }}</td>

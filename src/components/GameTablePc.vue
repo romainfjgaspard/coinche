@@ -10,7 +10,7 @@
  * ne jamais fausser les positions.
  */
 import { computed, ref } from 'vue'
-import { usePixelUi, zoomed } from '../composables/pixelUi'
+import { READING_PIXEL, usePixelUi, zoomed } from '../composables/pixelUi'
 import PlayingCard from './PlayingCard.vue'
 import CardBack from './CardBack.vue'
 import PlayerChip from './PlayerChip.vue'
@@ -61,22 +61,15 @@ const {
 } = useTableState()
 const L = useTableLayout()
 /**
- * At the Arcade, its wide letters: the bids' history widens, and coinching keeps clear of
- * « à toi de parler », longer beside my name.
+ * At the Arcade, its wide letters: coinching keeps clear of « à toi de parler », longer
+ * beside my name.
  */
 const pixel = usePixelUi()
 /**
- * The bids' history, before the zoom: 300 wide; at the Arcade wider, as far as my partner's
- * companion leaves it, at most 340 (`ambianceScene`, `afterHistory`).
+ * The bids' history, before the zoom: 300 wide, at the Arcade too, whose history is on the
+ * reading pixel (`READING_PIXEL`).
  */
-const historyWidth = computed(() => {
-  if (!pixel.value) return 300
-  const l = L.value
-  const fw = l.felt.w - 2 * l.rim
-  const edge = 28 * l.u + inset.value
-  const room = (fw / 2 - 290 * l.t - 10 * l.u - 84 * l.u - 10 * l.u - edge) / l.t
-  return Math.max(300, Math.min(340, Math.floor(room)))
-})
+const HISTORY_WIDTH = 300
 /**
  * At the Arcade, the history keeps above the left player's place, its bids scrolling past
  * that, the last ones in view: in pixels before the zoom.
@@ -300,8 +293,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
    * the right one.
    */
   const companion = { w: 84 * u, h: 110 * u }
-  /** Right of the bidding history (`historyWidth`, at the scale of the blocks): my partner's companion stops there. */
-  const afterHistory = edge + historyWidth.value * l.t + 10 * u
+  /** Right of the bidding history (`HISTORY_WIDTH`, at the scale of the blocks): my partner's companion stops there. */
+  const afterHistory = edge + HISTORY_WIDTH * l.t + 10 * u
   const topBeside = Math.max(panelLeft - 10 * u - companion.w, afterHistory)
   const beside = {
     me: box(mine.x - 10 * u - companion.w, fh - companion.h - 28 * u, companion.w, companion.h),
@@ -640,7 +633,7 @@ const teams = computed(() => [
         top: px(L.felt.y + L.rim + Math.round(24 * L.u)),
       }"
     >
-      <div :style="{ ...zoomed(L.t), width: px(historyWidth) }">
+      <div :style="{ ...zoomed(L.t, READING_PIXEL), width: px(HISTORY_WIDTH) }">
         <BiddingHistory :max-height="historyHeight" />
       </div>
     </div>

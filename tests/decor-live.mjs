@@ -284,10 +284,10 @@ try {
     'told which deck',
     await mentionOn(roux),
   )
-  // The ambiance first: at the Foyer, its coaster, whatever the deck (Marianne in Classic).
+  // The last deck chosen: the Présidentiel's Marianne, even at the Foyer.
   check(
-    (await store(roux, 'decor', 's.shown.back')) === 'coaster',
-    "the matching back follows the ambiance: the Foyer's coaster",
+    (await store(roux, 'decor', 's.shown.back')) === 'marianne',
+    "the matching back follows the last deck chosen: the Présidentiel's Marianne",
   )
   await benel.screenshot({ path: `${OUT}/decor-live-01-salon-benel.png` })
   await roux.screenshot({ path: `${OUT}/decor-live-01-salon-roux.png` })

@@ -2,7 +2,7 @@
  * The Arcade deck (docs/DECOR.md, A7): 32 cards drawn by the app in pixels, 57 × 82 each,
  * the size of the Arcade's back, on cream paper, red and black. A pip card lays its suits
  * out as a real card does, its index (the pixel font redrawn ten pixels high) top left and
- * turned bottom right; the ace carries one suit refined by Scale2x; the jack, the queen
+ * turned bottom right; the ace carries one large suit, drawn by hand; the jack, the queen
  * and the king are monsters of the arcade, cousins of the table's, each on a little
  * screen: one kind of monster per suit, the king crowned and caped, the queen in a tiara
  * and her hair, the jack in a cap. Pure: sprites, the SVG documents built from them, and
@@ -77,6 +77,95 @@ const PIP: Record<Suit, Sprite> = {
   ],
 }
 
+/** A suit as the pips of a pip card draw it, 9 × 9, in ink `x`. */
+export const pipSuit = (suit: Suit): Sprite => PIP[suit]
+
+/**
+ * A suit as the ace carries it, in the middle of the card, drawn by hand at about twice a
+ * pip (never a pip refined by Scale2x, which joined the leaves of the spade and the club
+ * by their corners): no two inked pixels meet at a corner alone. In ink `x`.
+ */
+const ACE: Record<Suit, Sprite> = {
+  h: [
+    '..xxxx.....xxxx..',
+    '.xxxxxx...xxxxxx.',
+    'xxxxxxxx.xxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    '.xxxxxxxxxxxxxxx.',
+    '.xxxxxxxxxxxxxxx.',
+    '..xxxxxxxxxxxxx..',
+    '...xxxxxxxxxxx...',
+    '....xxxxxxxxx....',
+    '.....xxxxxxx.....',
+    '......xxxxx......',
+    '.......xxx.......',
+    '........x........',
+  ],
+  d: [
+    '......x......',
+    '.....xxx.....',
+    '.....xxx.....',
+    '....xxxxx....',
+    '....xxxxx....',
+    '...xxxxxxx...',
+    '..xxxxxxxxx..',
+    '.xxxxxxxxxxx.',
+    'xxxxxxxxxxxxx',
+    '.xxxxxxxxxxx.',
+    '..xxxxxxxxx..',
+    '...xxxxxxx...',
+    '....xxxxx....',
+    '....xxxxx....',
+    '.....xxx.....',
+    '.....xxx.....',
+    '......x......',
+  ],
+  s: [
+    '........x........',
+    '.......xxx.......',
+    '......xxxxx......',
+    '.....xxxxxxx.....',
+    '....xxxxxxxxx....',
+    '...xxxxxxxxxxx...',
+    '..xxxxxxxxxxxxx..',
+    '.xxxxxxxxxxxxxxx.',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    '.xxxxxxxxxxxxxxx.',
+    '..xxxxxxxxxxxxx..',
+    '...xxx.xxx.xxx...',
+    '.......xxx.......',
+    '......xxxxx......',
+    '....xxxxxxxxx....',
+  ],
+  c: [
+    '......xxxxx......',
+    '.....xxxxxxx.....',
+    '....xxxxxxxxx....',
+    '....xxxxxxxxx....',
+    '....xxxxxxxxx....',
+    '.....xxxxxxx.....',
+    '..xx..xxxxx..xx..',
+    '.xxxx.xxxxx.xxxx.',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxxxxx',
+    '.xxxxxxxxxxxxxxx.',
+    '..xxxxx.x.xxxxx..',
+    '....xx..x..xx....',
+    '........x........',
+    '.......xxx.......',
+    '.....xxxxxxx.....',
+  ],
+}
+
+/** The ace's suit (`ACE`). */
+export const aceSuit = (suit: Suit): Sprite => ACE[suit]
+
 /**
  * The ranks as the index writes them, ten pixels high: the pixel font redrawn with twice
  * the pixels, its strokes two pixels wide. The 1 of the 10 is narrower, that the 10 keeps
@@ -111,6 +200,9 @@ const SMALL_PIP: Record<Suit, Sprite> = {
   s: ['...x...', '..xxx..', '.xxxxx.', 'xxxxxxx', 'xxxxxxx', '.x.x.x.', '..xxx..'],
   c: ['..xxx..', '..xxx..', 'xx.x.xx', 'xxxxxxx', 'xx.x.xx', '...x...', '..xxx..'],
 }
+
+/** The suit as the index writes it (`SMALL_PIP`): the one the game screen shows at the Arcade. */
+export const indexSuit = (suit: Suit): Sprite => SMALL_PIP[suit]
 
 /**
  * The body of each suit's monster, 16 × 15: `b` its body, `B` its shade, `w` and `k` its
@@ -358,7 +450,7 @@ const isCourt = (rank: Rank): rank is 'J' | 'Q' | 'K' => rank === 'J' || rank ==
 /**
  * An Arcade card on its grid, 57 × 82: the paper in its outline, its corners in steps, the
  * index top left and turned bottom right; the pips where a real card has them, those of
- * the lower half turned; the ace's suit refined by Scale2x; a court card's monster in its
+ * the lower half turned; the ace's large suit (`ACE`); a court card's monster in its
  * screen, its name under it. Its characters are the colours of `cardPalette`.
  */
 export function cardSprite(card: Card): Sprite {
@@ -393,7 +485,7 @@ export function cardSprite(card: Card): Sprite {
   // The pips' box, as the Classic deck's: 22 % in from the sides, 9 % from the ends.
   const box = { x: w * 0.22, y: h * 0.09, w: w * 0.56, h: h * 0.82 }
   for (const pip of pipLayout(rank)) {
-    const sprite = pip.wide ? scale2x(PIP[suit]) : PIP[suit]
+    const sprite = pip.wide ? ACE[suit] : PIP[suit]
     const s = spriteSize(sprite)
     const cx = box.x + (box.w * pip.x) / 100
     const cy = box.y + (box.h * pip.y) / 100

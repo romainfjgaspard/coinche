@@ -47,21 +47,25 @@ describe('the theme of each ambiance', () => {
   it("writes the Arcade's game screen in its pixel font, at 8 pixels of its grid, its corners in a step", () => {
     const neon = AMBIANCE_THEMES.neon!
     expect(neon['ui-font']).toBe(neon['font-display'])
-    // Divided by the zoom of its block (`zoomed`), to stay on the grid once zoomed.
-    expect(neon['ui-text']).toBe('calc(8 * var(--ambiance-pixel) / var(--ui-zoom, 1))')
-    expect(neon['ui-line']).toBe('calc(10 * var(--ambiance-pixel) / var(--ui-zoom, 1))')
-    expect(neon['ui-radius']).toBe('calc(var(--ambiance-pixel) / var(--ui-zoom, 1))')
+    // Divided by the zoom of its block (`zoomed`), to stay on the grid once zoomed; on the
+    // pixel of its block when it has one of its own (`--ui-pixel`: the bidding panel and its
+    // history on a PC), else on the table's.
+    const dot = 'var(--ui-pixel, var(--ambiance-pixel))'
+    expect(neon['ui-text']).toBe(`calc(8 * ${dot} / var(--ui-zoom, 1))`)
+    expect(neon['ui-line']).toBe(`calc(10 * ${dot} / var(--ui-zoom, 1))`)
+    expect(neon['ui-radius']).toBe(`calc(${dot} / var(--ui-zoom, 1))`)
     expect(neon['ui-corner']).toBe('notch')
     // A button keeps its height, and grows when its text wraps to two lines.
     expect(neon['ui-fit']).toBe('max-content')
     // A table's columns kept apart by four pixels: its figures would run together.
-    expect(neon['ui-cell-gap']).toBe('calc(4 * var(--ambiance-pixel) / var(--ui-zoom, 1))')
+    expect(neon['ui-cell-gap']).toBe(`calc(4 * ${dot} / var(--ui-zoom, 1))`)
     const css = themeCss('neon', neon)
-    // Declared again in every zoomed block: a variable takes the zoom where it is declared.
+    // Declared again in every zoomed block, or one with its own pixel: a variable takes the
+    // zoom, and the pixel, where it is declared.
     expect(css).toContain(
-      ":root[data-ambiance='neon'],:root[data-ambiance='neon'] [style*='--ui-zoom']{--ambiance-ui-font:",
+      ":root[data-ambiance='neon'],:root[data-ambiance='neon'] :is([style*='--ui-zoom'],[style*='--ui-pixel']){--ambiance-ui-font:",
     )
-    expect(css).toContain('--ambiance-ui-text:calc(8 * var(--ambiance-pixel) / var(--ui-zoom, 1));')
+    expect(css).toContain(`--ambiance-ui-text:calc(8 * ${dot} / var(--ui-zoom, 1));`)
     // Elsewhere, none: the game screen keeps its own fonts and corners.
     for (const id of ['poker', 'foyer', 'jungle'] as const)
       expect(themeCss(id, AMBIANCE_THEMES[id]!)).not.toContain('--ambiance-ui-')

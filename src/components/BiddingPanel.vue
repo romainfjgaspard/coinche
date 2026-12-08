@@ -4,8 +4,9 @@
  * `BiddingPanelPhone`, plus compact ; la coinche, sur PC, a son bouton près de ma pastille.
  */
 import { computed, ref, watch } from 'vue'
-import { usePixelUi, zoomed } from '../composables/pixelUi'
+import { READING_PIXEL, usePixelUi, zoomed } from '../composables/pixelUi'
 import SuitIcon from './SuitIcon.vue'
+import SuitGlyph from './SuitGlyph.vue'
 import type { Suit } from '../game/cards'
 import { SUIT_GLYPH, isRed } from '../game/display'
 import { nameOf } from '../stores/roster'
@@ -132,6 +133,20 @@ const bestText = computed(() => {
   const what = b.kind === 'capot' ? 'un capot' : 'une générale'
   return `${who} a annoncé ${what} ${declarationLabel(b.declaration)}`
 })
+/**
+ * At the Arcade, the same sentence with its suit drawn on the grid (`SuitGlyph`): the
+ * words before the suit, and the suit; null when the sentence ends without one.
+ */
+const bestSuit = computed(() => {
+  const b = best.value
+  return b?.kind === 'contract' ? { lead: `${nameOf(b.player)} a annoncé ${b.value}`, suit: b.suit } : null
+})
+/** The suit of the bid about to be made, when it is one (the button says it). */
+const readySuit = computed<Suit | null>(() =>
+  ready.value && declaration.value !== 'sa' && declaration.value !== 'ta'
+    ? (declaration.value as Suit)
+    : null,
+)
 </script>
 
 <template>
@@ -152,7 +167,7 @@ const bestText = computed(() => {
     <div
       ref="panel"
       class="w-[480px] rounded-2xl border border-white/10 bg-felt-dark px-5 pt-5 pb-5 shadow-[0_-8px_32px_rgba(0,0,0,.45)]"
-      :style="zoomed(zoom)"
+      :style="zoomed(zoom, READING_PIXEL)"
     >
       <p
         v-if="reminder.shown.value && reminder.mine.value"
@@ -189,7 +204,10 @@ const bestText = computed(() => {
       <template v-else-if="session.myBidTurn && !coinched">
         <h2 class="text-[17px] font-semibold">Ton enchère</h2>
         <p class="mb-4 text-[13px] text-sage">
-          <span v-if="bestText">{{ bestText }} — il faut faire mieux</span>
+          <span v-if="pixel && bestSuit"
+            >{{ bestSuit.lead }} <SuitGlyph :suit="bestSuit.suit" /> — il faut faire mieux</span
+          >
+          <span v-else-if="bestText">{{ bestText }} — il faut faire mieux</span>
           <span v-else>Personne n'a encore annoncé</span>
         </p>
 
@@ -244,7 +262,7 @@ const bestText = computed(() => {
             ]"
             @click="pickDeclaration(s)"
           >
-            <SuitIcon :suit="s" class="size-7" />
+            <SuitIcon :suit="s" large class="size-7" />
           </button>
           <button
             v-for="d in ['sa', 'ta'] as const"
@@ -285,7 +303,10 @@ const bestText = computed(() => {
             class="h-12 grow-[1.4] cursor-pointer rounded-[10px] bg-gold text-[15px] font-bold text-felt transition enabled:hover:brightness-110 disabled:cursor-default disabled:opacity-40"
             @click="announce"
           >
-            {{ announceLabel }}
+            <span v-if="pixel && readySuit" class="inline-flex items-center gap-[0.5em]"
+              >Annoncer {{ levelLabel(level!) }}<SuitGlyph :suit="readySuit"
+            /></span>
+            <template v-else>{{ announceLabel }}</template>
           </button>
         </div>
       </template>

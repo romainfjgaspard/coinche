@@ -7,6 +7,7 @@ import {
   type LeafPlace,
   type LeafRhythm,
   leafLayout,
+  milkEllipse,
   milkSurface,
   JUNGLE_TABLE,
   repainted,
@@ -102,6 +103,33 @@ describe('coconutOf', () => {
     expect(coconutOf(over, { seat: 'right', index: 3 }).level).toBe(1)
     const lost = { ...enculette, phase: 'finished' as const, winners: [1] }
     expect(cocos(lost).map((c) => c.pour)).toEqual(['fresh', 'sip', 'fresh'])
+  })
+})
+
+describe('milkEllipse', () => {
+  const opening = { cx: 340, cy: 360, rx: 180, ry: 70 }
+
+  it('brims over the whole opening when full, and is gone when empty', () => {
+    expect(milkEllipse(1, opening)).toEqual(opening)
+    const empty = milkEllipse(0, opening)
+    expect(empty.rx).toBe(0)
+    expect(empty.ry).toBe(0)
+  })
+
+  it('goes down into the coconut seen in three quarters: narrower, and lower, as it sinks', () => {
+    let last = milkEllipse(1, opening)
+    for (const level of [0.8, 0.6, 0.4, 0.2]) {
+      const e = milkEllipse(level, opening)
+      expect(e.cx).toBe(opening.cx)
+      expect(e.rx).toBeLessThan(last.rx)
+      expect(e.ry / e.rx).toBeCloseTo(opening.ry / opening.rx, 5)
+      expect(e.cy).toBeGreaterThan(last.cy)
+      last = e
+    }
+    // Half full: as narrow as in a round bowl (`milkSurface`), its far edge below the rim's.
+    const half = milkEllipse(0.5, opening)
+    expect(half.rx / opening.rx).toBeCloseTo(milkSurface(0.5).radius, 5)
+    expect(half.cy - half.ry).toBeGreaterThan(opening.cy - opening.ry)
   })
 })
 

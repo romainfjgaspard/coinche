@@ -128,8 +128,17 @@ ff -i "$SRC/Verre de bière vide avec lacing de mousse.png" -vf "$box" -pix_fmt 
 ff -f lavfi -i color=c=black@0:s=1254x1254,format=rgba -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_12-2.png" \
   -filter_complex "[1]scale=1298:1298:flags=lanczos[f];[0][f]overlay=-21:-34:format=auto,$box" \
   -frames:v 1 -pix_fmt yuva420p $(webp 82) "$OUT/foyer/beer-full.webp"
-ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_11-1.png" -vf "crop=830:560:212:362,scale=560:-2:flags=lanczos" \
-  -pix_fmt yuva420p $(webp 82) "$OUT/foyer/slate.webp"
+# The slate, seen in slight perspective in its picture (its top narrower, its front edge
+# showing), is straightened once for all: the top face of its frame (corners fitted on its
+# outline) is mapped onto a rectangle the size of the old framing, its front edge left out,
+# and its four corners rounded alike (52 px), as the top ones are drawn.
+slate_corner=52
+slate_mask="clip($slate_corner-hypot(max(max(8+$slate_corner-X,X-(821-$slate_corner)),0),max(max(9+$slate_corner-Y,Y-(544-$slate_corner)),0))+0.5,0,1)"
+ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_11-1.png" -vf "crop=830:560:212:362,\
+perspective=x0=27.1:y0=9:x1=799.2:y1=9:x2=7.4:y2=523:x3=820.2:y3=523:sense=source:interpolation=cubic,\
+scale=814:536:flags=lanczos,format=rgba,pad=830:560:8:9:color=black@0,\
+geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*$slate_mask',scale=560:-2:flags=lanczos" \
+  -frames:v 1 -pix_fmt yuva420p $(webp 82) "$OUT/foyer/slate.webp"
 ff -i "$SRC/Image ChatGPT 4 déc. 2026, 10_54_13-3.png" -vf "crop=784:572:232:370,scale=400:-2:flags=lanczos" \
   -pix_fmt yuva420p $(webp 82) "$OUT/foyer/ashtray.webp"
 

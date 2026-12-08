@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /** Fin de donne : le décompte, l'étoile éventuelle, et la donne suivante. */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { zoomed } from '../composables/pixelUi'
+import { usePixelUi, zoomed } from '../composables/pixelUi'
 import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { SUIT_GLYPH } from '../game/display'
 import { SHAME_THRESHOLD } from '../game/replay'
 import { useSession } from '../stores/session'
 import { useLargeScreen } from '../composables/useLargeScreen'
@@ -13,10 +12,14 @@ import { trickPoints2, reviewDeal } from '../game/review'
 import { LAST_TRICK_BONUS } from '../game/scoring'
 import DealReview from './DealReview.vue'
 import SuitBadge from './SuitBadge.vue'
+import SuitGlyph from './SuitGlyph.vue'
+import { SUIT_GLYPH } from '../game/display'
 
 const session = useSession()
 const large = useLargeScreen()
 const L = useTableLayout()
+/** At the Arcade, the suit of the last deal drawn on the pixel grid (`SuitGlyph`). */
+const pixel = usePixelUi()
 const emit = defineEmits<{ stats: [] }>()
 
 const result = computed(() => {
@@ -188,9 +191,14 @@ const review = ref(false)
         </p>
         <!-- La donne qui vient de clore la partie : sans elle, on ne savait pas comment elle s'était finie -->
         <p v-if="result && contract" class="mt-4 text-[13px] text-sage">
-          {{
+          <template v-if="pixel"
+            >Dernière donne : {{ nameOf(contract.taker) }} · {{ contractText + (contract.trump ? ' ' : '')
+            }}<SuitGlyph v-if="contract.trump" :suit="contract.trump" /> —
+            {{ statusLabel.toLowerCase() }}</template
+          >
+          <template v-else>{{
             `Dernière donne : ${nameOf(contract.taker)} · ${contractText}${contract.trump ? ' ' + SUIT_GLYPH[contract.trump] : ''} — ${statusLabel.toLowerCase()}`
-          }}
+          }}</template>
         </p>
       </template>
 
