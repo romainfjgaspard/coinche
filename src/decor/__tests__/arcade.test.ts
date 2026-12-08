@@ -145,7 +145,6 @@ describe('arcadePixel', () => {
   it('makes a pixel of 3 screen pixels on a PC in 1920, 2 on a phone', () => {
     expect(arcadePixel('pc', 1)).toBe(3)
     expect(arcadePixel('phone', 1)).toBe(2)
-    expect(arcadePixel('lobby', 1)).toBe(2)
   })
 
   it('follows the size of the screen in whole pixels, never under 2', () => {

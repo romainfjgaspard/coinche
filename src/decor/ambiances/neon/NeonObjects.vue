@@ -42,7 +42,7 @@ import ScoreScreen from './ScoreScreen.vue'
 import StarField from './StarField.vue'
 
 const props = defineProps<{
-  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  shape: 'phone' | 'pc' | 'swatch'
   scene: AmbianceScene
   strike?: Strike | null
 }>()

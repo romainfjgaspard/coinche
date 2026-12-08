@@ -226,7 +226,8 @@ Le seul endroit qui dessine la table, aux quatre places qui la montrent :
 | `corner` | les vignettes des bords | un coin de table et son bord, vu de haut, dans la pièce (`edge`, `rim`) |
 | `phone` | `GameTable.vue`, `EnculetteTable.vue` sur téléphone | le tapis bord à bord sous le bandeau, dans un rail fin |
 | `pc` | `GameTablePc.vue`, `EnculetteTable.vue` sur grand écran | le tapis plat dans son rail arrondi, son liseré et sa couture, placés par `useTableLayout` |
-| `lobby` | l'aperçu de table de `LobbyScreen.vue` | la petite table du salon, dans son rail |
+
+Le salon ne dessine pas de table : au milieu des places, il montre la vignette de l'ambiance choisie (`DecorAmbianceTile`, celle du panneau), à la demande de Romain (08/12/2026).
 
 Elle se dessine en premier dans sa table : tout ce qui est posé ensuite (cartes, noms, boutons) reste au-dessus. À l'intérieur, au-dessus du tapis et sous les cartes, **le calque des objets de l'ambiance** (`data-testid="ambiance-objects"`), qui ne capte aucun clic ; il est vide en Classique. Le grain du tapis est un tissage fin de deux dégradés.
 

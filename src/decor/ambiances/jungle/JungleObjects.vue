@@ -25,7 +25,7 @@ import Leaf from './Leaf.vue'
 import Sign from './Sign.vue'
 
 const props = defineProps<{
-  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  shape: 'phone' | 'pc' | 'swatch'
   scene: AmbianceScene
   strike?: Strike | null
 }>()

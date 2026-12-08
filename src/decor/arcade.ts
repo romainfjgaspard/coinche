@@ -15,7 +15,7 @@ import type { Box, Gathered, Side } from './tableScene'
  * under 2; 2 on a phone and on the small tables. Everything the Arcade draws is on it,
  * its pixel font included.
  */
-export function arcadePixel(shape: 'phone' | 'pc' | 'lobby' | 'swatch', u: number): number {
+export function arcadePixel(shape: 'phone' | 'pc' | 'swatch', u: number): number {
   return shape === 'pc' ? Math.max(2, Math.round(3 * u)) : 2
 }
 
