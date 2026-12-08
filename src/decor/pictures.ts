@@ -164,6 +164,11 @@ export const AMBIANCE_TILES: Readonly<Partial<Record<AmbianceId, string>>> = {
 
 /** The fist that strikes the table at a coinche, seen from above, on a transparent ground. */
 export const STRIKE_FIST = 'decor/strike/fist.webp'
+/**
+ * The same fist on the Arcade's grid, one picture pixel per grid pixel, in a few colours
+ * (`scripts/pixel-fist.mjs`): a lossless picture, shown at whole pixels, crisp.
+ */
+export const STRIKE_FIST_PIXEL = 'decor/strike/fist-pixel.png'
 
 /** The pictures of an ambiance's own objects and surface, loaded with its kit. */
 export function ambiancePictures(ambiance: AmbianceId): string[] {
@@ -178,6 +183,7 @@ export function ambiancePictures(ambiance: AmbianceId): string[] {
       JUNGLE_BAMBOO.y,
       JUNGLE_BAMBOO.knot.file,
     ]
+  if (ambiance === 'neon') return [STRIKE_FIST_PIXEL]
   return []
 }
 

@@ -8,12 +8,16 @@
  * ambiance than Classic writes its theme in a style of its own, and loads its kit (its
  * objects, its back, its surface) in a chunk of its own; Classic loads nothing. The
  * pictures the decor shows (its felt, its edge, its back, a pictured deck's 32 cards) load
- * as soon as it is chosen.
+ * as soon as it is chosen. The Arcade's pixel, as its table has it on this screen
+ * (`screenPixel`), is on the root too (`--ambiance-pixel`): its game screen's pixel font
+ * is sized from it.
  */
 import { computed, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { type AmbianceId, resolveDecor } from '../decor/catalog'
 import { AMBIANCE_THEMES, themeCss } from '../decor/themes'
+import { screenPixel } from '../decor/arcade'
+import { LARGE_SCREEN } from '../composables/useLargeScreen'
 import { KIT_LOADERS } from '../decor/ambiances'
 import { preloadDeck } from '../decor/decks'
 import { picturesOf } from '../decor/pictures'
@@ -21,6 +25,13 @@ import { preloadPictures } from '../decor/preload'
 import type { AmbianceKit } from '../decor/ambiances/kit'
 
 const THEME_STYLE_ID = 'ambiance-theme'
+
+/** The Arcade's pixel on the root, for the screen as it is now. */
+function writePixel(): void {
+  const large = window.matchMedia?.(LARGE_SCREEN).matches ?? window.innerWidth >= 1024
+  const pixel = screenPixel(window.innerWidth, window.innerHeight, large)
+  document.documentElement.style.setProperty('--ambiance-pixel', `${pixel}px`)
+}
 
 /** The theme of an ambiance in a style of its own; none for Classic, declared in `style.css`. */
 function writeTheme(id: AmbianceId): void {
@@ -63,6 +74,9 @@ export const useDecor = defineStore('decor', () => {
     },
     { immediate: true },
   )
+
+  writePixel()
+  window.addEventListener('resize', writePixel)
 
   watch(() => shown.value.deck, preloadDeck, { immediate: true })
   watch(

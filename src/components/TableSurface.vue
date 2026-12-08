@@ -79,6 +79,8 @@ const line = computed(() => table.value?.line ?? null)
  * edging; the frame covers the glass's corners.
  */
 const frame = computed(() => (props.felt ? undefined : kit.value?.Frame))
+/** The coinche's strike: the kit's own (the Arcade's pixels), or the fist and the stamp. */
+const strikeView = computed(() => kit.value?.Strike ?? CoincheStrike)
 const PHONE_LINE = { x: 9, y: 12 }
 /**
  * The stitching, 12 in from the rail (or as far as a reshaped table says), rounded like the
@@ -282,7 +284,8 @@ const lobbyCloth = computed(() => ({
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
       <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" :strike="strike" />
     </div>
-    <CoincheStrike
+    <component
+      :is="strikeView"
       v-if="strike && scene"
       :key="strike.id"
       :strike="strike"
@@ -360,7 +363,14 @@ const lobbyCloth = computed(() => ({
     <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0">
       <component :is="kit.Objects" v-if="kit && scene" :shape="shape" :scene="scene" :strike="strike" />
     </div>
-    <CoincheStrike v-if="strike && scene" :key="strike.id" :strike="strike" :spots="scene.spots" shape="pc" />
+    <component
+      :is="strikeView"
+      v-if="strike && scene"
+      :key="strike.id"
+      :strike="strike"
+      :spots="scene.spots"
+      shape="pc"
+    />
   </div>
   <!-- The lobby's small table, in its rail -->
   <div

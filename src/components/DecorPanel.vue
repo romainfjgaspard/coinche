@@ -76,7 +76,7 @@ const ring = (on: boolean) =>
 </script>
 
 <template>
-  <ModalDialog title="Décor" size="lg" veil="light" @close="emit('close')">
+  <ModalDialog title="Décor" size="lg" veil="light" :pixel-ui="false" @close="emit('close')">
     <p class="-mt-1 text-xs text-sage">Pour toute la table, tout de suite.</p>
 
     <section class="mt-3" aria-labelledby="decor-ambiance">

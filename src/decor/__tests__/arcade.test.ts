@@ -3,6 +3,7 @@ import {
   COINS_AT_START,
   MAX_LIVES,
   arcadePixel,
+  screenPixel,
   coinText,
   coinsLeft,
   gatherSeen,
@@ -125,6 +126,18 @@ describe('starField', () => {
       expect([1, 2]).toContain(s.size)
     }
     expect(new Set(stars.map((s) => s.x)).size).toBe(40)
+  })
+})
+
+describe('screenPixel', () => {
+  it("gives the screen's pixel as the table's: from the PC's unit on a large screen, 2 on a phone", () => {
+    expect(screenPixel(1920, 1080, true)).toBe(3)
+    expect(screenPixel(2560, 1440, true)).toBe(4)
+    expect(screenPixel(1366, 768, true)).toBe(2)
+    // The PC's unit follows the narrower of the two sides.
+    expect(screenPixel(2560, 1080, true)).toBe(3)
+    expect(screenPixel(390, 844, false)).toBe(2)
+    expect(screenPixel(1100, 1500, false)).toBe(2)
   })
 })
 

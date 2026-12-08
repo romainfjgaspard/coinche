@@ -19,6 +19,14 @@ export function arcadePixel(shape: 'phone' | 'pc' | 'lobby' | 'swatch', u: numbe
   return shape === 'pc' ? Math.max(2, Math.round(3 * u)) : 2
 }
 
+/**
+ * The Arcade's pixel for a whole screen of `width` × `height`, as its table has it: on a
+ * large screen, from the PC's unit (the narrower side against 1920 × 1080); 2 on a phone.
+ * The game screen's pixel font follows it (`--ambiance-pixel`).
+ */
+export const screenPixel = (width: number, height: number, large: boolean): number =>
+  large ? arcadePixel('pc', Math.min(width / 1920, height / 1080)) : arcadePixel('phone', 1)
+
 /** A length put on the grid: the nearest whole number of pixels of `pixel`. */
 export const snap = (length: number, pixel: number): number => Math.round(length / pixel) * pixel
 

@@ -16,6 +16,7 @@ import RulesScreen from './RulesScreen.vue'
 import { useSession } from '../stores/session'
 import { readStatsAddress } from '../composables/statsAddress'
 import { nameOf } from '../stores/roster'
+import PixelUi from './PixelUi.vue'
 
 const session = useSession()
 const phase = computed(() => session.game?.phase ?? 'lobby')
@@ -82,7 +83,7 @@ onBeforeUnmount(() => {
       class="relative mx-auto h-full w-full"
       :class="view === 'table' ? 'max-w-md lg:max-w-none' : 'max-w-none'"
     >
-      <template v-if="view === 'table'">
+      <PixelUi v-if="view === 'table'">
         <GameTablePc v-if="large" @stats="view = 'stats'" @rules="view = 'rules'" />
         <GameTable v-else @stats="view = 'stats'" @rules="view = 'rules'" />
         <TurnReminder :beside-panel="large" />
@@ -183,7 +184,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-      </template>
+      </PixelUi>
       <RulesScreen v-else-if="view === 'rules'" back-label="Table" @close="view = 'table'" />
       <StatsScreen v-else @close="view = 'table'" />
       <!-- À moi d'agir pendant que je lis les stats ou les règles -->

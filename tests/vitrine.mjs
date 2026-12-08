@@ -222,7 +222,8 @@ async function captureStrike(ambiance, look, kind, size) {
   await page.goto(`${URL}?${params}`, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
   await picturesLoaded(page)
-  await page.waitForFunction(() => document.getAnimations().some((a) => a.id === 'strike-stamp'))
+  // Any of the strike's animations: the stamp elsewhere, the banner at the Arcade.
+  await page.waitForFunction(() => document.getAnimations().some((a) => String(a.id).startsWith('strike')))
   await page.evaluate((ms) => {
     for (const a of document.getAnimations()) {
       a.pause()

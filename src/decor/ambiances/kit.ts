@@ -31,6 +31,12 @@ export interface AmbianceKit {
    * under the objects; the table keeps an invisible line of the same box for the checks.
    */
   Frame?: Component
+  /**
+   * The coinche's strike drawn by the kit itself, in place of the fist and the stamp of
+   * `CoincheStrike.vue` (the Arcade's pixel fist and banner). Same props: `strike`,
+   * `spots`, `shape`.
+   */
+  Strike?: Component
 }
 
 /**

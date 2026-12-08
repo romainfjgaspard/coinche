@@ -359,7 +359,9 @@
         },
         {
           "click": "[data-decor-ambiance=\"neon\"]",
-          "target": "stay"
+          "target": "stay",
+          "anchors": "any",
+          "maxShift": 1
         },
         {
           "click": "[data-decor-back=\"art-deco\"]",
@@ -367,7 +369,9 @@
         },
         {
           "click": "[data-decor-ambiance=\"classic\"]",
-          "target": "stay"
+          "target": "stay",
+          "anchors": "any",
+          "maxShift": 1
         },
         {
           "click": "button[aria-label=\"Fermer\"]",

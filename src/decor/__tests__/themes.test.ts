@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '../contrast'
 import { MEANING_COLORS, PLAYER_COLORS } from '../meaningColors'
-import { AMBIANCE_THEMES, CLASSIC_THEME, THEME_VARS, themeCss } from '../themes'
+import { AMBIANCE_THEMES, CLASSIC_THEME, PIXEL_UI_VARS, THEME_VARS, hasPixelUi, themeCss } from '../themes'
 
 const STYLE = readFileSync(new URL('../../style.css', import.meta.url), 'utf8')
 
@@ -37,10 +37,40 @@ describe('the Classic theme', () => {
 })
 
 describe('the theme of each ambiance', () => {
-  it('gives every variable, and only them', () => {
+  it('gives every variable, and only them; the Arcade, those of its pixel game screen too', () => {
     for (const [id, theme] of Object.entries(AMBIANCE_THEMES)) {
-      expect(Object.keys(theme).sort(), id).toEqual([...THEME_VARS].sort())
+      const vars = id === 'neon' ? [...THEME_VARS, ...PIXEL_UI_VARS] : [...THEME_VARS]
+      expect(Object.keys(theme).sort(), id).toEqual(vars.sort())
     }
+  })
+
+  it("writes the Arcade's game screen in its pixel font, at 8 pixels of its grid, its corners in a step", () => {
+    const neon = AMBIANCE_THEMES.neon!
+    expect(neon['ui-font']).toBe(neon['font-display'])
+    // Divided by the zoom of its block (`zoomed`), to stay on the grid once zoomed.
+    expect(neon['ui-text']).toBe('calc(8 * var(--ambiance-pixel) / var(--ui-zoom, 1))')
+    expect(neon['ui-line']).toBe('calc(10 * var(--ambiance-pixel) / var(--ui-zoom, 1))')
+    expect(neon['ui-radius']).toBe('calc(var(--ambiance-pixel) / var(--ui-zoom, 1))')
+    expect(neon['ui-corner']).toBe('notch')
+    // A button keeps its height, and grows when its text wraps to two lines.
+    expect(neon['ui-fit']).toBe('max-content')
+    // A table's columns kept apart by four pixels: its figures would run together.
+    expect(neon['ui-cell-gap']).toBe('calc(4 * var(--ambiance-pixel) / var(--ui-zoom, 1))')
+    const css = themeCss('neon', neon)
+    // Declared again in every zoomed block: a variable takes the zoom where it is declared.
+    expect(css).toContain(
+      ":root[data-ambiance='neon'],:root[data-ambiance='neon'] [style*='--ui-zoom']{--ambiance-ui-font:",
+    )
+    expect(css).toContain('--ambiance-ui-text:calc(8 * var(--ambiance-pixel) / var(--ui-zoom, 1));')
+    // Elsewhere, none: the game screen keeps its own fonts and corners.
+    for (const id of ['poker', 'foyer', 'jungle'] as const)
+      expect(themeCss(id, AMBIANCE_THEMES[id]!)).not.toContain('--ambiance-ui-')
+    expect(STYLE).not.toMatch(/--ambiance-ui-[a-z]+:/)
+  })
+
+  it('lets the game screen take those variables, falling back on its own styles without them', () => {
+    for (const name of PIXEL_UI_VARS) expect(STYLE).toContain(`var(--ambiance-${name}, revert-layer)`)
+    expect(STYLE).toContain('[data-pixel-ui]')
   })
 
   it('is written under its own root, which outweighs Classic wherever it is loaded', () => {
@@ -109,4 +139,11 @@ describe('the theme of each ambiance', () => {
       })
     })
   }
+})
+
+describe('hasPixelUi', () => {
+  it('tells the Arcade, the one ambiance that imposes its look on the game screen', () => {
+    expect(hasPixelUi('neon')).toBe(true)
+    for (const id of ['classic', 'jungle', 'poker'] as const) expect(hasPixelUi(id)).toBe(false)
+  })
 })

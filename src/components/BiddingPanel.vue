@@ -4,6 +4,7 @@
  * `BiddingPanelPhone`, plus compact ; la coinche, sur PC, a son bouton près de ma pastille.
  */
 import { computed, ref, watch } from 'vue'
+import { usePixelUi, zoomed } from '../composables/pixelUi'
 import SuitIcon from './SuitIcon.vue'
 import type { Suit } from '../game/cards'
 import { SUIT_GLYPH, isRed } from '../game/display'
@@ -18,6 +19,8 @@ const session = useSession()
 // Le panneau couvre le milieu du tapis, où clignote le rappel : il le porte lui-même.
 const reminder = useTurnReminder()
 const L = useTableLayout()
+/** At the Arcade, its wide letters: what is missing may take two lines, kept for it. */
+const pixel = usePixelUi()
 
 /**
  * Sur PC le panneau tient toujours dans le tapis : un long historique (plusieurs
@@ -149,7 +152,7 @@ const bestText = computed(() => {
     <div
       ref="panel"
       class="w-[480px] rounded-2xl border border-white/10 bg-felt-dark px-5 pt-5 pb-5 shadow-[0_-8px_32px_rgba(0,0,0,.45)]"
-      :style="{ zoom }"
+      :style="zoomed(zoom)"
     >
       <p
         v-if="reminder.shown.value && reminder.mine.value"
@@ -167,7 +170,7 @@ const bestText = computed(() => {
         <div class="flex gap-2">
           <button
             type="button"
-            class="h-12 grow cursor-pointer rounded-[10px] border border-white/20 text-[15px] font-semibold text-mist transition hover:border-white/40 hover:bg-white/5"
+            class="h-12 grow px-3 cursor-pointer rounded-[10px] border border-white/20 text-[15px] font-semibold text-mist transition hover:border-white/40 hover:bg-white/5"
             @click="session.playerId && session.bid({ kind: 'pass', player: session.playerId })"
           >
             Laisser jouer ×2
@@ -175,7 +178,7 @@ const bestText = computed(() => {
           <button
             v-if="session.maySurcoinche"
             type="button"
-            class="h-12 grow cursor-pointer rounded-[10px] bg-red-card text-[15px] font-bold text-ivory transition hover:brightness-110"
+            class="h-12 grow px-3 cursor-pointer rounded-[10px] bg-red-card text-[15px] font-bold text-ivory transition hover:brightness-110"
             @click="session.playerId && session.bid({ kind: 'surcoinche', player: session.playerId })"
           >
             Surcoincher ×4
@@ -260,7 +263,13 @@ const bestText = computed(() => {
           </button>
         </div>
 
-        <p class="mt-2.5 h-4 text-xs" :class="ready ? 'text-transparent' : 'text-sage'">{{ missing }}</p>
+        <p
+          class="mt-2.5 text-xs"
+          :class="[ready ? 'text-transparent' : 'text-sage', pixel ? '' : 'h-4']"
+          :style="pixel ? { height: 'calc(2 * var(--ambiance-ui-line))' } : undefined"
+        >
+          {{ missing }}
+        </p>
 
         <div class="mt-3 flex gap-2">
           <button
