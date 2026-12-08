@@ -19,7 +19,7 @@ import Beer from './Beer.vue'
 import Slate from './Slate.vue'
 
 const props = defineProps<{
-  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  shape: 'phone' | 'pc' | 'swatch'
   scene: AmbianceScene
   strike?: Strike | null
 }>()

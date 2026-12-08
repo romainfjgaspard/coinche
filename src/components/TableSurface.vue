@@ -5,9 +5,9 @@
  * under the cards. It is drawn first in its table, so that everything laid afterwards
  * (cards, names, buttons) stays above it.
  *
- * Five shapes: `phone`, the felt edge to edge under the header, framed by a thin rail;
- * `pc`, a flat felt in its rail, placed by `useTableLayout`; `lobby`, the small table of the
- * lobby; `swatch`, a piece of felt filling its box (a thumbnail of the felts); `corner`, a
+ * Four shapes: `phone`, the felt edge to edge under the header, framed by a thin rail;
+ * `pc`, a flat felt in its rail, placed by `useTableLayout`; `swatch`, a piece of felt
+ * filling its box (a thumbnail of the felts); `corner`, a
  * corner of the table with its edge (a thumbnail of the edges).
  *
  * Its colours are the ambiance's (`--ambiance-*` in `style.css`); the felt is the decor's,
@@ -43,13 +43,13 @@ import CoincheStrike from './CoincheStrike.vue'
 import TableEdge from './TableEdge.vue'
 
 const props = defineProps<{
-  shape: 'phone' | 'pc' | 'lobby' | 'swatch' | 'corner'
+  shape: 'phone' | 'pc' | 'swatch' | 'corner'
   felt?: FeltId
   /** The edge drawn by a corner thumbnail; the others draw the decor's. */
   edge?: EdgeId
   /** A corner thumbnail's rail thickness, in pixels (7 by default). */
   rim?: number
-  /** What the ambiance's objects stand on and show; absent, no object (the lobby, a thumbnail). */
+  /** What the ambiance's objects stand on and show; absent, no object (a thumbnail). */
   scene?: AmbianceScene
   /** The coinche striking the table, while it plays. */
   strike?: Strike | null
@@ -105,7 +105,6 @@ const pc = computed(() => pcRail(L.value.rim, L.value.u, rail.value ? table.valu
 /** The phone's rail, thinner than the PC's, and the rounding of the felt inside it. */
 const PHONE_RIM = 12
 const phoneCorner = computed(() => phoneFeltCorner(rail.value))
-const LOBBY_RIM = 7
 /** A corner thumbnail: its rail, rounded like the PC table's (44 u outside a 16 u rail). */
 const cornerRim = computed(() => props.rim ?? 7)
 const cornerOuter = computed(() => `${Math.round(cornerRim.value * 2.75)}px`)
@@ -220,13 +219,6 @@ const phoneCloth = computed(() => ({
         backgroundOrigin: 'border-box',
       }
     : {}),
-}))
-
-/** The lobby's cloth, inside its rail, rounded like today's felt; to the end without one. */
-const lobbyCloth = computed(() => ({
-  ...cloth.value,
-  inset: bare.value ? `-${LOBBY_RIM}px` : '0',
-  borderRadius: bare.value ? '40%' : `calc(40% - ${(LOBBY_RIM * 0.2).toFixed(1)}px)`,
 }))
 </script>
 
@@ -371,31 +363,6 @@ const lobbyCloth = computed(() => ({
       :spots="scene.spots"
       shape="pc"
     />
-  </div>
-  <!-- The lobby's small table, in its rail -->
-  <div
-    v-else-if="shape === 'lobby'"
-    class="absolute inset-x-[24%] inset-y-[26%] rounded-[40%] border-[7px] shadow-[0_10px_24px_rgba(0,0,0,.45)]"
-    :class="edge === null ? 'border-rim' : 'border-transparent'"
-    :style="{ '--felt-cloth': look.cloth, '--rim': `${LOBBY_RIM}px` }"
-  >
-    <TableEdge
-      v-if="rail"
-      :style="{ inset: `-${LOBBY_RIM}px` }"
-      :edge="rail"
-      radius="40%"
-      :inner-radius="`calc(40% - ${(LOBBY_RIM * 0.2).toFixed(1)}px)`"
-      miter="30px"
-    />
-    <div class="absolute shadow-[inset_0_0_0_2px_var(--ambiance-felt-edge)]" :style="lobbyCloth"></div>
-    <BarMatPrint
-      v-if="bar"
-      :orientation="orientation"
-      :ink="bar.ink"
-      :suit-size="suitSize"
-      :medallion="asset(bar.medallion)"
-    />
-    <div data-testid="ambiance-objects" class="pointer-events-none absolute inset-0"></div>
   </div>
   <!-- A corner of the table and its edge, seen from above, in the room -->
   <div

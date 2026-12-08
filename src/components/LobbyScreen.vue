@@ -22,10 +22,12 @@ import { nameOf, useRoster } from '../stores/roster'
 import { useLargeScreen } from '../composables/useLargeScreen'
 import { useTableLayout } from '../composables/useTableLayout'
 import { useFitZoom } from '../composables/useFitZoom'
-import TableSurface from './TableSurface.vue'
+import DecorAmbianceTile from './DecorAmbianceTile.vue'
+import { useDecor } from '../stores/decor'
 import DecorButton from './DecorButton.vue'
 import StatsScreen from './StatsScreen.vue'
 
+const decor = useDecor()
 const session = useSession()
 const gameSwitch = useGameSwitch()
 const roster = useRoster()
@@ -308,7 +310,13 @@ const myPartner = computed(() =>
       pastille touchait le tapis.
     -->
       <div class="relative mx-auto mt-5 h-[270px] w-full max-w-[420px]">
-        <TableSurface shape="lobby" />
+        <!-- In the middle, the thumbnail of the decor shown: its table, as the panel offers it -->
+        <div
+          data-lobby-decor
+          class="absolute inset-x-[24%] inset-y-[26%] overflow-hidden rounded-lg shadow-[0_10px_24px_rgba(0,0,0,.45)]"
+        >
+          <DecorAmbianceTile :ambiance="decor.shown.ambiance" />
+        </div>
         <div
           v-for="spot in SPOTS"
           :key="spot"

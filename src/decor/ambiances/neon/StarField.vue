@@ -9,7 +9,7 @@ import { starField } from '../../arcade'
 import { PLANET_INKS, planetSprite } from '../../arcadeArt'
 import PixelArt from './PixelArt.vue'
 
-const props = defineProps<{ pixel: number; shape: 'phone' | 'pc' | 'lobby' | 'swatch' }>()
+const props = defineProps<{ pixel: number; shape: 'phone' | 'pc' | 'swatch' }>()
 
 const STARS = starField(46)
 

@@ -20,7 +20,7 @@ import ChipPile from './ChipPile.vue'
 import ChipStacks from './ChipStacks.vue'
 
 const props = defineProps<{
-  shape: 'phone' | 'pc' | 'lobby' | 'swatch'
+  shape: 'phone' | 'pc' | 'swatch'
   scene: AmbianceScene
   strike?: Strike | null
 }>()
