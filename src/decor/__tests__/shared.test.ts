@@ -25,6 +25,21 @@ describe('nextChoice', () => {
     expect(nextChoice({ ambiance: 'poker' }, { edge: 'none' }).edge).toBe('none')
   })
 
+  it("changing the ambiance brings back its own deck: the Arcade's, Canopée in the Jungle, Classic elsewhere", () => {
+    const at = (ambiance: string, deck: string) => ({ ambiance, felt: 'green', deck, back: 'matching' })
+    expect(nextChoice(at('classic', 'presidentiel'), { ambiance: 'neon' }).deck).toBe('arcade')
+    expect(nextChoice(at('neon', 'arcade'), { ambiance: 'jungle' }).deck).toBe('canopee')
+    expect(nextChoice(at('jungle', 'canopee'), { ambiance: 'foyer' }).deck).toBe('classic')
+    expect(nextChoice(at('neon', 'presidentiel'), { ambiance: 'poker' }).deck).toBe('classic')
+  })
+
+  it('keeps the deck chosen when the ambiance stays, or when a deck comes with it', () => {
+    const arcade = { ambiance: 'neon', felt: 'green', deck: 'presidentiel', back: 'matching' }
+    expect(nextChoice(arcade, { ambiance: 'neon' }).deck).toBe('presidentiel')
+    expect(nextChoice(arcade, { felt: 'midnight' }).deck).toBe('presidentiel')
+    expect(nextChoice(arcade, { ambiance: 'jungle', deck: 'classic' }).deck).toBe('classic')
+  })
+
   it('keeps the back printing the table name, which a screen without the name cannot show', () => {
     const raw = { ambiance: 'classic', felt: 'green', back: 'table-name' }
     expect(nextChoice(raw, { felt: 'midnight' }).back).toBe('table-name')

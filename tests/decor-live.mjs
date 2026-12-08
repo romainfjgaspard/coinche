@@ -409,6 +409,10 @@ try {
       }
       await choose('neon')
       check(await waitAmbiance(benel, 'neon', 8000), "the Arcade's choice reaches the other screen")
+      check(
+        (await store(benel, 'decor', 's.shown.deck')) === 'arcade',
+        'the Arcade brings back its own deck, the Présidentiel left',
+      )
       const toldArcade = await mentionOn(benel)
       check(toldArcade === "Roux a choisi l'Arcade", 'told of the Arcade', toldArcade)
       await benel.waitForTimeout(600)
@@ -435,6 +439,7 @@ try {
       await benel.screenshot({ path: `${OUT}/decor-live-02-arcade-benel.png` })
       await choose('jungle')
       check(await waitAmbiance(benel, 'jungle', 8000), "the Jungle's choice reaches the other screen")
+      check((await store(benel, 'decor', 's.shown.deck')) === 'canopee', 'the Jungle brings back Canopée')
       const toldJungle = await mentionOn(benel)
       check(toldJungle === 'Roux a choisi la Jungle', 'told of the Jungle', toldJungle)
       await benel.waitForTimeout(600)
@@ -525,8 +530,9 @@ try {
   )
   const table = await rest(`tables/${TABLE}/decor/current`)
   check(field(table, 'ambiance') === 'poker', 'the named table keeps the last choice')
+  // The Poker, chosen last, brought back its own deck, the Classic one.
   check(
-    field(next, 'deck') === 'presidentiel' && field(table, 'deck') === 'presidentiel',
+    field(next, 'deck') === 'classic' && field(table, 'deck') === 'classic',
     '"Rejouer" and the named table keep the deck',
   )
   check(

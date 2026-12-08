@@ -40,10 +40,14 @@ export interface DecorRecord extends Omit<Decor, 'edge'> {
 
 /**
  * The decor once a choice is applied to the one in place (possibly absent or malformed):
- * what is not shown is cleaned.
+ * what is not shown is cleaned. Another ambiance brings back its own deck, unless the
+ * change names one.
  */
 export function nextChoice(raw: unknown, change: Partial<Decor>): Decor {
-  return { ...resolveDecor(raw).choice, ...change }
+  const now = resolveDecor(raw).choice
+  const other = change.ambiance !== undefined && change.ambiance !== now.ambiance
+  const deck = other && change.deck === undefined ? { deck: ambianceOf(change.ambiance!).ownDeck } : {}
+  return { ...now, ...deck, ...change }
 }
 
 export function decorRecord(choice: Decor, by: PlayerId): DecorRecord {

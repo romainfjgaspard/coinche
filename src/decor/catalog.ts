@@ -71,6 +71,8 @@ export interface Ambiance {
    * chosen: the Jungle's bamboo; null for the others (today's plain rim, or none).
    */
   surfaceEdge: AmbianceEdgeId | null
+  /** The deck the table goes back to when it chooses this ambiance (Romain, 08/12/2026). */
+  ownDeck: DeckId
   /**
    * Drawn: its theme, surface and objects exist. Only these are offered and shown; the
    * others stay in the catalogue, and a decor naming one shows as Classic.
@@ -114,6 +116,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'red-lattice',
     ownEdge: 'walnut',
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: true,
   },
   {
@@ -123,6 +126,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'casino',
     ownEdge: 'black-leather',
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: true,
   },
   {
@@ -132,6 +136,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'coaster',
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: true,
   },
   {
@@ -141,6 +146,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: null,
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: false,
   },
   {
@@ -150,6 +156,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'arcade',
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'arcade',
     drawn: true,
   },
   {
@@ -159,6 +166,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: null,
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: false,
   },
   {
@@ -168,6 +176,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: null,
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: false,
   },
   {
@@ -177,6 +186,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'foliage',
     ownEdge: null,
     surfaceEdge: 'bamboo',
+    ownDeck: 'canopee',
     drawn: true,
   },
 ]
