@@ -76,8 +76,9 @@ ff -i "$SRC/Panneau en bois blanc patiné.png" -vf "crop=1474:764:30:143,scale=3
 ff -i "$SRC/Motif tropical symétrique en feuilles de monstera.png" -vf "scale=200:288:flags=lanczos" \
   $(webp 80) "$OUT/backs/foliage.webp"
 
-# Its thumbnail in the decor panel, cut to 5:3 like the others.
-ff -i "$SRC/Ambiance jungle au coco et hibiscus.png" -vf "crop=1536:922:0:51,scale=400:240:flags=lanczos" \
+# Its thumbnail in the decor panel, cut to 5:3 like the others: the table as it is, one
+# thick cane a side, lashed with rope at the corners.
+ff -i "$SRC/Nature morte tropicale au coco et hibiscus.png" -vf "crop=1536:922:0:51,scale=400:240:flags=lanczos" \
   $(webp 80) "$OUT/tiles/jungle.webp"
 
 du -b "$OUT"/jungle/* "$OUT"/backs/foliage.webp "$OUT"/tiles/jungle.webp
