@@ -61,18 +61,16 @@ jobs:
       - name: Tests sur émulateur (règles, parcours, concurrence)
         run: npm run test:rules
 
-  deploiement:
+  # Le site se construit et s'envoie dans un job, se publie dans un autre : le temps de
+  # démarrer le second, GitHub a fini d'indexer le site envoyé (dans le même job, la
+  # publication le cherchait parfois une fraction de seconde trop tôt et ne le trouvait pas).
+  construction:
     needs: qualite
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -108,6 +106,33 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploiement:
+    needs: construction
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
       # Les règles Firestore partent avant le site : un code qui s'appuie sur de nouvelles
       # règles ne doit jamais être en ligne avant elles. Clé d'un compte de service limité
       # aux règles (secret FIREBASE_SERVICE_ACCOUNT), écrite le temps de la commande seulement.
@@ -121,12 +146,19 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$cle"
           GOOGLE_APPLICATION_CREDENTIALS="$cle" npx firebase deploy --only firestore:rules --project prod --non-interactive
 
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
-
+      # GitHub Pages répond parfois « Deployment failed, try again later » : une seconde
+      # tentative, une minute plus tard, dans le même run. Relancer le job à la main ne
+      # marcherait pas (le run aurait alors deux sites envoyés du même nom).
       - name: Publication sur GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Pause avant la seconde tentative
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+
+      - name: Publication sur GitHub Pages, seconde tentative
+        id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
