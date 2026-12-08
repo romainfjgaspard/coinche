@@ -95,11 +95,11 @@ const best = computed(() => {
     :style="{ bottom: `${bottom}px` }"
     class="absolute left-1/2 z-40 w-[min(92%,380px)] -translate-x-1/2 rounded-2xl border border-white/12 bg-felt-dark/95 p-3 shadow-[0_14px_40px_rgba(0,0,0,.55)] backdrop-blur-sm"
   >
-    <!-- Ce qu'il faut battre -->
-    <p class="flex h-7 items-center gap-1.5 px-1 text-[13px] text-mist">
+    <!-- Ce qu'il faut battre. In the Arcade's wide letters, « coinché » may go under it. -->
+    <p class="flex min-h-7 flex-wrap items-center gap-x-1.5 px-1 text-[13px] text-mist">
       <template v-if="best">
         <span class="font-semibold text-ivory">{{ nameOf(best.player) }}</span>
-        <span>a annoncé</span>
+        <span class="whitespace-nowrap">a annoncé</span>
         <span class="font-bold text-gold">{{
           best.kind === 'contract' ? best.value : best.kind === 'capot' ? 'Capot' : 'Générale'
         }}</span>

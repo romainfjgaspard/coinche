@@ -24,6 +24,17 @@ describe('decor store', () => {
     expect(document.documentElement.dataset.ambiance).toBe('classic')
   })
 
+  it("puts the Arcade's pixel on the root, as its table has it, and follows the screen", () => {
+    window.innerWidth = 1920
+    window.innerHeight = 1080
+    useDecor()
+    expect(document.documentElement.style.getPropertyValue('--ambiance-pixel')).toBe('3px')
+    window.innerWidth = 1366
+    window.innerHeight = 768
+    window.dispatchEvent(new Event('resize'))
+    expect(document.documentElement.style.getPropertyValue('--ambiance-pixel')).toBe('2px')
+  })
+
   it('shows an imposed decor, and its ambiance on the root', async () => {
     const decor = useDecor()
     decor.impose({ ambiance: 'foyer', felt: 'burgundy', back: 'tartan' })

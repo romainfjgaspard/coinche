@@ -140,4 +140,47 @@ describe('PlayingCard', () => {
         .attributes('src'),
     ).toContain('Jack_of_diamonds_fr.svg')
   })
+  it('draws the Arcade deck in pixels, crisp, its stepped corners left clear of any paper', () => {
+    useDecor().impose({ deck: 'arcade' })
+    const w = mount(PlayingCard, { props: { card: 'Qs', width: 172 } })
+    const src = w.find('img').attributes('src')!
+    expect(src).toMatch(/^data:image\/svg\+xml,/)
+    expect(decodeURIComponent(src)).toContain('viewBox="0 0 57 82"')
+    const style = w.attributes('style')!
+    expect(style).not.toContain('background-color')
+    expect(style).not.toContain('border-radius')
+    expect(style).not.toContain('box-shadow')
+  })
+
+  it('as an Arcade thumbnail, draws a pip card on its own small grid and keeps the monster of a court card', () => {
+    useDecor().impose({ deck: 'arcade' })
+    const pip = mount(PlayingCard, { props: { card: '9c', width: 30 } })
+      .find('img')
+      .attributes('src')!
+    expect(decodeURIComponent(pip)).toContain('viewBox="0 0 19 27"')
+    const court = mount(PlayingCard, { props: { card: 'Kh', width: 30 } })
+      .find('img')
+      .attributes('src')!
+    expect(decodeURIComponent(court)).toContain('viewBox="0 0 57 82"')
+  })
+
+  it("lays a trump's band, the winner's ring and the veil on an Arcade card in its pixels, in their gold", () => {
+    useDecor().impose({ deck: 'arcade' })
+    const plain = mount(PlayingCard, { props: { card: '7h', width: 172 } })
+    expect(plain.find('[data-card-marks]').exists()).toBe(false)
+    const w = mount(PlayingCard, {
+      props: { card: '7h', width: 172, trump: true, winner: true, dimmed: true },
+    })
+    const marks = w.find('[data-card-marks]')
+    expect(marks.attributes('shape-rendering')).toBe('crispEdges')
+    expect(marks.findAll('g').map((g) => g.attributes('fill'))).toEqual([
+      '#d9a441',
+      '#d9a441',
+      '#d9a441',
+      '#d9a441',
+      '#0c2a20',
+    ])
+    // The ring stands outside the card: nothing clips it.
+    expect(w.classes()).not.toContain('overflow-hidden')
+  })
 })

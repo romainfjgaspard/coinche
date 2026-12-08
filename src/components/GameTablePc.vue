@@ -10,6 +10,7 @@
  * ne jamais fausser les positions.
  */
 import { computed, ref } from 'vue'
+import { usePixelUi, zoomed } from '../composables/pixelUi'
 import PlayingCard from './PlayingCard.vue'
 import CardBack from './CardBack.vue'
 import PlayerChip from './PlayerChip.vue'
@@ -59,6 +60,33 @@ const {
   lastPileSpot,
 } = useTableState()
 const L = useTableLayout()
+/**
+ * At the Arcade, its wide letters: the bids' history widens, and coinching keeps clear of
+ * « à toi de parler », longer beside my name.
+ */
+const pixel = usePixelUi()
+/**
+ * The bids' history, before the zoom: 300 wide; at the Arcade wider, as far as my partner's
+ * companion leaves it, at most 340 (`ambianceScene`, `afterHistory`).
+ */
+const historyWidth = computed(() => {
+  if (!pixel.value) return 300
+  const l = L.value
+  const fw = l.felt.w - 2 * l.rim
+  const edge = 28 * l.u + inset.value
+  const room = (fw / 2 - 290 * l.t - 10 * l.u - 84 * l.u - 10 * l.u - edge) / l.t
+  return Math.max(300, Math.min(340, Math.floor(room)))
+})
+/**
+ * At the Arcade, the history keeps above the left player's place, its bids scrolling past
+ * that, the last ones in view: in pixels before the zoom.
+ */
+const historyHeight = computed(() => {
+  if (!pixel.value) return undefined
+  const l = L.value
+  const fh = l.felt.h - 2 * l.rim
+  return Math.floor((fh / 2 + 30 * l.u - 10 * l.u - 24 * l.u) / l.t)
+})
 const decor = useDecor()
 /** The coinche strikes the table when one arrives (docs/DECOR.md). */
 const strike = useStrike()
@@ -148,9 +176,10 @@ const lineMargin = computed(() => Math.round((Math.max(decor.kit?.table?.line ??
 const LAST_BLOCK = { w: 368, h: 298 }
 const lastBlock = computed(() => {
   const l = L.value
+  const size = LAST_BLOCK
   const right = l.felt.x + l.felt.w - l.rim - Math.round(28 * l.u) - inset.value
   const bottom = l.felt.y + l.felt.h - l.rim - Math.round(22 * l.u)
-  return { left: right - LAST_BLOCK.w * l.t, top: bottom - LAST_BLOCK.h * l.t }
+  return { left: right - size.w * l.t, top: bottom - size.h * l.t }
 })
 const pileAt = computed<Record<Spot, Vector>>(() => {
   const l = L.value
@@ -256,6 +285,30 @@ const ambianceScene = computed<AmbianceScene>(() => {
   /** My side's stacks, at the foot of that corner: the pot takes what is left above them. */
   const stacksTop = fh - 24 * u - 130 * u
   const myStacks = box(edge, stacksTop, bottomLeft.w, 130 * u)
+  const seats = {
+    me: mine,
+    // Between the bidding history and the bidding panel, where a taller glass would touch
+    // the history on a small screen: the glass across the table stands a little smaller.
+    top: box(panelLeft - 70 * u, 2 * u, 60 * u, 88 * u),
+    left: box(16 * u, cy + 30 * u, glass.w, glass.h),
+    // Standing where a smaller glass stood: it grows upwards, clear of the tricks' count.
+    right: box(fw - 16 * u - glass.w, cy + 46 * u - th / 2 - glass.h, glass.w, glass.h),
+  }
+  /**
+   * Beside each place, towards the middle of the table: left of mine, right of the left
+   * one, under my partner's (between the bidding history and the bidding panel), left of
+   * the right one.
+   */
+  const companion = { w: 84 * u, h: 110 * u }
+  /** Right of the bidding history (`historyWidth`, at the scale of the blocks): my partner's companion stops there. */
+  const afterHistory = edge + historyWidth.value * l.t + 10 * u
+  const topBeside = Math.max(panelLeft - 10 * u - companion.w, afterHistory)
+  const beside = {
+    me: box(mine.x - 10 * u - companion.w, fh - companion.h - 28 * u, companion.w, companion.h),
+    left: box(seats.left.x + seats.left.w + 10 * u, seats.left.y, companion.w, companion.h),
+    top: box(topBeside, 98 * u, Math.max(0, panelLeft - 10 * u - topBeside), companion.h),
+    right: box(seats.right.x - 10 * u - companion.w, seats.right.y, companion.w, companion.h),
+  }
   return {
     facts: ambianceFacts.value,
     spots: {
@@ -265,15 +318,11 @@ const ambianceScene = computed<AmbianceScene>(() => {
       board: topRight,
       free: [bottomLeft],
       margins: roomMargins(l, sideFanTop.value),
-      seats: {
-        me: mine,
-        // Between the bidding history and the bidding panel, where a taller glass would touch
-        // the history on a small screen: the glass across the table stands a little smaller.
-        top: box(panelLeft - 70 * u, 2 * u, 60 * u, 88 * u),
-        left: box(16 * u, cy + 30 * u, glass.w, glass.h),
-        // Standing where a smaller glass stood: it grows upwards, clear of the tricks' count.
-        right: box(fw - 16 * u - glass.w, cy + 46 * u - th / 2 - glass.h, glass.w, glass.h),
-      },
+      seats,
+      beside,
+      piles: Object.fromEntries(
+        spots.map((s) => [s, box(pile(s).x, pile(s).y, pileBox.value.w, pileBox.value.h)]),
+      ),
     },
   }
 })
@@ -289,7 +338,7 @@ const teams = computed(() => [
     <!-- Bandeau : donne, scores -->
     <!-- Over my partner's hand, which it cuts -->
     <header class="absolute inset-x-0 top-0 z-30 bg-felt-dark" :style="{ height: px(L.header) }">
-      <div class="flex h-16 items-center gap-3 px-8" :style="{ zoom: L.t }">
+      <div class="flex h-16 items-center gap-3 px-8" :style="zoomed(L.t)">
         <!-- La donne, et la partie jouée : en combien de points, en blitz ou non -->
         <span class="flex w-40 flex-col text-sm font-medium tracking-wider text-sage">
           <span>DONNE {{ session.game?.dealNumber ?? 0 }}</span>
@@ -357,7 +406,7 @@ const teams = computed(() => [
         top: px(L.felt.y + L.rim + Math.round(24 * L.u)),
       }"
     >
-      <div :style="{ zoom: L.t }">
+      <div :style="zoomed(L.t)">
         <p class="text-xs font-semibold tracking-widest text-sage">CONTRAT</p>
         <div class="mt-1.5 flex items-center gap-2.5">
           <span class="font-display text-4xl leading-none text-gold">{{ contractLabel }}</span>
@@ -400,16 +449,20 @@ const teams = computed(() => [
       }"
     >
       <div
-        class="flex items-start gap-7"
-        :style="{ zoom: L.t, width: px(LAST_BLOCK.w), height: px(LAST_BLOCK.h) }"
+        class="flex items-start"
+        :class="pixel ? 'gap-4' : 'gap-7'"
+        :style="{ ...zoomed(L.t), width: px(LAST_BLOCK.w), height: px(LAST_BLOCK.h) }"
       >
         <!-- Largeur fixe : le bloc ne doit pas bouger quand arrive le premier pli -->
         <div class="w-[256px]">
-          <p class="mb-2.5 text-sm font-semibold tracking-widest text-sage">DERNIER PLI</p>
+          <!-- At the Arcade, its taller lines close up to the cards: the block keeps its size -->
+          <p class="text-sm font-semibold tracking-widest text-sage" :class="pixel ? '' : 'mb-2.5'">
+            DERNIER PLI
+          </p>
           <!-- En croix : chaque carte à la place de celui qui l'a jouée -->
           <LastTrickCross v-if="session.lastTrick" :trick="session.lastTrick" :width="80" />
           <p v-else class="flex h-[238px] items-center text-base text-sage">aucun pli joué</p>
-          <p class="mt-1.5 h-6 text-base text-mist">
+          <p class="text-base text-mist" :class="pixel ? '' : 'mt-1.5 h-6'">
             <template v-if="session.lastTrick">
               pris par <span class="font-semibold text-gold">{{ nameOf(session.lastTrick.winner) }}</span>
             </template>
@@ -417,8 +470,15 @@ const teams = computed(() => [
         </div>
         <div>
           <p class="mb-1.5 text-sm font-semibold tracking-widest text-sage">PLIS</p>
-          <div v-for="t in teams" :key="t.label" class="flex h-10 items-center gap-3">
-            <span class="w-12 text-base font-semibold" :class="t.color">{{ t.label }}</span>
+          <div
+            v-for="t in teams"
+            :key="t.label"
+            class="flex h-10 items-center"
+            :class="pixel ? 'gap-2' : 'gap-3'"
+          >
+            <span class="text-base font-semibold" :class="[t.color, pixel ? 'w-16' : 'w-12']">{{
+              t.label
+            }}</span>
             <span class="w-6 text-right font-display text-3xl leading-none tabular-nums" :class="t.color">{{
               t.count
             }}</span>
@@ -437,7 +497,7 @@ const teams = computed(() => [
       :step="L.fanStep"
     />
     <div class="absolute -translate-x-1/2" :style="{ left: '50%', top: px(L.partnerChipY) }">
-      <div :style="{ zoom: L.t * 1.35 }">
+      <div :style="zoomed(L.t * 1.35)">
         <PlayerChip
           :player="around.top"
           :dealer="session.game?.dealer === around.top"
@@ -468,7 +528,7 @@ const teams = computed(() => [
           top: px(sideFanTop + fanLong + Math.round(14 * L.u)),
         }"
       >
-        <div :style="{ zoom: L.t * 1.35 }">
+        <div :style="zoomed(L.t * 1.35)">
           <PlayerChip
             :player="around[side]"
             :dealer="session.game?.dealer === around[side]"
@@ -551,7 +611,7 @@ const teams = computed(() => [
       class="absolute flex -translate-x-1/2 -translate-y-1/2 items-center"
       :style="{ left: '50%', top: px(L.meY) }"
     >
-      <div class="flex items-center gap-3" :style="{ zoom: L.t * 1.35 }">
+      <div class="flex items-center gap-3" :style="zoomed(L.t * 1.35)">
         <PlayerChip
           :player="me"
           :dealer="session.game?.dealer === me"
@@ -580,18 +640,18 @@ const teams = computed(() => [
         top: px(L.felt.y + L.rim + Math.round(24 * L.u)),
       }"
     >
-      <div class="w-[300px]" :style="{ zoom: L.t }">
-        <BiddingHistory />
+      <div :style="{ ...zoomed(L.t), width: px(historyWidth) }">
+        <BiddingHistory :max-height="historyHeight" />
       </div>
     </div>
 
     <!-- Coincher, hors du panneau d'enchères : toujours sous la main, sans attendre son tour -->
     <div
       class="absolute z-40 -translate-y-1/2"
-      :style="{ left: `calc(50% + ${Math.round(190 * L.t)}px)`, top: px(L.meY) }"
+      :style="{ left: `calc(50% + ${Math.round((pixel ? 270 : 190) * L.t)}px)`, top: px(L.meY) }"
     >
       <!-- Le zoom sur un conteneur intérieur : posé sur le bloc positionné, il décalait aussi sa place -->
-      <div :style="{ zoom: L.t * 1.1 }">
+      <div :style="zoomed(L.t * 1.1)">
         <CoincheButton compact />
       </div>
     </div>
@@ -634,7 +694,7 @@ const teams = computed(() => [
         >
           <span
             class="flex h-8 items-center rounded-full border-2 border-felt bg-gold px-3 text-sm font-bold text-felt shadow-md transition hover:brightness-110"
-            :style="{ zoom: L.t }"
+            :style="zoomed(L.t)"
             >{{ session.beloteLabel }}</span
           >
         </button>

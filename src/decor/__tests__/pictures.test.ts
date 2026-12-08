@@ -17,6 +17,7 @@ import {
   MEDALLIONS,
   RAIL_PICTURES,
   STRIKE_FIST,
+  STRIKE_FIST_PIXEL,
   ambiancePictures,
   beerCut,
   picturesOf,
@@ -56,6 +57,7 @@ describe('decor pictures', () => {
       FOYER_WOOD.portrait,
       ...Object.values(AMBIANCE_TILES),
       STRIKE_FIST,
+      STRIKE_FIST_PIXEL,
       ...Object.values(JUNGLE_PICTURES),
       JUNGLE_CLOTH.file,
       JUNGLE_BAMBOO.x,
@@ -63,7 +65,7 @@ describe('decor pictures', () => {
     ]
     for (const file of all)
       expect(file).toMatch(
-        /^decor\/(felts|edges|backs|chips|foyer|jungle|tiles|strike)\/[a-z0-9-]+\.(webp|svg)$/,
+        /^decor\/(felts|edges|backs|chips|foyer|jungle|tiles|strike)\/[a-z0-9-]+\.(webp|svg|png)$/,
       )
     expect(new Set(all).size).toBe(all.length)
   })
@@ -122,6 +124,11 @@ describe('decor pictures', () => {
     expect(Object.keys(AMBIANCE_TILES)).toEqual(['classic', 'poker', 'foyer', 'jungle'])
     expect(AMBIANCE_TILES.foyer).toBe('decor/tiles/foyer.webp')
     expect(STRIKE_FIST).toBe('decor/strike/fist.webp')
+  })
+
+  it("loads the Arcade's pixel fist with its kit, a lossless picture to keep its pixels", () => {
+    expect(STRIKE_FIST_PIXEL).toBe('decor/strike/fist-pixel.png')
+    expect(ambiancePictures('neon')).toEqual([STRIKE_FIST_PIXEL])
   })
 
   it('loads nothing for a piece still drawn: a portrait felt, no edge, the Marianne back', () => {

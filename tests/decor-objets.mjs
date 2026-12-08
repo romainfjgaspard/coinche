@@ -246,6 +246,13 @@ async function check(ambiance, felt, table, moment, size) {
   return m.objects.length
 }
 
+/**
+ * Where an ambiance lays nothing on the table, for want of room, so that a card played has
+ * no object to watch: the Arcade keeps its objects inside its neon, and a 360 × 640 phone
+ * leaves no free place inside it (its objects are left out, docs/DECOR.md).
+ */
+const ROOMLESS = new Set(['neon tel-small'])
+
 /** A card played: every object stays where it was, to the pixel. */
 async function stillDuringPlay(ambiance, size) {
   const where = `${ambiance} card played ${size.name}`
@@ -260,7 +267,8 @@ async function stillDuringPlay(ambiance, size) {
   const a = before.objects.map(key).join('\n')
   const b = after.objects.map(key).join('\n')
   if (a !== b) failures.push(`${where}: objects moved\n${a}\n→\n${b}`)
-  if (!before.objects.length) failures.push(`${where}: no object to watch`)
+  if (!before.objects.length && !ROOMLESS.has(`${ambiance} ${size.name}`))
+    failures.push(`${where}: no object to watch`)
   await ctx.close()
 }
 

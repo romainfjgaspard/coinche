@@ -1,28 +1,32 @@
 <script setup lang="ts">
 /**
- * The Arcade's monster (docs/DECOR.md) and its lives, three hearts over its head: it
- * jumps when the coinche strikes the table, twice at a surcoinche; it loses a life at
- * every fall of a taker, blinking with its little sound, and is knocked out once it has
- * none left, until the next game. Without motion (`prefers-reduced-motion`), it stays
- * still; the life still goes, and its sound still plays.
+ * A monster of the Arcade (docs/DECOR.md) and its lives, three hearts over its head, in
+ * the colour of its side: it jumps when the coinche strikes the table, twice at a
+ * surcoinche, and hops when its side wins a trick (`hops` grows by one); it loses a life
+ * when its side falls, blinking, and is knocked out once it has none left, until the next
+ * game. Every move goes by whole pixels of the grid. Without motion
+ * (`prefers-reduced-motion`), it stays still; the life still goes.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { HEART, MONSTER, type MonsterPose } from '../../arcadeArt'
-import { MAX_LIVES } from '../../arcade'
-import { spriteSize } from '../../pixels'
+import { MAX_LIVES, hopFrames } from '../../arcade'
+import { HEART, MONSTER, type MonsterPose, type MonsterSize } from '../../arcadeArt'
 import { impactsOf } from '../../strike'
 import type { Strike } from '../../../stores/strike'
-import { useSound } from '../../../stores/sound'
 import PixelArt from './PixelArt.vue'
 
-const props = withDefaults(defineProps<{ lives: number; width: number; strike?: Strike | null }>(), {
-  strike: null,
-})
+const props = withDefaults(
+  defineProps<{
+    lives: number
+    pixel: number
+    size: MonsterSize
+    ink: Readonly<Record<string, string>>
+    strike?: Strike | null
+    /** The tricks its side has won while the table is watched: one hop for each. */
+    hops?: number
+  }>(),
+  { strike: null, hops: 0 },
+)
 
-/** The drawing: the hearts' row is the widest, the monster under it. */
-const HEART_SIZE = spriteSize(HEART)
-const ROW = MAX_LIVES * HEART_SIZE.w + (MAX_LIVES - 1)
-const scale = computed(() => props.width / ROW)
 const jumping = ref(false)
 const pose = computed<MonsterPose>(() => (jumping.value ? 'jump' : props.lives === 0 ? 'ko' : 'idle'))
 
@@ -31,40 +35,41 @@ const body = ref<HTMLElement | null>(null)
 const moves: Animation[] = []
 let landing: ReturnType<typeof setTimeout> | undefined
 
+function jump(heights: readonly number[], delays: readonly number[], id?: string) {
+  const el = body.value
+  if (!el || reduced()) return
+  for (const a of moves.splice(0)) a.cancel()
+  delays.forEach((delay, i) =>
+    moves.push(el.animate(hopFrames(heights[i], props.pixel), { duration: 420, delay, id })),
+  )
+  jumping.value = true
+  clearTimeout(landing)
+  landing = setTimeout(() => (jumping.value = false), delays.at(-1)! + 420)
+}
+
 watch(
   () => props.strike,
   (strike) => {
-    const el = body.value
-    if (!strike || !el || reduced()) return
-    for (const a of moves.splice(0)) a.cancel()
-    const rise = scale.value * (strike.kind === 'surcoinche' ? 7 : 5)
+    if (!strike) return
     const impacts = impactsOf(strike.kind)
-    for (const delay of impacts)
-      moves.push(
-        el.animate(
-          [
-            { transform: 'translateY(0)' },
-            { transform: `translateY(${-rise}px)`, offset: 0.4 },
-            { transform: 'translateY(0)' },
-          ],
-          { duration: 420, delay, easing: 'ease-out', id: 'strike-react' },
-        ),
-      )
-    jumping.value = true
-    clearTimeout(landing)
-    landing = setTimeout(() => (jumping.value = false), impacts.at(-1)! + 420)
+    jump(
+      impacts.map(() => (strike.kind === 'surcoinche' ? 7 : 5)),
+      impacts,
+      'strike-react',
+    )
   },
 )
-
-/** A life lost while the table is watched: never one found on opening it. */
-const sound = useSound()
+watch(
+  () => props.hops,
+  (now, before) => {
+    if (now > before) jump([4], [0])
+  },
+)
 watch(
   () => props.lives,
   (now, before) => {
-    if (now >= before) return
-    sound.cue('life')
     const el = body.value
-    if (!el || reduced()) return
+    if (now >= before || !el || reduced()) return
     moves.push(
       el.animate([{ opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }], {
         duration: 260,
@@ -81,19 +86,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col items-center" :style="{ width: `${width}px`, gap: `${scale * 2}px` }">
-    <div class="flex" :style="{ gap: `${scale}px` }">
+  <div class="flex flex-col items-center" :style="{ gap: `${pixel}px` }">
+    <div class="flex">
       <PixelArt
         v-for="i in MAX_LIVES"
         :key="i"
         :sprite="HEART"
-        :scale="scale"
+        :pixel="pixel"
         :style="{ opacity: i <= lives ? 1 : 0.22 }"
-        :glow="i <= lives ? '#ff3b5c' : undefined"
       />
     </div>
     <div ref="body">
-      <PixelArt :sprite="MONSTER[pose]" :scale="scale" glow="#36e6ff" />
+      <PixelArt :sprite="MONSTER[size][pose]" :pixel="pixel" :ink="ink" />
     </div>
   </div>
 </template>

@@ -10,7 +10,8 @@
  * écran (`useTableLayout` : le tapis au centre, les mains autour).
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { type Card, isTrump, suitOf } from '../game/cards'
+import { usePixelUi, zoomed } from '../composables/pixelUi'
+import { type Card, isTrump, suitOf, value } from '../game/cards'
 import { TRICK_VISIBLE_MS } from '../game/display'
 import type { PlayerId } from '../game/players'
 import type { Trick } from '../enculette/engine'
@@ -43,6 +44,12 @@ const emit = defineEmits<{ quit: []; sheet: [] }>()
 const enc = useEnculette()
 const large = useLargeScreen()
 const L = useTableLayout()
+/**
+ * At the Arcade on a phone, its wide letters leave the header room for the deal and the
+ * three totals only: the names go, the felt's scoreboard writes them beside the totals.
+ */
+const pixel = usePixelUi()
+const narrow = computed(() => pixel.value && !large.value)
 const px = (n: number) => `${Math.round(n)}px`
 
 type Spot = 'me' | 'left' | 'right'
@@ -314,13 +321,27 @@ const decor = useDecor()
 /** How far the blocks near the corners stand in, on a table whose corners are rounder. */
 const inset = computed(() => (large.value ? Math.round((decor.kit?.table?.blockInset ?? 0) * L.value.u) : 0))
 /** The side players' names, on a phone: their top. */
-const sideChipTop = computed(() => Math.min(middle.value - backsLength(8) / 2, phoneBox.value.top) - 44)
+/**
+ * On a phone, the top of the other two's name and count of tricks; at the Arcade higher, its
+ * taller letters clear of the trick's cards.
+ */
+const sideChipTop = computed(
+  () => Math.min(middle.value - backsLength(8) / 2, phoneBox.value.top) - 44 - (narrow.value ? 16 : 0),
+)
 /**
  * The free places of the felt for the objects: each player's score (me, left, right), a
  * slate, an ashtray, a glass in front of each player; clear of the trick's triangle, the
  * trump (top right), the last trick (bottom left) and the names. Places of different
  * kinds may overlap: an ambiance lays its objects in places that do not.
  */
+/** The trick last gathered in the deal, and what it is worth at the trump known so far. */
+const lastGathered = computed(() => {
+  const last = taken.value.at(-1)
+  if (!last) return null
+  const count = taken.value.length
+  const points = last.plays.reduce((sum, p) => sum + value(p.card, trump.value), 0) + (count === 8 ? 10 : 0)
+  return { count, winner: last.winner, points }
+})
 const ambianceScene = computed<AmbianceScene>(() => {
   const g = enc.game!
   const facts = enculetteFacts({
@@ -331,6 +352,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
     totals: g.totals,
     names: Object.fromEntries([me.value, ...enc.others].map((p) => [p, p === me.value ? 'toi' : nameOf(p)])),
     winners: g.winners,
+    gathered: lastGathered.value,
   })
   const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
   if (large.value) {
@@ -346,6 +368,17 @@ const ambianceScene = computed<AmbianceScene>(() => {
     const glass = { w: 72 * u, h: 115 * u }
     const bottomRight = box(fw - edge - corner.w, fh - 24 * u - corner.h, corner.w, corner.h)
     const topLeft = box(edge, 24 * u, corner.w, corner.h)
+    const seats = {
+      me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
+      left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
+      right: box(fw - 16 * u - glass.w, cy - glass.h / 2, glass.w, glass.h),
+    }
+    /** Beside each place, towards the middle of the table. */
+    const companion = { w: 84 * u, h: 110 * u }
+    const pile = (s: Spot) => ({
+      x: pileAt.value[s].x - l.felt.x - l.rim,
+      y: pileAt.value[s].y - l.felt.y - l.rim,
+    })
     return {
       facts,
       spots: {
@@ -355,11 +388,15 @@ const ambianceScene = computed<AmbianceScene>(() => {
         board: bottomRight,
         free: [topLeft],
         margins: roomMargins(l, sideFanTop.value),
-        seats: {
-          me: box(cx - tw / 2 - 24 * u - glass.w, fh - glass.h - 8 * u, glass.w, glass.h),
-          left: box(16 * u, cy - glass.h / 2, glass.w, glass.h),
-          right: box(fw - 16 * u - glass.w, cy - glass.h / 2, glass.w, glass.h),
+        seats,
+        beside: {
+          me: box(seats.me.x - 10 * u - companion.w, fh - companion.h - 28 * u, companion.w, companion.h),
+          left: box(seats.left.x + seats.left.w + 10 * u, seats.left.y, companion.w, companion.h),
+          right: box(seats.right.x - 10 * u - companion.w, seats.right.y, companion.w, companion.h),
         },
+        piles: Object.fromEntries(
+          SPOTS.map((s) => [s, box(pile(s).x, pile(s).y, pileBox.value.w, pileBox.value.h)]),
+        ),
       },
     }
   }
@@ -387,10 +424,15 @@ const ambianceScene = computed<AmbianceScene>(() => {
       unit: 1,
       sides: [lowerRight, at(6, 64, W / 2 - 60, chips - 72), at(W / 2 + 54, 98, W / 2 - 60, chips - 106)],
       pot: null,
-      board: at(W / 2 - 62, 64, 124, b.top - 72),
+      // At the Arcade, narrower: the trump's badge, in its wide letters, reaches further left.
+      board: at(W / 2 - 62, 64, narrow.value ? 100 : 124, b.top - 72),
       free: [lowerRight],
       // A phone leaves no margin worth leaning anything in from.
       margins: [],
+      beside: {},
+      piles: Object.fromEntries(
+        SPOTS.map((s) => [s, at(piled[s].x, piled[s].y, pileBox.value.w, pileBox.value.h)]),
+      ),
       seats: {
         left: at(6, chips - glass.h - 4, glass.w, glass.h),
         right: at(
@@ -419,7 +461,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
       <div
         class="flex h-14 items-center gap-1.5 px-2.5"
         :class="large ? 'h-16 gap-3 px-8' : ''"
-        :style="large ? { zoom: L.t } : {}"
+        :style="large ? zoomed(L.t) : {}"
       >
         <button
           type="button"
@@ -430,14 +472,23 @@ const ambianceScene = computed<AmbianceScene>(() => {
         </button>
         <div class="flex grow flex-col items-center">
           <span class="text-[10px] font-medium tracking-wider whitespace-nowrap text-sage lg:text-xs"
-            >ENCULETTE · DONNE {{ g.dealNumber }} · {{ g.target }}</span
+            ><template v-if="!narrow">ENCULETTE · </template>DONNE {{ g.dealNumber }} · {{ g.target }}</span
           >
-          <div class="flex items-baseline gap-2 lg:gap-3">
-            <span v-for="p in order" :key="p" class="flex items-baseline gap-1">
-              <span class="text-[11px] text-mist lg:text-sm">{{ p === me ? 'toi' : nameOf(p) }}</span>
+          <!-- At the Arcade, a name's wide letters need a wider gap to its total -->
+          <div class="flex items-baseline gap-2" :class="pixel ? 'lg:gap-6' : 'lg:gap-3'">
+            <span
+              v-for="p in order"
+              :key="p"
+              class="flex items-baseline"
+              :class="pixel ? 'gap-2.5' : 'gap-1'"
+            >
+              <span v-if="!narrow" class="text-[11px] text-mist lg:text-sm">{{
+                p === me ? 'toi' : nameOf(p)
+              }}</span>
               <span
                 class="font-display text-[length:calc(22px/var(--ambiance-font-width))] leading-none tabular-nums lg:text-3xl"
                 :class="p === me ? 'text-gold' : 'text-ivory'"
+                :title="p === me ? 'toi' : nameOf(p)"
                 >{{ g.totals[p] ?? 0 }}</span
               >
             </span>
@@ -486,7 +537,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
           ? {
               right: px((L.width - L.felt.x - L.felt.w + L.rim + 28 * L.u + inset) / (L.t * 1.3)),
               top: px((L.felt.y + L.rim + 24 * L.u) / (L.t * 1.3)),
-              zoom: L.t * 1.3,
+              ...zoomed(L.t * 1.3),
             }
           : { right: '8px', top: '62px' }
       "
@@ -518,7 +569,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
         <div
           class="absolute z-10 flex flex-col gap-0.5"
           :class="side === 'left' ? 'items-start' : 'items-end'"
-          :style="{ [side]: '6px', top: px(Math.min(middle - backsLength(8) / 2, phoneBox.top) - 44) }"
+          :style="{ [side]: '6px', top: px(sideChipTop) }"
         >
           <PlayerChip
             :player="around[side]"
@@ -546,7 +597,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
             top: px(sideFanTop + fanLong + 14 * L.u),
           }"
         >
-          <div class="flex flex-col items-center gap-1" :style="{ zoom: L.t * 1.35 }">
+          <div class="flex flex-col items-center gap-1" :style="zoomed(L.t * 1.35)">
             <PlayerChip
               :player="around[side]"
               :dealer="g.dealer === around[side]"
@@ -622,7 +673,7 @@ const ambianceScene = computed<AmbianceScene>(() => {
           ? {
               left: px(L.felt.x + L.rim + 28 * L.u + inset),
               bottom: px(L.height - L.felt.y - L.felt.h + L.rim + 22 * L.u),
-              zoom: L.t * 1.3,
+              ...zoomed(L.t * 1.3),
             }
           : { left: '8px', bottom: px(visibleMain + 46) }
       "
@@ -675,12 +726,14 @@ const ambianceScene = computed<AmbianceScene>(() => {
     <!-- Moi, entre le tapis et ma main -->
     <div
       class="absolute z-10 flex items-center justify-center gap-2"
-      :class="large ? '-translate-x-1/2 -translate-y-1/2' : 'inset-x-0'"
+      :class="large ? '-translate-x-1/2 -translate-y-1/2' : 'inset-x-0 px-3'"
       :style="large ? { left: '50%', top: px(L.meY) } : { bottom: px(visibleMain + 10) }"
     >
-      <div class="flex items-center gap-2" :style="large ? { zoom: L.t * 1.35 } : {}">
+      <div class="flex items-center gap-2" :style="large ? zoomed(L.t * 1.35) : {}">
         <PlayerChip :player="me" :dealer="g.dealer === me" :active="enc.myTurn" :large="large" me />
-        <span class="text-[12px] text-sage">{{ tricksOf(me) }} pli{{ tricksOf(me) > 1 ? 's' : '' }}</span>
+        <span class="text-[12px] whitespace-nowrap text-sage"
+          >{{ tricksOf(me) }} pli{{ tricksOf(me) > 1 ? 's' : '' }}</span
+        >
         <span v-if="enc.myTurn && !held" class="text-[15px] font-semibold text-gold lg:text-sm"
           >à toi de jouer</span
         >

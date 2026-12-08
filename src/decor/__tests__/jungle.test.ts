@@ -33,7 +33,8 @@ const facts: TableFacts = {
   stake: { value: 80, multiplier: 2, taker: 'left' },
   dealWinner: null,
   winners: [],
-  falls: 0,
+  falls: [0, 0],
+  gathered: null,
 }
 /** The enculette: three players, each their own side. */
 const enculette: TableFacts = {
@@ -53,7 +54,8 @@ const enculette: TableFacts = {
   stake: null,
   dealWinner: null,
   winners: [],
-  falls: 0,
+  falls: [0, 0],
+  gathered: null,
 }
 const cocos = (f: TableFacts) => f.seats.map((s) => coconutOf(f, s))
 

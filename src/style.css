@@ -46,8 +46,37 @@
   --ambiance-font-display: 'DM Serif Display', Georgia, serif;
   --ambiance-font-sans: 'Outfit', system-ui, sans-serif;
   --ambiance-font-width: 1;
+  /* The Arcade's pixel, as its table has it (`screenPixel`), set by the decor store */
+  --ambiance-pixel: 2px;
   /* The cloth of the felt laid on the table: the green one */
   --felt-cloth: #15583f;
+}
+
+/*
+ * The game screen as its ambiance may impose it (`PIXEL_UI_VARS`, docs/DECOR.md): at the
+ * Arcade, every text in its pixel font at one size, and every rounded corner cut by one
+ * pixel (`corner-shape: notch`, which borders and rings follow), every button at least as
+ * high as its text, a table's columns apart. Without the variables, in every other ambiance, each element keeps its
+ * own styles (`revert-layer`, back to the utilities). `[data-pixel-ui]` marks the game
+ * screen (`PixelUi.vue`) and the windows it opens.
+ */
+:is([data-pixel-ui], [data-pixel-ui] *) {
+  font-family: var(--ambiance-ui-font, revert-layer);
+  font-size: var(--ambiance-ui-text, revert-layer);
+  line-height: var(--ambiance-ui-line, revert-layer);
+  font-weight: var(--ambiance-ui-weight, revert-layer);
+  letter-spacing: var(--ambiance-ui-spacing, revert-layer);
+}
+[data-pixel-ui] :is([class*='rounded']),
+[data-pixel-ui][class*='rounded'] {
+  border-radius: var(--ambiance-ui-radius, revert-layer);
+  corner-shape: var(--ambiance-ui-corner, revert-layer);
+}
+[data-pixel-ui] button {
+  min-height: var(--ambiance-ui-fit, revert-layer);
+}
+[data-pixel-ui] :is(th, td) + :is(th, td) {
+  padding-left: var(--ambiance-ui-cell-gap, revert-layer);
 }
 
 html,

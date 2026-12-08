@@ -23,6 +23,20 @@ export interface AmbianceKit {
    * a line, the table keeps the stitching, its corners following the table's.
    */
   table?: AmbianceTable
+  /**
+   * The table's frame, drawn by the kit itself on its own grid in place of the rim's
+   * colour, the felt's edging and the line (the Arcade's pixel neon). Props: `shape`
+   * (`phone` or `pc`), `unit`, the glass's `width` and `height` inside the rim, the
+   * `line`'s insets and rounding, on the PC the `rim`, and `strike`. Laid over the glass,
+   * under the objects; the table keeps an invisible line of the same box for the checks.
+   */
+  Frame?: Component
+  /**
+   * The coinche's strike drawn by the kit itself, in place of the fist and the stamp of
+   * `CoincheStrike.vue` (the Arcade's pixel fist and banner). Same props: `strike`,
+   * `spots`, `shape`.
+   */
+  Strike?: Component
 }
 
 /**

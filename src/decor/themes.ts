@@ -26,12 +26,34 @@ export const THEME_VARS = [
   'font-width',
 ] as const
 export type ThemeVar = (typeof THEME_VARS)[number]
+
+/**
+ * What an ambiance may impose on its game screen (`[data-pixel-ui]`, `style.css`): its
+ * font, the size of every text and its line, the weight and the spacing, the radius and
+ * the shape of every rounded corner, the least height of a button (its text may wrap), the gap between a table's columns. An ambiance without them, all but the Arcade, leaves
+ * the game screen its own styles; the reading screens (rules, stats, the deal's review,
+ * the decor panel) and the lobby never take them.
+ */
+export const PIXEL_UI_VARS = [
+  'ui-font',
+  'ui-text',
+  'ui-line',
+  'ui-weight',
+  'ui-spacing',
+  'ui-radius',
+  'ui-corner',
+  'ui-fit',
+  'ui-cell-gap',
+] as const
+export type PixelUiVar = (typeof PIXEL_UI_VARS)[number]
+
 /**
  * Panels (`felt`, `felt-dark`), text (`ivory` to `dusk`), the room and the table's edges, the
  * fonts; `font-width`, how wide the title font is against the app's own: the tightest lines
  * (the phone's header, the code of a table) divide their size by it, to keep to one line.
+ * And, for the Arcade only, its pixel game screen (`PIXEL_UI_VARS`).
  */
-export type AmbianceTheme = Record<ThemeVar, string>
+export type AmbianceTheme = Record<ThemeVar, string> & Partial<Record<PixelUiVar, string>>
 
 const FONTS = {
   'font-display': "'DM Serif Display', Georgia, serif",
@@ -101,6 +123,19 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
     'font-display': "'Silkscreen', ui-monospace, monospace",
     'font-sans': FONTS['font-sans'],
     'font-width': '1.57',
+    // The game screen in the pixel font, only ever 8 pixels of the grid high (A4, A9),
+    // its corners cut by one pixel; in a zoomed block, divided by its zoom (`zoomed`). Its
+    // letters are wide: a button whose text wraps to two lines grows to hold them, a
+    // table's columns keep four pixels apart.
+    'ui-font': "'Silkscreen', ui-monospace, monospace",
+    'ui-text': 'calc(8 * var(--ambiance-pixel) / var(--ui-zoom, 1))',
+    'ui-line': 'calc(10 * var(--ambiance-pixel) / var(--ui-zoom, 1))',
+    'ui-weight': '400',
+    'ui-spacing': '0',
+    'ui-radius': 'calc(var(--ambiance-pixel) / var(--ui-zoom, 1))',
+    'ui-corner': 'notch',
+    'ui-fit': 'max-content',
+    'ui-cell-gap': 'calc(4 * var(--ambiance-pixel) / var(--ui-zoom, 1))',
   },
   /**
    * A table under the leaves: deep foliage panels, a warm cream text, the sun's yellow and
@@ -121,6 +156,9 @@ export const AMBIANCE_THEMES: Partial<Record<AmbianceId, AmbianceTheme>> = {
   },
 }
 
+/** Whether an ambiance imposes its look on the game screen (`PIXEL_UI_VARS`): the Arcade. */
+export const hasPixelUi = (id: AmbianceId): boolean => AMBIANCE_THEMES[id]?.['ui-font'] !== undefined
+
 /**
  * The fonts an ambiance brings, served from `public/fonts/` (licences in its
  * `LICENCE.md`): declared with its theme, so that the browser fetches one only when the
@@ -140,10 +178,19 @@ export interface AmbianceFont {
  * lands, after the font it brings, if any.
  */
 export function themeCss(id: AmbianceId, theme: AmbianceTheme): string {
-  const vars = THEME_VARS.map((name) => `--ambiance-${name}:${theme[name]};`).join('')
+  const declare = (names: readonly (ThemeVar | PixelUiVar)[]) =>
+    names
+      .filter((name) => theme[name] !== undefined)
+      .map((name) => `--ambiance-${name}:${theme[name]};`)
+      .join('')
+  const root = `:root[data-ambiance='${id}']`
+  const ui = declare(PIXEL_UI_VARS)
+  // A variable takes the zoom where it is declared: the game screen's are declared again
+  // in every zoomed block (`zoomed`), to divide by its zoom.
+  const pixelUi = ui ? `${root},${root} [style*='--ui-zoom']{${ui}}` : ''
   const font = AMBIANCE_FONTS[id]
   const face = font
     ? `@font-face{font-family:'${font.family}';src:url("${asset(font.file)}") format('truetype');font-display:swap}`
     : ''
-  return `${face}:root[data-ambiance='${id}']{${vars}}`
+  return `${face}${root}{${declare(THEME_VARS)}}${pixelUi}`
 }

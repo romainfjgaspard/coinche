@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Fin de donne : le décompte, l'étoile éventuelle, et la donne suivante. */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { zoomed } from '../composables/pixelUi'
 import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { SUIT_GLYPH } from '../game/display'
@@ -146,7 +147,7 @@ const review = ref(false)
   >
     <div
       class="w-full max-w-sm rounded-2xl border border-white/10 bg-felt-dark p-6 text-center max-lg:flex max-lg:flex-col max-lg:justify-center"
-      :style="large ? { zoom: L.t * 1.3 } : { zoom: 1.12 }"
+      :style="large ? zoomed(L.t * 1.3) : zoomed(1.12)"
     >
       <!-- DEC-8 : l'étoile de la honte prend toute la place -->
       <!-- En tête : sinon la donne précédente, qui a pu finir sur une étoile, s'afficherait -->
@@ -304,14 +305,14 @@ const review = ref(false)
         <button
           v-if="result && !result.blitz && !passedOut && deal?.hands"
           type="button"
-          class="h-11 grow cursor-pointer rounded-xl border border-white/15 text-sm font-medium text-mist transition hover:border-white/35"
+          class="h-11 grow cursor-pointer rounded-xl border border-white/15 px-2 text-sm font-medium text-mist transition hover:border-white/35"
           @click="review = true"
         >
           Revoir la donne
         </button>
         <button
           type="button"
-          class="h-11 grow cursor-pointer rounded-xl border border-white/15 text-sm font-medium text-mist transition hover:border-white/35"
+          class="h-11 grow cursor-pointer rounded-xl border border-white/15 px-2 text-sm font-medium text-mist transition hover:border-white/35"
           @click="emit('stats')"
         >
           Statistiques
@@ -362,7 +363,7 @@ const review = ref(false)
           {{ session.busy ? 'Nouvelle partie…' : 'Rejouer' }}
         </button>
         <p class="mt-1.5 text-xs text-sage">
-          Mêmes joueurs, même soirée : les équipes se changent au salon avant la première donne.
+          Mêmes joueurs, même soirée&nbsp;: les équipes se changent au salon avant la première donne.
         </p>
       </template>
       <p v-else class="mt-3 text-sm text-mist">

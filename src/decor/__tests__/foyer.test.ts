@@ -65,7 +65,8 @@ describe('glassOf', () => {
     stake: { value: 80, multiplier: 2, taker: 'left' },
     dealWinner: null,
     winners: [],
-    falls: 0,
+    falls: [0, 0],
+    gathered: null,
   }
   const glasses = (f: TableFacts) => f.seats.map((s) => glassOf(f, s))
 

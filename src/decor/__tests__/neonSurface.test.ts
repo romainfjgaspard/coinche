@@ -39,9 +39,9 @@ describe("the Arcade's table", () => {
     expect(NEON_TABLE).toMatchObject({ corner: 44, blockInset: 0, line: 12 })
   })
 
-  it('makes its line glow pink with a cyan line around it, on the PC and on the phone', () => {
-    expect(NEON_TABLE.lineStyle?.boxShadow).toBeTruthy()
-    expect(NEON_TABLE.lineStyle?.outline).toContain('#36e6ff')
-    expect(NEON_TABLE.phoneRadius).not.toContain('%')
+  it('leaves its neon to its pixel frame: no glow of its own, a rounding in pixels on the phone', () => {
+    expect(NEON_TABLE.lineStyle).toBeUndefined()
+    expect(NEON_TABLE.breathes).toBeFalsy()
+    expect(NEON_TABLE.phoneRadius).toMatch(/^\d+px$/)
   })
 })

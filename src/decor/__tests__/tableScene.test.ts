@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { type BiddingEntry, apply, newBidding } from '../../game/bidding'
+import type { GameEvent } from '../../game/events'
 import type { Seating } from '../../game/players'
 import {
+  beloteCompleted,
   coincheFacts,
   enculetteFacts,
+  fallsByTeam,
   firstClear,
   fitIn,
   openSides,
@@ -79,9 +82,33 @@ describe('coincheFacts', () => {
     expect(coincheFacts({ ...base, names }).sides.map((s) => s.initials)).toEqual(['VIV ROM', 'ROU BEN'])
   })
 
-  it('counts the falls of the game, none by default', () => {
-    expect(coincheFacts(base).falls).toBe(0)
-    expect(coincheFacts({ ...base, falls: 2 }).falls).toBe(2)
+  it('counts the falls of each side, mine first, none by default', () => {
+    expect(coincheFacts(base).falls).toEqual([0, 0])
+    // Teams: romain and viv (0), benel and roux (1); Viv is me.
+    expect(coincheFacts({ ...base, falls: [2, 1] }).falls).toEqual([2, 1])
+    expect(coincheFacts({ ...base, me: 'benel', falls: [2, 1] }).falls).toEqual([1, 2])
+  })
+
+  it('tells nothing of a trick gathered before one is', () => {
+    expect(coincheFacts(base).gathered).toBeNull()
+  })
+
+  it('names the side a gathered trick scores for, mine first', () => {
+    const gathered = { count: 3, seat: 'left' as const, team: 1, points: 25, beloteTeam: null }
+    expect(coincheFacts({ ...base, gathered }).gathered).toEqual({
+      count: 3,
+      dealNumber: 5,
+      seat: 'left',
+      side: 1,
+      points: 25,
+      belote: null,
+    })
+    expect(
+      coincheFacts({ ...base, me: 'benel', gathered: { ...gathered, beloteTeam: 1 } }).gathered,
+    ).toMatchObject({
+      side: 0,
+      belote: 0,
+    })
   })
 })
 
@@ -112,9 +139,22 @@ describe('enculetteFacts', () => {
       { label: 'Romain', tone: 'player', score: 120, seat: 'right', initials: 'ROM' },
     ])
     expect(facts.stake).toBeNull()
-    expect(facts.falls).toBe(0)
+    expect(facts.falls).toEqual([0, 0, 0])
     expect(facts.dealWinner).toBeNull()
     expect(facts.players).toBe(3)
+  })
+
+  it('names the player a gathered trick went to, by their side', () => {
+    expect(enculetteFacts(enc).gathered).toBeNull()
+    const gathered = { count: 2, winner: 'romain', points: 14 }
+    expect(enculetteFacts({ ...enc, gathered }).gathered).toEqual({
+      count: 2,
+      dealNumber: 3,
+      seat: 'right',
+      side: 2,
+      points: 14,
+      belote: null,
+    })
   })
 
   it('names the players who won the game, by their side', () => {
@@ -257,5 +297,49 @@ describe('roomMargins', () => {
       open: ['right'],
     })
     expect(more).toEqual([])
+  })
+})
+
+describe('fallsByTeam', () => {
+  const ev = (e: object) => e as GameEvent
+  const contract = (taker: string) =>
+    ev({ type: 'contract_set', taker, value: 80, trump: 'h', multiplier: 1 })
+  const done = (status: string) => ev({ type: 'deal_done', status })
+
+  it("counts each deal whose taker fell against the taker's team", () => {
+    const events = [
+      contract('benel'),
+      done('down'),
+      contract('viv'),
+      done('made'),
+      contract('roux'),
+      done('down'),
+    ]
+    expect(fallsByTeam(events, SEATING)).toEqual([0, 2])
+    expect(fallsByTeam([...events, contract('romain'), done('down')], SEATING)).toEqual([1, 2])
+  })
+
+  it('counts nothing before a deal is done', () => {
+    expect(fallsByTeam([contract('benel')], SEATING)).toEqual([0, 0])
+  })
+})
+
+describe('beloteCompleted', () => {
+  const trick = (...plays: [string, string][]) => ({
+    plays: plays.map(([player, card]) => ({ player, card })),
+  })
+
+  it("holds the rebelote: the second of the declarer's king and queen of trumps", () => {
+    const first = trick(['viv', 'Kh'], ['roux', '7h'], ['romain', '8h'], ['benel', '9h'])
+    const second = trick(['viv', 'Qh'], ['roux', '7s'], ['romain', '8s'], ['benel', '9s'])
+    expect(beloteCompleted([first], 'h', 'viv')).toBe(false)
+    expect(beloteCompleted([first, second], 'h', 'viv')).toBe(true)
+    expect(beloteCompleted([first, second, trick(['viv', 'As'])], 'h', 'viv')).toBe(false)
+  })
+
+  it('holds no belote without a declarer, nor without trumps', () => {
+    const both = trick(['viv', 'Kh'], ['viv', 'Qh'])
+    expect(beloteCompleted([both], 'h', null)).toBe(false)
+    expect(beloteCompleted([both], null, 'viv')).toBe(false)
   })
 })

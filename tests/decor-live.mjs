@@ -116,15 +116,34 @@ async function snapshot(p) {
     return window.__boxes.length
   }, RECTS)
 }
-async function moved(p) {
+/**
+ * How far what was snapshotted moved since: the hand and the buttons, or only the hand.
+ * The Arcade imposes its pixel font on the game screen: when it comes or goes, texts and
+ * buttons may change size, the cards never (Romain's decision, 08/12/2026).
+ */
+async function moved(p, cardsOnly = false) {
+  return p.evaluate(
+    ([code, cardsOnly]) => {
+      const now = new Map(eval(code).map(([e, ...r]) => [e, r]))
+      let worst = 0
+      for (const [e, ...r] of window.__boxes) {
+        if (cardsOnly && !e.matches('[data-testid="main"] > *')) continue
+        const n = now.get(e)
+        if (n) worst = Math.max(worst, ...r.map((v, i) => Math.abs(v - n[i])))
+      }
+      return worst
+    },
+    [RECTS, cardsOnly],
+  )
+}
+/** The buttons outside the table's surface and the windows, any of them out of the screen. */
+async function offScreen(p) {
   return p.evaluate((code) => {
-    const now = new Map(eval(code).map(([e, ...r]) => [e, r]))
-    let worst = 0
-    for (const [e, ...r] of window.__boxes) {
-      const n = now.get(e)
-      if (n) worst = Math.max(worst, ...r.map((v, i) => Math.abs(v - n[i])))
-    }
-    return worst
+    const out = eval(code).filter(
+      ([e, x, y, w, h]) =>
+        e.tagName === 'BUTTON' && (x < 0 || y < 0 || x + w > innerWidth + 0.5 || y + h > innerHeight + 0.5),
+    )
+    return out.map(([e]) => (e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 30))
   }, RECTS)
 }
 /** Watches every frame while a strike plays: how far the hand and the buttons move. */
@@ -265,9 +284,10 @@ try {
     'told which deck',
     await mentionOn(roux),
   )
+  // The ambiance first: at the Foyer, its coaster, whatever the deck (Marianne in Classic).
   check(
-    (await store(roux, 'decor', 's.shown.back')) === 'marianne',
-    'the matching back follows the deck: Marianne',
+    (await store(roux, 'decor', 's.shown.back')) === 'coaster',
+    "the matching back follows the ambiance: the Foyer's coaster",
   )
   await benel.screenshot({ path: `${OUT}/decor-live-01-salon-benel.png` })
   await roux.screenshot({ path: `${OUT}/decor-live-01-salon-roux.png` })
@@ -389,14 +409,24 @@ try {
       }
       await choose('neon')
       check(await waitAmbiance(benel, 'neon', 8000), "the Arcade's choice reaches the other screen")
+      check(
+        (await store(benel, 'decor', 's.shown.deck')) === 'arcade',
+        'the Arcade brings back its own deck, the Présidentiel left',
+      )
       const toldArcade = await mentionOn(benel)
       check(toldArcade === "Roux a choisi l'Arcade", 'told of the Arcade', toldArcade)
       await benel.waitForTimeout(600)
-      const worstArcade = await moved(benel)
+      const worstArcade = await moved(benel, true)
       check(
         worstArcade <= TOLERANCE,
-        "the Arcade moves nothing of the other screen's hand or buttons",
+        "the Arcade moves none of the other screen's cards in hand (its pixel font may resize texts and buttons)",
         `${worstArcade.toFixed(1)} px`,
+      )
+      const outArcade = await offScreen(benel)
+      check(
+        !outArcade.length,
+        "the Arcade keeps the other screen's buttons on the screen",
+        outArcade.join(', '),
       )
       check(
         (await benel.locator('[data-ambiance-object="score"]').count()) === 1,
@@ -409,13 +439,15 @@ try {
       await benel.screenshot({ path: `${OUT}/decor-live-02-arcade-benel.png` })
       await choose('jungle')
       check(await waitAmbiance(benel, 'jungle', 8000), "the Jungle's choice reaches the other screen")
+      check((await store(benel, 'decor', 's.shown.deck')) === 'canopee', 'the Jungle brings back Canopée')
       const toldJungle = await mentionOn(benel)
       check(toldJungle === 'Roux a choisi la Jungle', 'told of the Jungle', toldJungle)
       await benel.waitForTimeout(600)
-      const worstJungle = await moved(benel)
+      // Leaving the Arcade, its pixel font goes: the hand only.
+      const worstJungle = await moved(benel, true)
       check(
         worstJungle <= TOLERANCE,
-        "the Jungle moves nothing of the other screen's hand or buttons",
+        "the Jungle, after the Arcade, moves none of the other screen's cards in hand",
         `${worstJungle.toFixed(1)} px`,
       )
       check(
@@ -498,8 +530,9 @@ try {
   )
   const table = await rest(`tables/${TABLE}/decor/current`)
   check(field(table, 'ambiance') === 'poker', 'the named table keeps the last choice')
+  // The Poker, chosen last, brought back its own deck, the Classic one.
   check(
-    field(next, 'deck') === 'presidentiel' && field(table, 'deck') === 'presidentiel',
+    field(next, 'deck') === 'classic' && field(table, 'deck') === 'classic',
     '"Rejouer" and the named table keep the deck',
   )
   check(

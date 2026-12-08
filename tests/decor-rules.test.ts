@@ -145,6 +145,12 @@ describe("the game's decor", () => {
     await assertFails(setDoc(gameDecor(db), choice('roux', { deck: 'Canopée' })))
   })
 
+  it('takes the Arcade deck, drawn by the app, without new rules', async () => {
+    await assertSucceeds(setDoc(gameDecor(as(UID.roux)), choice('roux', { deck: 'arcade' })))
+    await assertSucceeds(setDoc(encDecor(as(UID.viv)), choice('viv', { deck: 'arcade' })))
+    await assertFails(setDoc(gameDecor(as(UID.roux)), choice('roux', { deck: 'Arcade' })))
+  })
+
   it('takes an edge, checked like the other ids, and still takes a decor without one', async () => {
     const db = as(UID.roux)
     await assertSucceeds(setDoc(gameDecor(db), choice('roux', { edge: 'black-leather' })))

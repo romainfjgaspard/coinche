@@ -1,22 +1,25 @@
 <script setup lang="ts">
 /**
- * The score under the Arcade's glass (docs/DECOR.md), in the pixel font, as at the top
- * of an arcade screen: "NOUS 0340", "EUX 0260" in their colours (each player at the
- * enculette); the figures roll up when the score rises. The combo of a coinche, "×2" or
- * "×4 COMBO", lights up while it strikes; "INSERT COIN" blinks a moment when a deal
- * starts; at the end of the game, "HIGH SCORE", the winners' initials and
- * their score. Without motion (`prefers-reduced-motion`), the figures change at once and
+ * The score under the Arcade's glass (docs/DECOR.md), in the app's pixel font on the grid,
+ * as at the top of an arcade screen: "NOUS 0340", "EUX 0260" in their colours (each
+ * player at the enculette), each line in its glow of darker pixels; the figures roll up
+ * when the score rises. The combo of a coinche, "×2" or "×4 COMBO", lights up while it
+ * strikes; "INSERT COIN" blinks a moment when a deal starts; at the end of the game,
+ * "HIGH SCORE", the winners' initials and their score. `large`, the letters have twice
+ * the pixels (Scale2x), never pixels twice as big; the glows of two lines share a row.
+ * Its box never changes with what it shows. Without motion (`prefers-reduced-motion`), the figures change at once and
  * nothing blinks.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { newDealSeen, rollScore, scoreText } from '../../arcade'
-import { type Sprite, pixelText, spriteSize } from '../../pixels'
+import { scoreLine, scoreScreenSize } from '../../arcadeArt'
 import type { Side } from '../../tableScene'
 import PixelArt from './PixelArt.vue'
 
 const props = defineProps<{
   sides: Side[]
-  width: number
+  pixel: number
+  large: boolean
   dealNumber: number
   /** The sides that won the game, once it is over. */
   winners: number[]
@@ -24,15 +27,7 @@ const props = defineProps<{
   combo?: string | null
 }>()
 
-/** The screen's width in pixels of the font: that of its widest fixed line. */
-const COLUMNS = Math.max(...['HIGH SCORE', 'INSERT COIN', '×4 COMBO'].map((t) => spriteSize(pixelText(t)).w))
-const scale = computed(() => props.width / COLUMNS)
-const INK: Record<Side['tone'], { key: string; colour: string }> = {
-  us: { key: 'g', colour: '#d9a441' },
-  them: { key: 'b', colour: '#7fa8c9' },
-  player: { key: 'w', colour: '#f5f3ff' },
-}
-
+const box = computed(() => scoreScreenSize(props.large))
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /** The scores shown, rolling towards the sides' when they rise. */
@@ -81,46 +76,39 @@ const labels = computed(() => {
   return names.map((n) => n.padEnd(longest, ' '))
 })
 
-interface Line {
-  sprite: Sprite
-  colour: string
-  blink?: boolean
-}
-const lines = computed<Line[]>(() => {
+const lines = computed(() => {
+  const line = (text: string, tone: Parameters<typeof scoreLine>[1], blink = false) => ({
+    ...scoreLine(text, tone, props.large),
+    blink,
+  })
   const winner = props.winners[0]
   if (winner !== undefined) {
     const side = props.sides[winner]
-    const ink = INK[side.tone]
     return [
-      { sprite: pixelText('HIGH SCORE', 'p'), colour: '#ff4fd8' },
-      { sprite: pixelText(side.initials, ink.key), colour: ink.colour },
-      { sprite: pixelText(scoreText(side.score), ink.key), colour: ink.colour },
+      line('HIGH SCORE', 'pink'),
+      line(side.initials, side.tone),
+      line(scoreText(side.score), side.tone),
     ]
   }
-  if (props.combo) return [{ sprite: pixelText(props.combo, 'p'), colour: '#ff4fd8' }]
-  if (coin.value) return [{ sprite: pixelText('INSERT COIN', 'c'), colour: '#36e6ff', blink: true }]
-  return props.sides.map((side, i) => {
-    const ink = INK[side.tone]
-    return {
-      sprite: pixelText(`${labels.value[i]} ${scoreText(shown.value[i])}`, ink.key),
-      colour: ink.colour,
-    }
-  })
+  if (props.combo) return [line(props.combo, 'pink')]
+  if (coin.value) return [line('INSERT COIN', 'cyan', true)]
+  return props.sides.map((side, i) => line(`${labels.value[i]} ${scoreText(shown.value[i])}`, side.tone))
 })
 </script>
 
 <template>
   <div
     class="flex flex-col items-center justify-center"
-    :style="{ width: `${width}px`, height: `${Math.round(width * 0.5)}px`, gap: `${scale * 2}px` }"
+    :style="{ width: `${box.w * pixel}px`, height: `${box.h * pixel}px` }"
   >
     <PixelArt
       v-for="(line, i) in lines"
       :key="`${lines.length}-${i}`"
       :class="{ 'arcade-blink': line.blink }"
+      :style="{ marginTop: i ? `${-pixel}px` : 0 }"
       :sprite="line.sprite"
-      :scale="Math.min(scale, (width * 0.5) / (lines.length * 7))"
-      :glow="line.colour"
+      :ink="line.ink"
+      :pixel="pixel"
     />
   </div>
 </template>

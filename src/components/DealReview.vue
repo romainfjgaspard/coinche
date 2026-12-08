@@ -92,7 +92,7 @@ const trump = (card: string): boolean => {
 </script>
 
 <template>
-  <ModalDialog :title="`Donne ${deal.number}`" size="lg" @close="emit('close')">
+  <ModalDialog :title="`Donne ${deal.number}`" size="lg" :pixel-ui="false" @close="emit('close')">
     <template v-if="contract" #header>
       <span class="flex items-center gap-1.5 text-sm">
         <span class="font-semibold">{{ nameOf(contract.taker) }}</span>

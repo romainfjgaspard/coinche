@@ -14,6 +14,7 @@ import LastTrickCross from './LastTrickCross.vue'
 import TrickPile from './TrickPile.vue'
 import { useTableState } from '../composables/useTableState'
 import { useTableLayout } from '../composables/useTableLayout'
+import { usePixelUi } from '../composables/pixelUi'
 import { type PileTop, type Vector, useTrickMotion } from '../composables/useTrickMotion'
 import type { Spot } from '../composables/useTableState'
 import { nameOf } from '../stores/roster'
@@ -74,6 +75,13 @@ const BACK_H = Math.round(BACK * 1.44)
  * resserre pour que les huit tiennent.
  */
 const L = useTableLayout()
+/** At the Arcade, its wide letters: the header writes the deal as at 359 px, « D5 · 1000 ». */
+const pixel = usePixelUi()
+/** The deal and the game played, written whole: the tooltip of a line cut short. */
+const dealLine = computed(
+  () =>
+    `Donne ${session.game?.dealNumber ?? 0} · ${session.game?.target ?? 1000}${session.game?.blitz ? ' · blitz' : ''}`,
+)
 /**
  * La largeur de la colonne, pas celle de la fenêtre : entre 448 et 1024 px (tablette,
  * téléphone en paysage), la table reste dans sa colonne `max-w-md`, et les dernières
@@ -283,6 +291,8 @@ const ambianceScene = computed<AmbianceScene>(() => {
       free: [box(rightColLeft, underPiles, W - 6 - rightColLeft - rightGlassW - 6, namesTop - underPiles)],
       // A phone leaves no margin worth leaning anything in from.
       margins: [],
+      beside: {},
+      piles: Object.fromEntries(spots.map((s) => [s, box(piled[s].x, piled[s].y, pileBox.w, pileBox.h)])),
       seats: {
         top: box(W / 2 - 64 - 6 - glass.w, 60, glass.w, partnerGlassH),
         left: box(
@@ -321,12 +331,19 @@ const playing = computed(() => session.game?.phase !== 'bidding')
     <header class="absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-1.5 bg-felt-dark px-3">
       <QuitGame />
       <!-- Le numéro de donne passe au-dessus des scores : à gauche, la place va à « Quitter » -->
-      <div class="flex grow flex-col items-center">
-        <!-- La donne, et la partie jouée : en combien de points, en blitz ou non. Sur une ligne. -->
-        <span class="text-[10px] font-medium whitespace-nowrap text-sage">
-          <span class="max-[359px]:hidden">DONNE </span><span class="min-[360px]:hidden">D</span
-          >{{ session.game?.dealNumber ?? 0 }} · {{ session.game?.target ?? 1000
-          }}<span v-if="session.game?.blitz" class="text-gold"> · BLITZ</span>
+      <div class="flex min-w-0 grow flex-col items-center">
+        <!--
+          La donne, et la partie jouée : en combien de points, en blitz ou non. Sur une ligne.
+          In the Arcade's wide letters a blitz game's line is cut short, whole in its tooltip.
+        -->
+        <span
+          class="text-[10px] font-medium whitespace-nowrap text-sage"
+          :class="pixel ? 'max-w-full truncate' : ''"
+          :title="pixel ? dealLine : undefined"
+        >
+          <span :class="pixel ? 'hidden' : 'max-[359px]:hidden'">DONNE </span
+          ><span :class="pixel ? '' : 'min-[360px]:hidden'">D</span>{{ session.game?.dealNumber ?? 0 }} ·
+          {{ session.game?.target ?? 1000 }}<span v-if="session.game?.blitz" class="text-gold"> · BLITZ</span>
         </span>
         <!--
         Les scores en grand, dans les couleurs des équipes (or pour nous, bleu pour eux) :

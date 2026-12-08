@@ -38,7 +38,7 @@ export type BackId =
   | 'antifascisti'
   | 'marianne'
   | 'canopee'
-export type DeckId = 'classic' | 'presidentiel' | 'canopee'
+export type DeckId = 'classic' | 'presidentiel' | 'canopee' | 'arcade'
 export type EdgeId = 'walnut' | 'oak' | 'black-leather' | 'burgundy-leather' | 'brass' | 'none'
 /**
  * The backs an ambiance has for itself, shown by "matching the ambiance": they are never
@@ -71,6 +71,8 @@ export interface Ambiance {
    * chosen: the Jungle's bamboo; null for the others (today's plain rim, or none).
    */
   surfaceEdge: AmbianceEdgeId | null
+  /** The deck the table goes back to when it chooses this ambiance (Romain, 08/12/2026). */
+  ownDeck: DeckId
   /**
    * Drawn: its theme, surface and objects exist. Only these are offered and shown; the
    * others stay in the catalogue, and a decor naming one shows as Classic.
@@ -99,8 +101,11 @@ export interface Edge {
 export interface Deck {
   id: DeckId
   label: string
-  /** The back "matching" shows with this deck, before the ambiance's; null: the ambiance's. */
-  ownBack: BackId | null
+  /**
+   * The back "matching" shows with this deck in Classic (`matchingBack`); null: the
+   * ambiance's. The Arcade deck's is its ambiance's back, never chosen apart.
+   */
+  ownBack: DrawnBackId | null
 }
 
 export const AMBIANCES: readonly Ambiance[] = [
@@ -111,6 +116,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'red-lattice',
     ownEdge: 'walnut',
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: true,
   },
   {
@@ -120,6 +126,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'casino',
     ownEdge: 'black-leather',
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: true,
   },
   {
@@ -129,6 +136,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'coaster',
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: true,
   },
   {
@@ -138,6 +146,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: null,
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: false,
   },
   {
@@ -147,6 +156,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'arcade',
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'arcade',
     drawn: true,
   },
   {
@@ -156,6 +166,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: null,
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: false,
   },
   {
@@ -165,6 +176,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: null,
     ownEdge: null,
     surfaceEdge: null,
+    ownDeck: 'classic',
     drawn: false,
   },
   {
@@ -174,6 +186,7 @@ export const AMBIANCES: readonly Ambiance[] = [
     ownBack: 'foliage',
     ownEdge: null,
     surfaceEdge: 'bamboo',
+    ownDeck: 'canopee',
     drawn: true,
   },
 ]
@@ -220,13 +233,15 @@ export const BACKS: readonly Back[] = [
 ]
 
 /**
- * The decks: Classic is drawn by the app (the French portrait for the court cards); the
- * others are 32 pictures each, `public/cards/<deck>/`, loaded only when chosen.
+ * The decks: Classic is drawn by the app (the French portrait for the court cards), and so
+ * is Arcade, in pixels (`arcadeDeck.ts`); Présidentiel and Canopée are 32 pictures each,
+ * `public/cards/<deck>/`, loaded only when chosen.
  */
 export const DECKS: readonly Deck[] = [
   { id: 'classic', label: 'Classique', ownBack: null },
   { id: 'presidentiel', label: 'Présidentiel', ownBack: 'marianne' },
   { id: 'canopee', label: 'Canopée', ownBack: 'canopee' },
+  { id: 'arcade', label: 'Arcade', ownBack: 'arcade' },
 ]
 
 /** A decor as chosen by the table. */
