@@ -33,10 +33,19 @@ const timeOf = (a: Archive): string | null => {
   const t = playingTime(a)
   return t ? minutes(t.ms) : null
 }
+const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`
+/** The games finished in the current selection: shown even when none has a measured time. */
+const totalTile = computed(() => ({
+  what: 'Parties',
+  value: String(props.archives.length),
+  sub: `terminées, en ${plural(list.value.length, 'soirée')}`,
+}))
 const tiles = computed(() => {
   const d = times.value
-  if (!d.games) return []
+  if (!props.archives.length) return []
+  if (!d.games) return [totalTile.value]
   return [
+    totalTile.value,
     { what: 'Une partie', value: minutes(d.perGame!), sub: `en moyenne, sur ${d.games}` },
     { what: 'Une donne', value: duration(d.perDeal!), sub: 'en moyenne' },
     {
@@ -103,16 +112,22 @@ const teams = (p: UnfinishedGame): string =>
         }})</span
       >.
     </p>
-    <p v-if="!tiles.length" class="py-3 text-center text-[15px] lg:text-sm text-sage">
-      Aucune partie mesurée dans cette sélection.
-    </p>
-    <div v-else class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-      <div v-for="t in tiles" :key="t.what" class="rounded-xl border border-white/8 bg-white/4 px-3 py-2.5">
+    <div v-if="tiles.length" class="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+      <!-- The total heads the row: full width on a phone, so the four timings stay two by two -->
+      <div
+        v-for="(t, i) in tiles"
+        :key="t.what"
+        class="rounded-xl border border-white/8 bg-white/4 px-3 py-2.5"
+        :class="{ 'col-span-2 lg:col-span-1': i === 0 }"
+      >
         <p class="text-[13px] lg:text-xs text-sage">{{ t.what }}</p>
         <p class="text-xl font-semibold tabular-nums">{{ t.value }}</p>
         <p class="text-[12px] lg:text-[11px] text-dusk">{{ t.sub }}</p>
       </div>
     </div>
+    <p v-if="tiles.length <= 1" class="py-3 text-center text-[15px] lg:text-sm text-sage">
+      Aucune partie mesurée dans cette sélection.
+    </p>
   </section>
 
   <section>

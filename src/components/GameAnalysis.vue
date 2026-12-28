@@ -8,7 +8,8 @@ import { computed, ref } from 'vue'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
 import CardText from './CardText.vue'
-import { reviewDeal } from '../game/review'
+import { QUALITY_COLOR, QUALITY_SYMBOL } from './qualityMarks'
+import { analyzableDeals } from '../game/review'
 import { nameOf } from '../stores/roster'
 import { useCardAnalysis } from '../composables/useCardAnalysis'
 import { injectGameView } from '../composables/useGameView'
@@ -19,23 +20,7 @@ const canAnalyze = game.analyses.canAnalyze
 const { done, total, launch } = useCardAnalysis()
 
 /** Les donnes qui se prêtent à l'analyse : jouées jusqu'au bout, contrat à la couleur ou capot. */
-const deals = computed(() =>
-  game.events.value
-    .filter((e) => e.type === 'deal_started')
-    .map((e) =>
-      e.type === 'deal_started' ? reviewDeal(game.events.value, e.dealNumber, game.seating.value) : null,
-    )
-    .filter((d): d is NonNullable<typeof d> =>
-      Boolean(
-        d &&
-        d.hands &&
-        d.contract &&
-        !d.blitz &&
-        !d.contract.generale &&
-        (d.contract.capot || (d.contract.declaration !== 'sa' && d.contract.declaration !== 'ta')),
-      ),
-    ),
-)
+const deals = computed(() => analyzableDeals(game.events.value, game.seating.value))
 
 const pendingAction = ref(false)
 const dealInProgress = ref(0)
@@ -69,22 +54,8 @@ async function analyze(): Promise<void> {
 }
 
 const ORDER: Quality[] = ['best', 'good', 'inaccuracy', 'mistake', 'blunder']
-const SYMBOL: Record<Quality, string> = {
-  best: '!',
-  good: '✓',
-  inaccuracy: '?!',
-  mistake: '?',
-  blunder: '??',
-  forced: '—',
-}
-const COLOR: Record<Quality, string> = {
-  best: '#52a884',
-  good: '#8fbf7a',
-  inaccuracy: '#e8c86a',
-  mistake: '#e0876a',
-  blunder: '#e05a48',
-  forced: '#6b7f75',
-}
+const SYMBOL = QUALITY_SYMBOL
+const COLOR = QUALITY_COLOR
 
 const players = computed<PlayerId[]>(() => game.players.value)
 const balance = computed(() => {

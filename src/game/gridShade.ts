@@ -9,7 +9,9 @@
  *   still shows who is above the others in it.
  *
  * Gold reads all the contracts, green the made ones (or the won coinches), red the
- * failed ones. Pure: no Vue, so that it is tested on its own.
+ * failed ones. Every percentage is written in the same light ink: each hue stops at the
+ * strongest tint on which that ink still reads at 4.5:1. Pure: no Vue, so that it is
+ * tested on its own.
  */
 
 export type ShadeScale = 'table' | 'column'
@@ -22,13 +24,14 @@ export const SHADE_HUES: Readonly<Record<ShadeHue, string>> = {
 }
 /** The surface under the grid, through which the translucent tints are seen. */
 export const GRID_SURFACE = '#0a2a1f'
-export const DARK_INK = '#0a2a1f'
 export const LIGHT_INK = '#faf9f5'
 export const EMPTY_CELL = 'rgba(255,255,255,.03)'
 
-/** Opacity of the faintest and of the strongest tint. */
+/** Opacity of the faintest tint, and the ceiling of the strongest one. */
 const MIN_ALPHA = 0.1
-const MAX_ALPHA = 0.85
+const ALPHA_CEILING = 0.85
+/** The contrast the light ink keeps on every tint (WCAG AA for normal text). */
+export const INK_CONTRAST = 4.5
 
 /** The intensity of the smallest non-empty cell of a column, per column: tinted, but barely. */
 export const FAINTEST = 0.001
@@ -58,15 +61,28 @@ export interface Shade {
   ink: string
 }
 
-/** The background of a cell of this intensity in this hue, and the ink of better contrast on it. */
+const tint = (hue: ShadeHue, alpha: number): string => {
+  const [r, g, b] = rgbOf(SHADE_HUES[hue])
+  return `rgba(${r},${g},${b},${alpha.toFixed(2)})`
+}
+
+/** The strongest opacity of a hue on which the light ink keeps its contrast, by hundredths. */
+function maxAlphaOf(hue: ShadeHue): number {
+  let alpha = ALPHA_CEILING
+  while (alpha > MIN_ALPHA && contrastRatio(LIGHT_INK, tint(hue, alpha)) < INK_CONTRAST) alpha -= 0.01
+  return Math.round(alpha * 100) / 100
+}
+let maxAlphas: Record<ShadeHue, number> | null = null
+const maxAlpha = (hue: ShadeHue): number => {
+  maxAlphas ??= { gold: maxAlphaOf('gold'), green: maxAlphaOf('green'), red: maxAlphaOf('red') }
+  return maxAlphas[hue]
+}
+
+/** The background of a cell of this intensity in this hue; the ink is always the light one. */
 export function shadeOf(intensity: number, hue: ShadeHue): Shade {
   if (intensity <= 0) return { background: EMPTY_CELL, ink: LIGHT_INK }
-  const alpha = MIN_ALPHA + Math.min(1, intensity) * (MAX_ALPHA - MIN_ALPHA)
-  const [r, g, b] = rgbOf(SHADE_HUES[hue])
-  const background = `rgba(${r},${g},${b},${alpha.toFixed(2)})`
-  const ink =
-    contrastRatio(DARK_INK, background) > contrastRatio(LIGHT_INK, background) ? DARK_INK : LIGHT_INK
-  return { background, ink }
+  const alpha = MIN_ALPHA + Math.min(1, intensity) * (maxAlpha(hue) - MIN_ALPHA)
+  return { background: tint(hue, alpha), ink: LIGHT_INK }
 }
 
 /** The text of a cell: « 12 % », « <1 % » under one percent, nothing for an empty cell. */

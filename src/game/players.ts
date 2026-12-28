@@ -40,6 +40,12 @@ export function playerIdFrom(name: string): PlayerId {
  */
 export type BotLevelName = 'basic' | 'expert'
 export const isBotId = (p: PlayerId): boolean => p.startsWith('bot-')
+/**
+ * True when every human seat belongs to `allowed`: bots never disqualify a game, any other
+ * player does. The global stats keep only the games played by the selected players.
+ */
+export const onlyHumansAmong = (seats: readonly PlayerId[], allowed: readonly PlayerId[]): boolean =>
+  seats.every((p) => isBotId(p) || allowed.includes(p))
 export const levelOfBotId = (p: PlayerId): BotLevelName => (p.startsWith('bot-expert') ? 'expert' : 'basic')
 /** Le premier identifiant libre pour un bot de ce niveau, à côté des sièges déjà pris. */
 export function botId(level: BotLevelName, taken: readonly PlayerId[]): PlayerId {

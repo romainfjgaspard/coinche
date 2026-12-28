@@ -13,6 +13,7 @@ import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 import StatsClimb from './StatsClimb.vue'
 import StatsDetails from './StatsDetails.vue'
+import StatsQuality from './StatsQuality.vue'
 import StatsSituations from './StatsSituations.vue'
 import StatsAllFinesses from './StatsAllFinesses.vue'
 /**
@@ -97,6 +98,7 @@ const playerRows = computed(() =>
       <StatsLines :rows="playerRows" kind="player" />
       <StatsLevel :archives="archives" />
       <StatsDetails :players="players" />
+      <StatsQuality :archives="archives" />
     </template>
     <div v-else-if="view === 'bidding'" class="mt-4">
       <StatsClimb :archives="archives" :rows="playerRows" kind="player" />

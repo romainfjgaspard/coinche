@@ -33,7 +33,16 @@ export type GameEvent = Base &
         rules: Rules
         engineVersion: number
       }
-    | { type: 'deal_started'; dealNumber: number; dealer: PlayerId; cut: number }
+    | {
+        type: 'deal_started'
+        dealNumber: number
+        dealer: PlayerId
+        /**
+         * The cut, only in games dealt before it left the public journal: with the tricks,
+         * it let a seated player rebuild every hand. The sealed deal keeps it.
+         */
+        cut?: number
+      }
     | { type: 'bid'; player: PlayerId; round: number; entry: BiddingEntry }
     /**
      * Un joueur demande à reprendre sa dernière parole, sur fausse manipulation : son

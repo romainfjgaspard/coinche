@@ -254,25 +254,37 @@ describe('DEC-8 / DEC-9 — étoiles et honte complète', () => {
 
   it("compte les étoiles par équipe : les deux partenaires portent celles de l'équipe", () => {
     // Placement par défaut : Romain et Viv contre Benel et Roux.
-    const stars = starsInGame([dealWithStar('roux'), dealWithStar('viv'), dealWithStar('roux')])
+    const stars = starsInGame(
+      [dealWithStar('roux'), dealWithStar('viv'), dealWithStar('roux')],
+      DEFAULT_SEATING,
+    )
     expect(stars.get('roux')).toBe(2)
     expect(stars.get('benel')).toBe(2)
     expect(stars.get('viv')).toBe(1)
     expect(stars.get('romain')).toBe(1)
   })
 
+  it('counts the stars with the seating drawn at the fourth arrival, which the journal lacks', () => {
+    // Roux and Romain together: the journal has no seating, only the game knows it.
+    const drawn: Seating = ['roux', 'viv', 'romain', 'benel']
+    const stars = starsInGame([dealWithStar('roux'), dealWithStar('viv')], drawn)
+    expect(stars.get('romain')).toBe(1)
+    expect(stars.get('viv')).toBe(1)
+    expect(stars.get('benel')).toBe(1)
+  })
+
   it("la honte complète se compte à l'équipe, pas au joueur", () => {
     const mixed = [dealWithStar('roux'), dealWithStar('benel'), dealWithStar('roux')]
-    expect(starsInGame(mixed).get('benel')).toBe(SHAME_THRESHOLD)
+    expect(starsInGame(mixed, DEFAULT_SEATING).get('benel')).toBe(SHAME_THRESHOLD)
   })
 
   it("les donnes sans étoile n'en donnent à personne", () => {
-    expect(starsInGame([dealWithStar(null), dealWithStar(null)]).size).toBe(0)
+    expect(starsInGame([dealWithStar(null), dealWithStar(null)], DEFAULT_SEATING).size).toBe(0)
   })
 
   it("trois étoiles dans la partie, c'est la honte complète", () => {
     const three = [dealWithStar('roux'), dealWithStar('roux'), dealWithStar('roux')]
-    expect(starsInGame(three).get('roux')).toBe(SHAME_THRESHOLD)
+    expect(starsInGame(three, DEFAULT_SEATING).get('roux')).toBe(SHAME_THRESHOLD)
   })
 })
 

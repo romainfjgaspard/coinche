@@ -195,10 +195,17 @@ describe('une donne complète, jouée à travers Firestore', () => {
     await deal(code)
     const start = [...(await readEvents(code))].reverse().find((e) => e.type === 'deal_started')!
     if (start.type !== 'deal_started') throw new Error('pas de donne')
-    const expected = dealHands(gatherAndCut(tricks, start.cut), start.dealer, DEFAULT_SEATING)
-    for (const p of PLAYER_IDS) {
-      expect((await getDoc(handRef(code, p))).data()!.cards).toEqual(expected[p])
-    }
+    // The journal no longer says where the deck was cut (the sealed deal, closed until the
+    // end of the game, does): one of the thirty possible cuts must give the dealt hands.
+    expect(start.cut).toBeUndefined()
+    const dealt = Object.fromEntries(
+      await Promise.all(PLAYER_IDS.map(async (p) => [p, (await getDoc(handRef(code, p))).data()!.cards])),
+    )
+    const cuts = Array.from({ length: 30 }, (_, i) => i + 1).filter((cut) => {
+      const expected = dealHands(gatherAndCut(tricks, cut), start.dealer, DEFAULT_SEATING)
+      return PLAYER_IDS.every((p) => JSON.stringify(expected[p]) === JSON.stringify(dealt[p]))
+    })
+    expect(cuts.length).toBeGreaterThan(0)
   })
 })
 

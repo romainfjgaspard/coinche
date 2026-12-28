@@ -6,7 +6,7 @@
  */
 import type { Suit } from './cards'
 import type { GameEvent } from './events'
-import { DEFAULT_SEATING, type PlayerId, type Seating, partnerOf, teamOfPlayer } from './players'
+import { type PlayerId, type Seating, partnerOf, teamOfPlayer } from './players'
 import { seatingOf } from './replay'
 import type { DealStatus } from './scoring'
 
@@ -48,11 +48,14 @@ const empty = (dealNumber: number, dealer: PlayerId | null): DealSummary => ({
   shameStar: null,
 })
 
-/** Découpe le journal en donnes, y compris celle en cours. */
-export function deals(events: GameEvent[]): DealSummary[] {
+/**
+ * Découpe le journal en donnes, y compris celle en cours. `table` is the game's seating:
+ * a seating drawn when the fourth player sat down is on the game, not in the journal.
+ */
+export function deals(events: GameEvent[], table: Seating): DealSummary[] {
   const out: DealSummary[] = []
   let currentOne: DealSummary | null = null
-  const seating = seatingOf(events, DEFAULT_SEATING)
+  const seating = seatingOf(events, table)
 
   for (const e of events) {
     switch (e.type) {
@@ -96,28 +99,39 @@ export function deals(events: GameEvent[]): DealSummary[] {
   return out
 }
 
-/** Score cumulé après chaque donne — la courbe d'évolution. */
-export function runningScores(list: DealSummary[]): { deal: number; scores: [number, number] }[] {
-  const points: { deal: number; scores: [number, number] }[] = [{ deal: 0, scores: [0, 0] }]
+/**
+ * The running score after each deal, starting from 0 to 0. `fell` marks a deal won by the
+ * defence because the taker fell: the points then came from a failed contract, not a made one.
+ */
+export function runningScores(
+  list: DealSummary[],
+): { deal: number; scores: [number, number]; fell: boolean }[] {
+  const points: { deal: number; scores: [number, number]; fell: boolean }[] = [
+    { deal: 0, scores: [0, 0], fell: false },
+  ]
   let a = 0
   let b = 0
   for (const d of list) {
     if (d.status === null) continue
     a += d.scores[0]
     b += d.scores[1]
-    points.push({ deal: d.dealNumber, scores: [a, b] })
+    points.push({ deal: d.dealNumber, scores: [a, b], fell: d.status === 'down' })
   }
   return points
 }
 
-/** Une barre par donne : l'équipe qui a marqué, et combien. Le momentum. */
-export function momentum(list: DealSummary[]): { deal: number; team: Team; points: number }[] {
+/**
+ * One bar per deal: the team that scored, how much, and whether it scored on the taker's
+ * fall (`fell`) rather than by making its own contract. The momentum.
+ */
+export function momentum(list: DealSummary[]): { deal: number; team: Team; points: number; fell: boolean }[] {
   return list
     .filter((d) => d.status !== null && d.scores[0] + d.scores[1] > 0)
     .map((d) => ({
       deal: d.dealNumber,
       team: (d.scores[0] > 0 ? 0 : 1) as Team,
       points: Math.max(d.scores[0], d.scores[1]),
+      fell: d.status === 'down',
     }))
 }
 
@@ -127,14 +141,14 @@ export function momentum(list: DealSummary[]): { deal: number; team: Team; point
  * mène, et de combien, en plus de ce que chaque donne a rapporté.
  */
 export function cascade(
-  bars: { deal: number; team: Team; points: number }[],
+  bars: { deal: number; team: Team; points: number; fell: boolean }[],
   us: Team,
-): { deal: number; us: boolean; points: number; before: number; after: number }[] {
+): { deal: number; us: boolean; points: number; fell: boolean; before: number; after: number }[] {
   let gap = 0
   return bars.map((b) => {
     const before = gap
     gap += b.team === us ? b.points : -b.points
-    return { deal: b.deal, us: b.team === us, points: b.points, before, after: gap }
+    return { deal: b.deal, us: b.team === us, points: b.points, fell: b.fell, before, after: gap }
   })
 }
 

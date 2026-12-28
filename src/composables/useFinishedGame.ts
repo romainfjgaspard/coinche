@@ -55,9 +55,16 @@ export function useFinishedGame(code: () => string) {
   const source = computed<GameSource>(() =>
     read.value ? finishedSource(read.value.game, read.value.events, read.value.uid, session.playerId) : EMPTY,
   )
-  /** The seat in whose name this device may keep an analysis, if it sat at the game. */
+  /**
+   * The name an analysis is kept under: the seat this device held, or else the player known
+   * on this device. A finished game may be analysed from any signed-in device.
+   */
   const writer = computed(() =>
-    read.value ? writerOf(read.value.game.seating, read.value.game.seats, read.value.uid) : null,
+    read.value
+      ? (writerOf(read.value.game.seating, read.value.game.seats, read.value.uid) ??
+        session.playerId ??
+        'stats')
+      : null,
   )
   const view = useGameView(() => source.value, {
     byDeal: analyses,

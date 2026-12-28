@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DARK_INK,
+  INK_CONTRAST,
   EMPTY_CELL,
   FAINTEST,
   LIGHT_INK,
@@ -66,35 +66,34 @@ describe('shadeOf', () => {
   })
 
   it('tints with the hue of the outcome, more opaque as the intensity grows', () => {
-    expect(shadeOf(1, 'gold').background).toBe('rgba(217,164,65,0.85)')
-    expect(shadeOf(1, 'green').background).toBe('rgba(82,168,132,0.85)')
-    expect(shadeOf(1, 'red').background).toBe('rgba(204,107,74,0.85)')
-    expect(shadeOf(0.2, 'gold').background).toBe('rgba(217,164,65,0.25)')
+    expect(shadeOf(0.2, 'gold').background).toMatch(/^rgba\(217,164,65,0\.\d\d\)$/)
+    expect(shadeOf(1, 'green').background).toMatch(/^rgba\(82,168,132,/)
+    expect(shadeOf(1, 'red').background).toMatch(/^rgba\(204,107,74,/)
+    const alpha = (t: number): number => Number(/,([\d.]+)\)$/.exec(shadeOf(t, 'gold').background)![1])
+    expect(alpha(0.2)).toBeLessThan(alpha(0.6))
+    expect(alpha(0.6)).toBeLessThan(alpha(1))
   })
 
   it('keeps a faint tint for the smallest non-empty cell', () => {
     expect(shadeOf(0.001, 'gold').background).toBe('rgba(217,164,65,0.10)')
   })
 
-  it('writes dark ink on a strong gold or green, light ink on a faint tint', () => {
-    expect(shadeOf(1, 'gold').ink).toBe(DARK_INK)
-    expect(shadeOf(1, 'green').ink).toBe(DARK_INK)
-    expect(shadeOf(0.1, 'gold').ink).toBe(LIGHT_INK)
-    expect(shadeOf(0.1, 'green').ink).toBe(LIGHT_INK)
-  })
-
-  it('keeps light ink on the red, darker than the gold at the same intensity', () => {
-    expect(shadeOf(1, 'red').ink).toBe(LIGHT_INK)
-  })
-
-  it('always picks the ink of better contrast', () => {
+  it('writes every percentage in light ink, readable at 4.5:1 on every tint', () => {
     for (const hue of ['gold', 'green', 'red'] as const)
       for (let t = 0.05; t <= 1; t += 0.05) {
-        const { ink } = shadeOf(t, hue)
-        const other = ink === DARK_INK ? LIGHT_INK : DARK_INK
-        const bg = shadeOf(t, hue).background
-        expect(contrastRatio(ink, bg)).toBeGreaterThanOrEqual(contrastRatio(other, bg))
+        const { ink, background } = shadeOf(t, hue)
+        expect(ink).toBe(LIGHT_INK)
+        expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(INK_CONTRAST)
       }
+  })
+
+  it('stops each hue at the strongest tint the light ink allows', () => {
+    for (const hue of ['gold', 'green', 'red'] as const) {
+      const strongest = shadeOf(1, hue).background
+      const alpha = Number(/,([\d.]+)\)$/.exec(strongest)![1])
+      const darker = strongest.replace(/,[\d.]+\)$/, `,${(alpha + 0.01).toFixed(2)})`)
+      expect(contrastRatio(LIGHT_INK, darker)).toBeLessThan(INK_CONTRAST)
+    }
   })
 })
 

@@ -24,8 +24,16 @@ interface Row {
   callList: { player: PlayerId; text: string; suit: Declaration | null; coinche: boolean }[]
   contract: { who: string; value: string; suit: Declaration | null; multiplierN: number } | null
   result: string
+  /** Made (capot and générale included) or fallen: the badge that tells it at a glance */
+  outcome: 'made' | 'down' | null
   scores: [number, number] | null
 }
+
+/** A made contract in green, a fall in red, as the values elsewhere in the stats. */
+const OUTCOME_BADGE = {
+  made: { mark: '✓', class: 'border-[#52a884]/60 bg-[#52a884]/20 text-[#7cc4a4]' },
+  down: { mark: '✗', class: 'border-[#cc6b4a]/60 bg-[#cc6b4a]/20 text-[#f0a293]' },
+} as const
 
 /** The text of an announcement, and its colour, drawn in its ivory badge as at the table. */
 const textOf = (b: BiddingEntry): { text: string; suit: Declaration | null } => {
@@ -60,6 +68,7 @@ const rows = computed<Row[]>(() => {
         callList: [],
         contract: null,
         result: 'en cours',
+        outcome: null,
         scores: null,
       }
       out.push(currentOne)
@@ -82,6 +91,7 @@ const rows = computed<Row[]>(() => {
       }
     } else if (e.type === 'deal_done') {
       currentOne.result = e.blitz ? 'blitz' : (RESULT[e.status] ?? e.status)
+      currentOne.outcome = e.blitz ? null : e.status === 'down' ? 'down' : 'made'
       currentOne.scores = e.scores
     } else if (e.type === 'deal_cancelled') currentOne.result = 'passedOut'
   }
@@ -133,7 +143,14 @@ const color = (p: PlayerId): string =>
             </template>
             <template v-else>{{ l.result === 'passedOut' ? 'Donne blanche' : '—' }}</template>
           </span>
-          <span class="shrink-0 text-[13px] lg:text-xs text-mist">{{
+          <!-- On a phone the mark alone, so that the contract keeps its room; the word stays for screen readers -->
+          <span
+            v-if="l.outcome"
+            class="shrink-0 rounded-full border px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap lg:text-xs"
+            :class="OUTCOME_BADGE[l.outcome].class"
+            >{{ OUTCOME_BADGE[l.outcome].mark }}<span class="max-lg:sr-only">&nbsp;{{ l.result }}</span></span
+          >
+          <span v-else class="shrink-0 text-[13px] lg:text-xs text-mist">{{
             l.result === 'passedOut' ? 'blanche' : l.result
           }}</span>
           <span v-if="l.scores" class="w-16 shrink-0 text-right text-[15px] lg:text-[13px] tabular-nums">

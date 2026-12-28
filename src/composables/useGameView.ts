@@ -43,7 +43,7 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
   const me = computed(() => source().me)
   const them = computed<0 | 1>(() => (us.value === 0 ? 1 : 0))
 
-  const dealSummaries = computed(() => deals(events.value))
+  const dealSummaries = computed(() => deals(events.value, seating.value))
   /** The deals played to the end: neither the deal in progress nor the passed-out ones */
   const dealsPlayed = computed(() => dealSummaries.value.filter((d) => d.status !== null).length)
   const scoreCurve = computed(() => runningScores(dealSummaries.value))

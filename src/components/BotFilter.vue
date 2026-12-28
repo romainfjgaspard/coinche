@@ -4,6 +4,7 @@
  * normale ou blitz.
  */
 import { useArchiveFilter } from '../composables/useArchiveFilter'
+import { useSession } from '../stores/session'
 
 const {
   withBots,
@@ -17,7 +18,15 @@ const {
   withBlitz,
   countNormal,
   countBlitz,
+  playerScope,
+  countCore,
 } = useArchiveFilter()
+const session = useSession()
+/** The two player scopes, one picked at a time: the core team, or everyone. */
+const SCOPES = [
+  { id: 'core', label: 'core team' },
+  { id: 'all', label: 'tous' },
+] as const
 const CHIP =
   'flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] lg:text-[11px] font-semibold transition'
 const chipClass = (on: boolean): string =>
@@ -26,6 +35,26 @@ const chipClass = (on: boolean): string =>
 
 <template>
   <div class="flex flex-wrap gap-1.5">
+    <!-- Only shown once someone outside the core team has played: otherwise both scopes match -->
+    <div
+      v-if="countCore < session.archives.length"
+      role="radiogroup"
+      aria-label="Joueurs"
+      class="mr-1.5 flex gap-1.5"
+    >
+      <button
+        v-for="s in SCOPES"
+        :key="s.id"
+        type="button"
+        role="radio"
+        :class="[CHIP, chipClass(playerScope === s.id)]"
+        :aria-checked="playerScope === s.id"
+        @click="playerScope = s.id"
+      >
+        <span>{{ playerScope === s.id ? '●' : '○' }}</span> {{ s.label }} ·
+        {{ s.id === 'core' ? countCore : session.archives.length }}
+      </button>
+    </div>
     <button
       type="button"
       class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] lg:text-[11px] font-semibold transition"

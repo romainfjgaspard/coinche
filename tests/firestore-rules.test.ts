@@ -129,7 +129,7 @@ describe('distribution', () => {
     const hands = dealHands(shuffle([...DECK]), 'benel', DEFAULT_SEATING)
     const batch = writeBatch(db)
     batch.update(game(db), { dealNumber, phase: 'bidding', eventSeq: 6 })
-    batch.set(eventDoc(db, 'd'), { type: 'deal_started', dealNumber, dealer: 'benel', cut: 3, seq: 6 })
+    batch.set(eventDoc(db, 'd'), { type: 'deal_started', dealNumber, dealer: 'benel', seq: 6 })
     batch.set(doc(db, 'games', CODE, 'deals', String(dealNumber)), { hands, cut: 3 })
     for (const p of ROSTER) batch.set(hand(db, p), { cards: hands[p] })
     await batch.commit()
@@ -253,13 +253,48 @@ describe('journal and analyses: read back once the game is over', () => {
     await assertFails(getDoc(analysis(as('uid-curious'))))
   })
 
-  it('writing stays for the seated devices: a reader of a finished game writes nothing', async () => {
+  it('a reader of a finished game writes no event, but may keep a missing analysis', async () => {
     await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
     await assertFails(setDoc(eventDoc(as('uid-curious'), 'e9'), { type: 'trick_done', seq: GAME.eventSeq }))
-    await assertFails(setDoc(analysis(as('uid-curious'), '2'), judged('roux')))
-    await assertFails(setDoc(analysis(as('uid-curious'), '2'), judged('jean')))
-    // A seated device still keeps the analysis of a deal of its finished game.
+    // The analysis of all the games runs from one device, seated or not.
+    await assertSucceeds(setDoc(analysis(as('uid-curious'), '2'), judged('romain')))
+    // The first one stands, and nobody rewrites it.
+    await assertFails(setDoc(analysis(as(UID.roux), '2'), judged('roux')))
+    await assertFails(setDoc(analysis(as('uid-curious'), '1'), judged('romain')))
+    await assertFails(setDoc(analysis(as('uid-curious'), '3'), { ...judged('romain'), extra: 1 }))
+  })
+
+  it('in a game in progress, only a seated device keeps an analysis, in the name of its seat', async () => {
+    await assertFails(setDoc(analysis(as('uid-curious'), '2'), judged('romain')))
+    await assertFails(setDoc(analysis(as(UID.viv), '2'), judged('roux')))
     await assertSucceeds(setDoc(analysis(as(UID.roux), '2'), judged('roux')))
+  })
+})
+
+describe('analysis summaries: one per finished game, written once', () => {
+  const summary = (db: Firestore, id = `${CODE}-v1`) => doc(db, 'analysisSummaries', id)
+  const body = (extra: Record<string, unknown> = {}) => ({
+    code: CODE,
+    version: 1,
+    players: { viv: { best: 1, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, oddsLost: 0 } },
+    deals: 1,
+    at: serverTimestamp(),
+    ...extra,
+  })
+
+  it('any signed-in device keeps the summary of a finished game, and nobody rewrites it', async () => {
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    await assertSucceeds(setDoc(summary(as('uid-curious')), body()))
+    await assertFails(setDoc(summary(as(UID.viv)), body({ deals: 2 })))
+    await assertSucceeds(getDoc(summary(as(UID.viv))))
+    await assertFails(getDoc(summary(env.unauthenticatedContext().firestore())))
+  })
+
+  it('refuses a game in progress, a mismatched id and unknown fields', async () => {
+    await assertFails(setDoc(summary(as(UID.viv)), body()))
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    await assertFails(setDoc(summary(as(UID.viv), `${CODE}-v2`), body()))
+    await assertFails(setDoc(summary(as(UID.viv)), body({ extra: true })))
   })
 })
 

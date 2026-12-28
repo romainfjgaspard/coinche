@@ -253,19 +253,24 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Card-by-card analyses, one per deal: computed once by a seated player, read by the
-      // four, and by anyone once the game is finished. The first one stands; nobody rewrites
-      // or deletes it.
+      // Card-by-card analyses, one per deal: computed once, read by the four, and by anyone
+      // once the game is finished. A seated player writes one in the name of their seat; once
+      // the game is finished, any signed-in device may write one too (the analysis of all the
+      // games is run from one device). The first one stands; nobody rewrites or deletes it.
       match /analyses/{number} {
         allow read:   if mayReadBack(code);
-        allow create: if isPlayer(code)
+        allow create: if request.auth != null
                       && number.matches('^[0-9]{1,3}$')
                       && request.resource.data.keys().hasOnly(['judged', 'version', 'by', 'at'])
                       && request.resource.data.judged is list
                       && request.resource.data.judged.size() <= 32
                       && request.resource.data.version is int
                       && request.resource.data.at == request.time
-                      && holdsSeat(code, request.resource.data.by);
+                      && ((isPlayer(code) && holdsSeat(code, request.resource.data.by))
+                          || (game(code).phase == 'finished'
+                              && request.resource.data.by is string
+                              && request.resource.data.by.size() > 0
+                              && request.resource.data.by.size() <= 20));
         allow update, delete: if false;
       }
 
@@ -292,6 +297,23 @@ service cloud.firestore {
                           || holdsSeat(code, request.resource.data.player));
         allow update, delete: if false;
       }
+    }
+
+    // The summary of a fully analysed finished game, read by the global stats: one per game
+    // and method version, written once by any signed-in device, never rewritten.
+    match /analysisSummaries/{id} {
+      allow read:   if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['code', 'version', 'players', 'deals', 'at'])
+                    && request.resource.data.code is string
+                    && request.resource.data.code.matches('^[A-Z0-9]{2,12}$')
+                    && request.resource.data.version is int
+                    && id == request.resource.data.code + '-v' + string(request.resource.data.version)
+                    && request.resource.data.players is map
+                    && request.resource.data.deals is int
+                    && request.resource.data.at == request.time
+                    && game(request.resource.data.code).phase == 'finished';
+      allow update, delete: if false;
     }
 
     // Les tables nommées : un lien fixe (« ?table=potes ») qui mène à la partie en cours.
