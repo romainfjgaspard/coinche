@@ -19,8 +19,7 @@ import StatsTitle from './StatsTitle.vue'
 const props = defineProps<{ archives: Archive[]; phone?: boolean }>()
 
 const session = useSession()
-const { summaries, loadSummaries, run, stop, running, stopAsked, progress, failed, cards, cardsTotal } =
-  useBulkAnalysis()
+const { summaries, loadSummaries, run, stop, running, progress, percent, failed, lastRun } = useBulkAnalysis()
 onMounted(() => void loadSummaries())
 
 /** The analysed games of the selection, and how many games it holds. */
@@ -63,15 +62,6 @@ const pct = (v: number): string => `${Math.round(v)}\u00a0%`
 /** A category's share; on a phone without the unit, which the column headings make clear. */
 const share = (v: number): string =>
   v === 0 ? '—' : v < 1 ? (props.phone ? '<1' : '<1\u00a0%') : props.phone ? String(Math.round(v)) : pct(v)
-/** The run's progress bar: whole games done, plus the share of the deal being computed. */
-const bar = computed(() => {
-  const p = progress.value
-  if (!p) return 0
-  const inGame = p.deals
-    ? (p.deal - 1 + (cardsTotal.value ? cards.value / cardsTotal.value : 0)) / p.deals
-    : 0
-  return (100 * (p.game - 1 + inGame)) / Math.max(1, p.games)
-})
 </script>
 
 <template>
@@ -147,16 +137,14 @@ const bar = computed(() => {
       <!-- The run of the core team's games not analysed yet -->
       <div v-if="running && progress" class="mt-3">
         <div class="h-2 overflow-hidden rounded-full bg-white/10">
-          <div class="h-full rounded-full bg-gold transition-all" :style="{ width: `${bar}%` }"></div>
+          <div class="h-full rounded-full bg-gold transition-all" :style="{ width: `${percent}%` }"></div>
         </div>
         <div class="mt-1.5 flex items-center gap-3">
           <p class="grow text-sage" :class="phone ? 'text-[13px]' : 'text-xs'">
             Partie {{ progress.game }} sur {{ progress.games }}
             <template v-if="progress.deals"> · donne {{ progress.deal }} sur {{ progress.deals }}</template>
-            <template v-if="stopAsked"> · arrêt après cette donne…</template>
           </p>
           <button
-            v-if="!stopAsked"
             type="button"
             class="cursor-pointer rounded-lg border border-white/15 px-3 py-1 text-[13px] font-semibold text-mist hover:border-white/35"
             @click="stop"
@@ -165,7 +153,8 @@ const bar = computed(() => {
           </button>
         </div>
         <p class="mt-1 text-dusk" :class="phone ? 'text-[12px]' : 'text-[11px]'">
-          Reste sur cette page : chaque donne analysée est gardée, la suite reprend où elle s'est arrêtée.
+          L'analyse continue en changeant d'onglet ou d'écran, et recharger la page l'arrête. Chaque donne
+          analysée est gardée : la suite reprend où elle s'est arrêtée.
         </p>
       </div>
       <button
@@ -180,6 +169,13 @@ const bar = computed(() => {
       </button>
       <p v-else class="mt-2 text-dusk" :class="phone ? 'text-[13px]' : 'text-xs'">
         Toutes les parties de la core team sont analysées.
+      </p>
+      <p v-if="lastRun && !running" class="mt-1 text-sage" :class="phone ? 'text-[13px]' : 'text-xs'">
+        {{ lastRun.stopped ? 'Analyse arrêtée' : 'Analyse terminée' }} : {{ lastRun.analysed }} partie{{
+          lastRun.analysed > 1 ? 's' : ''
+        }}
+        analysée{{ lastRun.analysed > 1 ? 's' : '' }}
+        pendant cette session.
       </p>
       <p
         v-if="failed.length && !running"

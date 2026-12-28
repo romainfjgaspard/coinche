@@ -16,6 +16,7 @@ import { globalSummary } from '../game/statsGlobal'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import { provideGameView, sessionGameView } from '../composables/useGameView'
 import BotFilter from './BotFilter.vue'
+import BulkAnalysisChip from './BulkAnalysisChip.vue'
 import SubTabs from './SubTabs.vue'
 import { useSession } from '../stores/session'
 import { useLargeScreen } from '../composables/useLargeScreen'
@@ -162,6 +163,7 @@ const backLabel = computed(() => props.backLabel ?? (props.globalOnly ? 'Accueil
           {{ t.label }}
         </button>
         <BotFilter v-if="tab === 'global' && !pastGame" class="ml-3" />
+        <BulkAnalysisChip class="ml-3" />
         <span class="ml-auto text-xs text-dusk">{{ header }}</span>
         <button
           type="button"

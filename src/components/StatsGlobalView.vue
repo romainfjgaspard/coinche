@@ -21,6 +21,7 @@ import { useSession } from '../stores/session'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import { colorsOf } from '../composables/playerColors'
 import BotFilter from './BotFilter.vue'
+import BulkAnalysisChip from './BulkAnalysisChip.vue'
 import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
 import StatsBidding from './StatsBidding.vue'
@@ -95,6 +96,7 @@ const playerRows = computed(() =>
     <template v-else>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <BotFilter />
+        <BulkAnalysisChip />
         <p class="ml-auto text-[13px] text-dusk">
           {{ total }} partie{{ total > 1 ? 's' : '' }} terminée{{ total > 1 ? 's' : '' }}
         </p>
