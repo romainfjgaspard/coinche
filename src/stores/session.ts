@@ -479,10 +479,10 @@ export const useSession = defineStore('session', () => {
     for (const t of tricksTaken.value) counts[teamOfPlayer(t.winner, seating.value)] += 1
     return counts
   })
-  const stars = computed(() => starsInGame(events.value))
+  const stars = computed(() => starsInGame(events.value, seating.value))
 
   // --- Statistiques : tout se déduit du journal, donc tout est déjà temps réel.
-  const dealSummaries = computed<DealSummary[]>(() => deals(events.value))
+  const dealSummaries = computed<DealSummary[]>(() => deals(events.value, seating.value))
   const scoreCurve = computed(() => runningScores(dealSummaries.value))
   const momentumBars = computed(() => momentum(dealSummaries.value))
   const playerTallies = computed<Map<PlayerId, Tally>>(() => tallies(dealSummaries.value, seating.value))

@@ -4,6 +4,7 @@ import {
   PAIRINGS,
   PLAYER_IDS,
   type Seating,
+  onlyHumansAmong,
   pairingKey,
   partnerOf,
   playerAtSeat,
@@ -89,5 +90,13 @@ describe('bots sans nom', () => {
     expect(nameOf('bot-basic-2')).toBe('Bot 2')
     expect(nameOf('bot-expert-1')).toBe('Bot ★')
     expect(nameOf('viv')).toBe('Viv')
+  })
+})
+
+describe('games played only by the selected players', () => {
+  it('keeps a game of the core team, bots included, and drops one with anyone else', () => {
+    expect(onlyHumansAmong(DEFAULT_SEATING, PLAYER_IDS)).toBe(true)
+    expect(onlyHumansAmong(['romain', 'bot-basic-1', 'viv', 'bot-expert-2'], PLAYER_IDS)).toBe(true)
+    expect(onlyHumansAmong(['romain', 'guigui', 'viv', 'roux'], PLAYER_IDS)).toBe(false)
   })
 })

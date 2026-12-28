@@ -72,6 +72,14 @@ export const HELP = {
     reading:
       'Ce n’est pas une boîte à moustaches : chaque joueur n’a qu’une estimation, et la bande dit son incertitude, pas l’étalement de ses donnes. Elle couvre 80 % des valeurs plausibles et se resserre à mesure qu’il joue. Tant que deux bandes se chevauchent largement, rien ne permet encore de départager les deux joueurs : il faut plus de parties.',
   },
+  qualite: {
+    principle:
+      'La justesse de chacun aux cartes, sur les parties analysées : chaque carte est jugée avec ce que le joueur savait au moment de la jouer, pas à cartes ouvertes.',
+    calcul:
+      'Pour chaque carte jouée, on tire 40 répartitions des cartes cachées compatibles avec ce que le joueur savait (sa main, les cartes tombées, les couleurs où chacun a montré qu’il n’avait plus rien), on les résout à cartes ouvertes et on compare les chances que le contrat passe avec chaque carte permise. La carte jouée est meilleure (!), bonne (✓), imprécise (?!), une erreur (?) ou une gaffe (??) selon les chances qu’elle a coûtées à son camp par rapport à la meilleure. Justes : la part des meilleures et des bonnes. Perte : les points de chances perdus par carte, en moyenne. Une carte forcée (la seule permise) ne compte pas.',
+    reading:
+      'Le bouton analyse les parties de la core team pas encore faites, une à une : compter une à deux minutes par partie. Le tableau suit les interrupteurs du haut, comme les autres sections.',
+  },
   details: {
     principle:
       'Ce qui se compte joueur par joueur, hors du tableau : belotes annoncées, étoiles de la honte et temps de réflexion moyens. Les impasses sont dans l’onglet Jeu, la répartition des temps dans Enchères et Jeu.',

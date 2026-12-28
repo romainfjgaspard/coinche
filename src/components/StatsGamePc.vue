@@ -16,6 +16,7 @@ import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { balance, cascade, averageBid, teamTallies } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
+import { FELT, barFill } from './barFill'
 
 const game = injectGameView()
 
@@ -76,10 +77,17 @@ const curve = computed(() => {
   // L'axe des donnes : un numéro par point, un sur deux au-delà de vingt.
   const every = points.length > 21 ? 2 : 1
   const axis = points.map((p, i) => ({ i, n: p.deal, x: x(i) })).filter((d) => d.i > 0 && d.i % every === 0)
+  // The point of the team that scored on a fallen contract is hollow: points won in defence.
   const dots = points.flatMap((p, i) =>
     i === 0 || i === last
       ? []
-      : teamsOf.map((t) => ({ key: `d${i}-${t}`, x: x(i), y: y(p.scores[t]), us: t === usTeam.value })),
+      : teamsOf.map((t) => ({
+          key: `d${i}-${t}`,
+          x: x(i),
+          y: y(p.scores[t]),
+          us: t === usTeam.value,
+          fell: p.fell && p.scores[t] !== points[i - 1].scores[t],
+        })),
   )
   return {
     labels,
@@ -110,10 +118,13 @@ const momentum = computed(() => {
       return {
         n: String(b.deal),
         us: b.us,
+        fell: b.fell,
         points: b.points,
         top: top,
         height: Math.max(2, y(Math.min(b.before, b.after)) - top),
-        title: `Donne ${b.deal} : ${b.points} points pour ${b.us ? 'nous' : 'eux'}`,
+        title: `Donne ${b.deal} : ${b.points} points pour ${b.us ? 'nous' : 'eux'}, ${
+          b.fell ? `sur la chute ${b.us ? 'adverse' : 'de notre contrat'}` : 'contrat réussi'
+        }`,
       }
     }),
   }
@@ -237,7 +248,9 @@ const gameTimes = game.times
         </div>
 
         <h2 class="mt-[22px] mb-0.5 text-[13px] font-semibold">Évolution du score</h2>
-        <p class="mb-2 text-[11px] text-sage">Cumul après chaque donne</p>
+        <p class="mb-2 text-[11px] text-sage">
+          Cumul après chaque donne. Point plein : contrat réussi ; point creux : points gagnés sur une chute
+        </p>
         <p v-if="scoreCurve.length < 2" class="text-sm text-sage">Aucune donne terminée.</p>
         <svg
           v-else
@@ -277,7 +290,16 @@ const gameTimes = game.times
             stroke-linejoin="round"
             stroke-linecap="round"
           />
-          <circle v-for="d in curve.dots" :key="d.key" :cx="d.x" :cy="d.y" r="3" :fill="d.us ? GOLD : BLUE" />
+          <circle
+            v-for="d in curve.dots"
+            :key="d.key"
+            :cx="d.x"
+            :cy="d.y"
+            :r="d.fell ? 3.5 : 3"
+            :fill="d.fell ? FELT : d.us ? GOLD : BLUE"
+            :stroke="d.fell ? (d.us ? GOLD : BLUE) : 'none'"
+            stroke-width="1.8"
+          />
           <text
             v-for="l in curve.labels"
             :key="l.key"
@@ -329,7 +351,8 @@ const gameTimes = game.times
         <StatsTitle class="mt-4 mb-0.5 text-[13px] font-semibold" title="Momentum" help="momentum" />
         <p class="mb-2 text-[11px] text-sage">
           Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente — vers le haut
-          pour nous, vers le bas pour eux
+          pour nous, vers le bas pour eux. Barre pleine : contrat réussi ; hachurée : points gagnés sur une
+          chute
         </p>
         <p v-if="!momentum.barItems.length" class="text-sm text-sage">Aucune donne terminée.</p>
         <div v-else>
@@ -345,8 +368,11 @@ const gameTimes = game.times
               >
                 <div
                   class="absolute left-[15%] w-[70%] rounded-sm"
-                  :class="b.us ? 'bg-gold' : 'bg-them'"
-                  :style="{ top: `${b.top}px`, height: `${b.height}px` }"
+                  :style="{
+                    top: `${b.top}px`,
+                    height: `${b.height}px`,
+                    ...barFill(b.us ? GOLD : BLUE, b.fell),
+                  }"
                 ></div>
                 <!-- Les points au bout de la barre : au-dessus quand elle monte, dessous quand elle descend -->
                 <span

@@ -32,6 +32,7 @@ import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 import StatsClimb from './StatsClimb.vue'
 import StatsDetails from './StatsDetails.vue'
+import StatsQuality from './StatsQuality.vue'
 import StatsSituations from './StatsSituations.vue'
 import StatsAllFinesses from './StatsAllFinesses.vue'
 
@@ -118,6 +119,7 @@ const playerRows = computed(() =>
             <StatsLines :rows="playerRows" kind="player" phone />
             <StatsLevel :archives="archives" phone />
             <StatsDetails :players="players" phone />
+            <StatsQuality :archives="archives" phone />
           </section>
 
           <template v-if="view === 'bidding'">

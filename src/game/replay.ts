@@ -7,7 +7,7 @@
  */
 import { type BiddingEntry, type BiddingState, newBidding, outcome } from './bidding'
 import type { GameEvent } from './events'
-import { type PlayerId, type Seating, nextPlayer, DEFAULT_SEATING, teamOfPlayer } from './players'
+import { type PlayerId, type Seating, nextPlayer, teamOfPlayer } from './players'
 import { type PlayState, applyPlayed, newPlay } from './play'
 
 /**
@@ -141,8 +141,8 @@ export function beloteDeclarations(events: GameEvent[]): Map<PlayerId, number> {
  * DEC-8 — étoiles accumulées dans la partie. Elles reviennent à l'équipe du preneur, pas à
  * lui seul : chaque joueur porte le compte de son équipe.
  */
-export function starsInGame(events: GameEvent[], seating?: Seating): Map<PlayerId, number> {
-  const table = seating ?? seatingOf(events, DEFAULT_SEATING)
+export function starsInGame(events: GameEvent[], seating: Seating): Map<PlayerId, number> {
+  const table = seatingOf(events, seating)
   const byTeam: [number, number] = [0, 0]
   for (const e of events) {
     if (e.type !== 'deal_done' || !e.shameStar) continue

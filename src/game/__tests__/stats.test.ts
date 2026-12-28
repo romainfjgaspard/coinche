@@ -74,14 +74,14 @@ const GAME: GameEvent[] = [
 
 describe('découpage en donnes', () => {
   it('reconstitue chaque donne depuis le journal', () => {
-    const list = deals(GAME)
+    const list = deals(GAME, DEFAULT_SEATING)
     expect(list).toHaveLength(4)
     expect(list[0]).toMatchObject({ dealNumber: 1, taker: 'viv', value: 90, status: 'made' })
     expect(list[1].coinchers).toEqual(['romain'])
   })
 
   it('compte la donne en cours, encore sans résultat', () => {
-    const list = deals([...GAME, ...deal({ n: 5, taker: 'romain' })])
+    const list = deals([...GAME, ...deal({ n: 5, taker: 'romain' })], DEFAULT_SEATING)
     expect(list).toHaveLength(5)
     expect(list[4].status).toBeNull()
     expect(dealsPlayed(list)).toBe(4)
@@ -90,31 +90,33 @@ describe('découpage en donnes', () => {
 
 describe('courbe de score', () => {
   it('cumule donne après donne, en partant de zéro', () => {
-    const points = runningScores(deals(GAME))
-    expect(points[0]).toEqual({ deal: 0, scores: [0, 0] })
+    const points = runningScores(deals(GAME, DEFAULT_SEATING))
+    expect(points[0]).toEqual({ deal: 0, scores: [0, 0], fell: false })
     expect(points[points.length - 1].scores).toEqual([310, 110])
+    // Deal 2: Roux fell, his 100 went to the defence.
+    expect(points.map((p) => p.fell)).toEqual([false, false, true, false, false])
   })
 
   it('ignore la donne en cours', () => {
-    const withBelote = runningScores(deals([...GAME, ...deal({ n: 5, taker: 'romain' })]))
+    const withBelote = runningScores(deals([...GAME, ...deal({ n: 5, taker: 'romain' })], DEFAULT_SEATING))
     expect(withBelote[withBelote.length - 1].scores).toEqual([310, 110])
   })
 })
 
 describe('momentum', () => {
   it('donne une barre par donne, du côté de celui qui a marqué', () => {
-    const barItems = momentum(deals(GAME))
+    const barItems = momentum(deals(GAME, DEFAULT_SEATING))
     expect(barItems).toEqual([
-      { deal: 1, team: 0, points: 90 },
-      { deal: 2, team: 0, points: 100 },
-      { deal: 3, team: 1, points: 110 },
-      { deal: 4, team: 0, points: 120 },
+      { deal: 1, team: 0, points: 90, fell: false },
+      { deal: 2, team: 0, points: 100, fell: true },
+      { deal: 3, team: 1, points: 110, fell: false },
+      { deal: 4, team: 0, points: 120, fell: false },
     ])
   })
 })
 
 describe('compte par joueur', () => {
-  const t = tallies(deals(GAME), DEFAULT_SEATING)
+  const t = tallies(deals(GAME, DEFAULT_SEATING), DEFAULT_SEATING)
 
   it("sépare ce qu'un joueur rapporte de ce qu'il offre", () => {
     const viv = t.get('viv')!
@@ -142,7 +144,7 @@ describe('compte par joueur', () => {
 
   it('ne compte rien pour la donne en cours', () => {
     const withBelote = tallies(
-      deals([...GAME, ...deal({ n: 5, taker: 'romain', value: 160 })]),
+      deals([...GAME, ...deal({ n: 5, taker: 'romain', value: 160 })], DEFAULT_SEATING),
       DEFAULT_SEATING,
     )
     expect(withBelote.get('romain')!.takes).toBe(0)
@@ -153,9 +155,9 @@ describe('momentum en cascade', () => {
   it('chaque barre part de la fin de la précédente', () => {
     const c = cascade(
       [
-        { deal: 1, team: 0, points: 90 },
-        { deal: 2, team: 1, points: 160 },
-        { deal: 4, team: 0, points: 100 },
+        { deal: 1, team: 0, points: 90, fell: false },
+        { deal: 2, team: 1, points: 160, fell: true },
+        { deal: 4, team: 0, points: 100, fell: false },
       ],
       0,
     )
@@ -165,10 +167,11 @@ describe('momentum en cascade', () => {
       [-70, 30],
     ])
     expect(c.map((b) => b.us)).toEqual([true, false, true])
+    expect(c.map((b) => b.fell)).toEqual([false, true, false])
   })
 
   it("se lit depuis l'autre camp en miroir", () => {
-    const c = cascade([{ deal: 1, team: 0, points: 90 }], 1)
+    const c = cascade([{ deal: 1, team: 0, points: 90, fell: false }], 1)
     expect(c[0]).toMatchObject({ before: 0, after: -90, us: false })
   })
 })

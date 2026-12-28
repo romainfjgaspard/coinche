@@ -61,7 +61,7 @@ describe('coût du rejeu', () => {
     const t0 = performance.now()
     const turns = 50
     for (let i = 0; i < turns; i++) {
-      const summaries = deals(events)
+      const summaries = deals(events, DEFAULT_SEATING)
       runningScores(summaries)
       momentum(summaries)
       tallies(summaries, DEFAULT_SEATING)

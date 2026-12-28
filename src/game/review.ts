@@ -129,3 +129,22 @@ export function trickPoints2(deal: ReviewedDeal): [number, number] {
   if (deal.lastTrickTeam !== null) total[deal.lastTrickTeam] += LAST_TRICK_BONUS
   return total
 }
+
+/**
+ * The deals the card-by-card analysis can judge: played to the end, with a trump suit or a
+ * capot, neither blitz nor générale.
+ */
+export function analyzableDeals(events: GameEvent[], seating: Seating): ReviewedDeal[] {
+  return events
+    .flatMap((e) => (e.type === 'deal_started' ? [reviewDeal(events, e.dealNumber, seating)] : []))
+    .filter((d): d is ReviewedDeal =>
+      Boolean(
+        d &&
+        d.hands &&
+        d.contract &&
+        !d.blitz &&
+        !d.contract.generale &&
+        (d.contract.capot || (d.contract.declaration !== 'sa' && d.contract.declaration !== 'ta')),
+      ),
+    )
+}

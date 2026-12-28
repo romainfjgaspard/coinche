@@ -10,6 +10,7 @@ import { teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { balance, cascade, averageBid } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
+import { FELT, barFill } from './barFill'
 import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
 import StatsBidding from './StatsBidding.vue'
@@ -68,7 +69,13 @@ const curve = computed(() => {
   const x = (i: number): number => 34 + (i / n) * 262
   const y = (v: number): number => 140 - (v / max) * 126
   const them = myTeam.value === 0 ? 1 : 0
-  const seriesOf = (team: 0 | 1) => points.map((p, i) => ({ x: x(i), y: y(p.scores[team]) }))
+  // The point of the team that scored on a fallen contract is hollow: points won in defence.
+  const seriesOf = (team: 0 | 1) =>
+    points.map((p, i) => ({
+      x: x(i),
+      y: y(p.scores[team]),
+      fell: i > 0 && p.fell && p.scores[team] !== points[i - 1].scores[team],
+    }))
   const row = (team: 0 | 1): string =>
     seriesOf(team)
       .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
@@ -144,6 +151,7 @@ const momentum = computed(() => {
         deal: b.deal,
         shown: (b.deal - 1) % every === 0,
         us: b.us,
+        fell: b.fell,
         points: b.points,
         top: top,
         height: Math.max(2, y(Math.min(b.before, b.after)) - top),
@@ -259,7 +267,9 @@ const playedTricks = computed(() => {
     <template v-else>
       <section v-if="gameView === 'score'">
         <h2 class="mt-6 text-[15px] font-semibold">Évolution du score</h2>
-        <p class="text-[13px] text-sage">Cumul après chaque donne</p>
+        <p class="text-[13px] text-sage">
+          Cumul après chaque donne. Point plein : contrat réussi ; point creux : points gagnés sur une chute
+        </p>
         <!-- A single point is not a curve: wait for the first deal -->
         <p v-if="scoreCurve.length < 2" class="mt-2 text-[15px] text-sage">Aucune donne terminée.</p>
         <template v-else>
@@ -316,16 +326,20 @@ const playedTricks = computed(() => {
               :key="`pn${i}`"
               :cx="p.x"
               :cy="p.y"
-              r="2.2"
-              :fill="GOLD"
+              :r="p.fell ? 2.8 : 2.2"
+              :fill="p.fell ? FELT : GOLD"
+              :stroke="p.fell ? GOLD : 'none'"
+              stroke-width="1.4"
             />
             <circle
               v-for="(p, i) in curve.pointsThem"
               :key="`pe${i}`"
               :cx="p.x"
               :cy="p.y"
-              r="2.2"
-              :fill="BLUE"
+              :r="p.fell ? 2.8 : 2.2"
+              :fill="p.fell ? FELT : BLUE"
+              :stroke="p.fell ? BLUE : 'none'"
+              stroke-width="1.4"
             />
             <text
               v-for="l in curve.labels"
@@ -365,7 +379,8 @@ const playedTricks = computed(() => {
         <StatsTitle class="mt-6 text-[15px] font-semibold" title="Momentum" help="momentum" />
         <p class="mb-2 text-[13px] text-sage">
           Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente — vers le haut
-          pour nous, vers le bas pour eux
+          pour nous, vers le bas pour eux. Barre pleine : contrat réussi ; hachurée : points gagnés sur une
+          chute
         </p>
         <!-- Each bar carries its points, so that nothing has to be guessed -->
         <div v-if="momentum.barItems.length">
@@ -376,12 +391,17 @@ const playedTricks = computed(() => {
                 v-for="b in momentum.barItems"
                 :key="b.deal"
                 class="relative max-w-12 grow"
-                :title="`Donne ${b.deal} : ${b.points} points pour ${b.us ? 'nous' : 'eux'}`"
+                :title="`Donne ${b.deal} : ${b.points} points pour ${b.us ? 'nous' : 'eux'}, ${
+                  b.fell ? `sur la chute ${b.us ? 'adverse' : 'de notre contrat'}` : 'contrat réussi'
+                }`"
               >
                 <div
                   class="absolute left-[12.5%] w-3/4 rounded-sm"
-                  :class="b.us ? 'bg-gold' : 'bg-them'"
-                  :style="{ top: `${b.top}px`, height: `${b.height}px` }"
+                  :style="{
+                    top: `${b.top}px`,
+                    height: `${b.height}px`,
+                    ...barFill(b.us ? GOLD : BLUE, b.fell),
+                  }"
                 ></div>
                 <span
                   class="absolute inset-x-0 text-center text-[12px] font-semibold tabular-nums"

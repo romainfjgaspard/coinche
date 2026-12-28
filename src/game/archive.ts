@@ -217,7 +217,7 @@ export function dealLogOf(
   const bidsOf = auctions(events)
   // The score before each deal: enough to know whether the taker won the game by making it.
   const before: [number, number] = [0, 0]
-  return deals(events)
+  return deals(events, seating)
     .filter((d) => d.status !== null)
     .map((d) => {
       const takerTeam = d.taker ? teamOfPlayer(d.taker, seating) : null
@@ -252,7 +252,7 @@ export function buildArchive(
   bots: PlayerId[] = [],
   target: number = RULES.target,
 ): Archive {
-  const list = deals(events).filter((d) => d.status !== null)
+  const list = deals(events, seating).filter((d) => d.status !== null)
   const players = Object.fromEntries(seating.map((p) => [p, empty()])) as Record<PlayerId, PlayerArchive>
   // The same deals, in the same order: the summary tells which coinches were desperate.
   const dealLog = dealLogOf(events, seating, target)

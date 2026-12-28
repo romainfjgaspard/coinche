@@ -45,11 +45,11 @@ describe('a finished game opened from the statistics', () => {
     expect(status.value).toBe('ready')
     expect(view.us.value).toBe(0)
     expect(view.scores.value).toEqual([1010, 640])
-    // The analyses already kept show; this device may not add any.
+    // The analyses already kept show; this device may add the missing ones, under a neutral name.
     expect(view.analyses.byDeal.value.has(3)).toBe(true)
-    expect(view.analyses.canAnalyze.value).toBe(false)
+    expect(view.analyses.canAnalyze.value).toBe(true)
     await view.analyses.store(4, [])
-    expect(keepAnalysis).not.toHaveBeenCalled()
+    expect(keepAnalysis).toHaveBeenCalledWith('KDVA', 4, [], 'stats')
   })
 
   it('is seen from the team of the device that played it, which may keep an analysis', async () => {
@@ -64,14 +64,16 @@ describe('a finished game opened from the statistics', () => {
     expect(view.analyses.byDeal.value.has(4)).toBe(true)
   })
 
-  it("is seen from the team of the player chosen on another device, who can't analyse it there", async () => {
+  it('is seen from the team of the player chosen on another device, who analyses it under their name', async () => {
     session.playerId = 'roux'
     readGameBack.mockResolvedValue(played('u-phone-2'))
     const { view } = useFinishedGame(() => 'KDVA')
     await flushPromises()
     expect(view.me.value).toBe('roux')
     expect(view.us.value).toBe(1)
-    expect(view.analyses.canAnalyze.value).toBe(false)
+    expect(view.analyses.canAnalyze.value).toBe(true)
+    await view.analyses.store(4, [])
+    expect(keepAnalysis).toHaveBeenCalledWith('KDVA', 4, [], 'roux')
   })
 
   it('says when the reading is refused, the game unfinished, or the reading failed', async () => {

@@ -500,7 +500,9 @@ export async function deal(
   //   journal, figée ;
   // - deux distributions simultanées pouvaient mêler leurs mains.
   // La vérification dans la transaction garantit qu'une seule distribution passe.
-  await appendWith(c, code, { type: 'deal_started', dealNumber, dealer: game.dealer, cut }, undefined, {
+  // The cut stays out of the journal, which every seated player reads during the game: with
+  // the tricks it would rebuild all four hands. Only the sealed deal keeps it.
+  await appendWith(c, code, { type: 'deal_started', dealNumber, dealer: game.dealer }, undefined, {
     game: { dealNumber, phase: 'bidding' },
     verify: (g) => {
       if (g.dealNumber !== game.dealNumber || !dealable(g)) {
@@ -1084,7 +1086,7 @@ async function closeDeal(
 
   // DEC-9 — trois étoiles dans la même partie : la honte complète.
   if (shameStar) {
-    const stars = starsInGame(await readJournal(code, c)).get(shameStar) ?? 0
+    const stars = starsInGame(await readJournal(code, c), tableOf(game)).get(shameStar) ?? 0
     if (stars === SHAME_THRESHOLD) {
       await appendWith(c, code, { type: 'full_shame', player: shameStar, stars })
     }
