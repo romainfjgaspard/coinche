@@ -33,13 +33,14 @@ import {
   bidRound,
   currentDeal,
   declaredBelote,
+  journalScores,
   playFromEvents,
   starsInGame,
 } from '../game/replay'
 import { nextPlayer, playerAtSeat, seatOf, teamOfPlayer } from '../game/players'
 import { beloteHeld, canDeclareBelote, isDealOver, play, trickFlags, tricksForScoring } from '../game/play'
 import { type Contract, type DealStatus, scoreDeal, unannouncedCapot } from '../game/scoring'
-import { type Archive, buildArchive } from '../game/archive'
+import { type Archive, buildArchive, endOf } from '../game/archive'
 import { pendingUndo, undoAccepted, undoableBid, undoableCard, withoutUndone } from '../game/undo'
 import { isGameOver, RULES } from '../game/rules'
 
@@ -1008,12 +1009,18 @@ async function finishDeal(
 }
 
 /**
- * Une donne jouée jusqu'au bout mais jamais décomptée : le dernier joueur a posé sa
- * carte, puis son téléphone a perdu la base (quota épuisé, réseau coupé, onglet fermé)
- * avant d'écrire le décompte. La table restait figée sur un tapis vide, sans main ni
- * bouton — la partie DXZV du 13/10. N'importe quel joueur assis la débloque.
+ * Unblocks a deal that its last player left half closed. Closing a deal takes several
+ * writes, and the phone that makes them can lose the database between two of them (quota
+ * spent, network cut, tab closed). Two states are left behind, both frozen in « playing »,
+ * and any seated player repairs either:
  *
- * Renvoie `true` si le décompte a été écrit ici.
+ * - the eight tricks are played and the deal was never counted: the count is written, and
+ *   the end of the game with it when the target is passed;
+ * - the last deal is counted in the journal, its scores pass the target, and the end of
+ *   the game never followed: it is written, with the scores of the journal (the document
+ *   never received those of the last deal), and the game is archived.
+ *
+ * Returns `true` if the count, or the end of the game, was written here.
  */
 export async function recoverDeal(code: string, c: Client = mainClient): Promise<boolean> {
   const snap = await getDoc(gameRef(code, c))
@@ -1021,12 +1028,18 @@ export async function recoverDeal(code: string, c: Client = mainClient): Promise
   const game = snap.data() as GameDoc
   if (game.phase !== 'playing') return false
   const events = await readJournal(code, c)
-  if (currentDeal(events).some((e) => e.type === 'deal_done')) return false
+  if (currentDeal(events).some((e) => e.type === 'deal_done')) {
+    // Below the target, a counted deal moves the document in the same write: there is
+    // nothing to repair, the document read here was only a moment behind the journal.
+    const scores = journalScores(events)
+    if (!isGameOver(scores, { ...RULES, target: game.target ?? RULES.target })) return false
+    return endGame(code, game, scores, c)
+  }
   const last = events.reduce((m, e) => Math.max(m, e.seq), 0)
   try {
     return await finishDeal(code, game, events, last, c)
   } catch (e) {
-    // Quelqu'un d'autre l'a débloquée entre-temps : c'est réglé.
+    // Another player unblocked it in the meantime: nothing left to do.
     if (e instanceof ConcurrentWrite) return false
     throw e
   }
@@ -1092,9 +1105,22 @@ async function closeDeal(
     }
   }
 
-  if (over) {
-    // La phase passe à « terminée » avec l'événement : c'est elle qui descelle les donnes,
-    // lues juste après pour l'archive.
+  if (over) await endGame(code, game, scores, c)
+}
+
+/**
+ * Ends a game whose last deal is counted: the `game_over` event with the « finished » phase
+ * and the final scores in one write, then the archive. The phase goes with the event: it
+ * is what unseals the deals, read right after for the archive.
+ *
+ * Written once. The phone that counted the last deal and a player recovering that deal may
+ * both come here: the write only goes through while the game is still « playing », so the
+ * second one finds it ended and leaves the archive to the first.
+ *
+ * Returns `true` if the end of the game was written here.
+ */
+async function endGame(code: string, game: GameDoc, scores: [number, number], c: Client): Promise<boolean> {
+  try {
     await appendWith(
       c,
       code,
@@ -1105,10 +1131,19 @@ async function closeDeal(
         deals: game.dealNumber,
       },
       undefined,
-      { game: { scores, phase: 'finished' } },
+      {
+        game: { scores, phase: 'finished' },
+        verify: (g) => {
+          if (g.phase !== 'playing') throw new ConcurrentWrite('Partie déjà terminée')
+        },
+      },
     )
-    await archiveGame(code, tableOf(game), c)
+  } catch (e) {
+    if (e instanceof ConcurrentWrite) return false
+    throw e
   }
+  await archiveGame(code, tableOf(game), c)
+  return true
 }
 
 export const watchEvents = (code: string, cb: (events: GameEvent[]) => void, c: Client = mainClient) =>
@@ -1271,10 +1306,14 @@ export async function recoverArchive(code: string, c: Client = mainClient): Prom
   return true
 }
 
-/** Toutes les parties terminées, pour la page de statistiques globales. */
+/**
+ * Every finished game, the most recently ended first, for the global statistics. The query
+ * orders by the time each archive was written, the one date every archive has; the list is
+ * then put in the order the games ended, which differs for an archive written late.
+ */
 export async function readArchives(c: Client = mainClient): Promise<Archive[]> {
   const snap = await getDocs(query(collection(c.db, 'archives'), orderBy('finishedAt', 'desc')))
-  return snap.docs.map((d) => d.data() as Archive)
+  return snap.docs.map((d) => d.data() as Archive).sort((x, y) => endOf(y) - endOf(x))
 }
 
 /** Une partie commencée qui n'est pas allée au bout : annulée, abandonnée, ou en cours. */

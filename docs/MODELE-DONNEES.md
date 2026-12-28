@@ -119,13 +119,16 @@ Chaque événement porte `seq` (ordre), `at` (horodatage) et, pour une décision
 
 ## L'archive (`src/game/archive.ts`)
 
-Déposée par le client qui pose la dernière carte, une seule fois. Elle porte :
+Déposée par le client qui pose la dernière carte, une seule fois ; s'il disparaît avant, un autre joueur assis l'écrit à sa place (voir « Quand le téléphone qui clôt la partie disparaît »). Elle porte :
 
-- `code`, `finishedAt`, `seating`, `scores`, `winner`, `deals` ;
+- `code`, `seating`, `scores`, `winner`, `deals` ;
+- `finishedAt` : l'heure d'**écriture de l'archive**. Ce n'est pas la date de la partie : une archive rattrapée par un autre appareil, ou à une visite du lendemain, est écrite bien après la fin. Elle sert à la requête qui lit les archives (toutes l'ont) et au recalcul, qui la garde ;
 - `bots` : les sièges tenus ou aidés par un bot (d'où le filtre « avec bot / sans bot » des statistiques) ;
 - `evening`, `target` (seulement s'il diffère de 1000), `blitz` ;
 - `players` : par joueur, prises, réussies, chutes, points marqués et offerts, coinches, belotes annoncées et oubliées, étoiles, impasses, et le détail de chaque prise avec la force de la main (barème dans `src/game/strength.ts`) ;
-- ajoutés au fil du temps, donc absents des archives plus anciennes : `coinchesWon` et `thinkTime` (24/09), `calls`, `roles` (plus écrit, voir plus bas), `gaps`, `times` (25/09), `tricks` par joueur et `tricksPlayed` pour la partie (29/10 : plis ramassés, plis joués), `startedAt` et `endedAt` (première donne, fin de partie), `dealLog` (chaque donne jouée : heure, donneur, toutes les paroles, contrat, résultat, coinche de désespoir) et `desperateCoinches` par joueur (16/11), `finessesTenTaken` par joueur (02/12 : les impasses où un adversaire a laissé tomber le dix de la couleur sous l'as).
+- ajoutés au fil du temps, donc absents des archives plus anciennes : `coinchesWon` et `thinkTime` (24/09), `calls`, `roles` (plus écrit, voir plus bas), `gaps`, `times` (25/09), `tricks` par joueur et `tricksPlayed` pour la partie (29/10 : plis ramassés, plis joués), `startedAt` et `endedAt` (première donne distribuée, fin de la partie : voir plus bas), `dealLog` (chaque donne jouée : heure, donneur, toutes les paroles, contrat, résultat, coinche de désespoir) et `desperateCoinches` par joueur (16/11), `finessesTenTaken` par joueur (02/12 : les impasses où un adversaire a laissé tomber le dix de la couleur sous l'as).
+
+**Quand la partie s'est finie : `endedAt`, lue par `endOf`.** `endedAt` est l'heure du décompte de la dernière donne (son `deal_done`), pas celle de l'événement `game_over` : c'est une écriture à part, qu'un autre téléphone peut faire plus tard quand celui qui a décompté la donne a disparu entre les deux. Tout ce qui range ou date une partie (séries, ordre et jour des soirées, heure d'une partie, « depuis le », la prise du siècle, l'ordre de la liste lue par `readArchives`) passe par une seule fonction, `endOf(archive)` (`src/game/archive.ts`) : `endedAt`, et `finishedAt` seulement pour une archive d'avant le 16/11/2026, qui n'a pas `endedAt`. Aucun écran ne lit `finishedAt` directement.
 
 **`roles` n'est plus écrit ni lu** (depuis le 02/12/2026) : lanceur, suiveur ou seul y étaient comptés sans l'issue du contrat. Les statistiques calculent maintenant les rôles à la lecture depuis `dealLog` (`statsBids.ts`), avec la réussite des contrats ; le champ reste optionnel dans le type pour les archives déjà déposées qui le portent, sans recalcul nécessaire. Une archive sans `dealLog` n'a donc plus de rôles : les statistiques la laissent de côté et le disent.
 
@@ -139,11 +142,27 @@ Une **coinche de désespoir** est posée quand le preneur gagnait la partie en f
 
 ### Recalculer les archives
 
-L'archive n'est qu'un condensé du journal, qui garde tout. Quand elle apprend à compter quelque chose de nouveau, `npm run archives:recalcul` (`scripts/archives.rebuild.ts`, avec `firebase-admin`) la reconstruit pour toutes les parties avec le code de l'app, en gardant ce que le journal ne contient pas (placement, bots, objectif, blitz, soirée, date de fin). Par défaut il n'écrit rien et affiche les changements ; une archive dont le journal ne redonne pas le score, le vainqueur et le nombre de donnes est laissée de côté. `ECRIRE=coinche-e708b` écrit, après une copie de toutes les archives dans `archives-sauvegarde-<date>.json` (ignoré par git). Il se lance depuis Google Cloud Shell, connecté au compte du projet : pas de clé à gérer. Sur l'émulateur, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche` en plus, et `ECRIRE=demo-coinche` pour écrire (voir l'en-tête du script).
+L'archive n'est qu'un condensé du journal, qui garde tout. Quand elle apprend à compter quelque chose de nouveau, `npm run archives:recalcul` (`scripts/archives.rebuild.ts`, avec `firebase-admin`) la reconstruit pour toutes les parties avec le code de l'app, en gardant ce que le journal ne contient pas (placement, bots, objectif, blitz, soirée, heure d'écriture de l'archive). `endedAt` vient du journal, donc se recalcule : sur une archive écrite quand `endedAt` était l'heure de `game_over`, le recalcul la ramène une fraction de seconde plus tôt, au décompte de la dernière donne (une ligne `~ endedAt` par archive, sans effet sur l'ordre des parties). Par défaut il n'écrit rien et affiche les changements ; une archive dont le journal ne redonne pas le score, le vainqueur et le nombre de donnes est laissée de côté. `ECRIRE=coinche-e708b` écrit, après une copie de toutes les archives dans `archives-sauvegarde-<date>.json` (ignoré par git). Il se lance depuis Google Cloud Shell, connecté au compte du projet : pas de clé à gérer. Sur l'émulateur, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche` en plus, et `ECRIRE=demo-coinche` pour écrire (voir l'en-tête du script).
 
 Le recalcul du 02/12/2026 (impasses) remplace `finessesWon` par `finessesTenTaken` dans chaque joueur, sans rien changer d'autre : essayé sur l'émulateur, 8 parties semées, 32 lignes `- finessesWon` et 32 lignes `+ finessesTenTaken`, puis une seconde simulation sans aucun changement.
 
 Les **parties non finies** (commencées, jamais terminées) ne sont pas archivées. Les statistiques les listent à part, en lisant seulement leur document de partie.
+
+### Quand le téléphone qui clôt la partie disparaît
+
+Clore une donne prend plusieurs écritures, faites par le téléphone qui pose la dernière carte : le décompte (`deal_done`), puis, si l'objectif est dépassé, la fin de partie (`game_over` et la phase « terminée », ensemble), puis l'archive. Un téléphone qui perd la base entre deux écritures (onglet fermé, réseau coupé, quota épuisé) laisse la partie dans l'un de trois états, que les autres joueurs assis réparent sans rien toucher, depuis le magasin de session (`src/stores/session.ts`) :
+
+| Ce qui manque | À quoi on le voit | Qui répare | Délai |
+| --- | --- | --- | --- |
+| Le décompte de la donne | phase « jeu », huit plis joués, pas de `deal_done` | `recoverDeal` : écrit le décompte, et la fin de partie avec lui si l'objectif est dépassé | 4 à 5,5 s |
+| La fin de partie | phase « jeu », `deal_done` de la donne en cours au journal, scores du journal au-dessus de l'objectif, pas de `game_over` | `recoverDeal` : écrit `game_over`, la phase « terminée » et les scores, puis l'archive | 4 à 5,5 s |
+| L'archive | phase « terminée », pas de document `archives/{code}` | `recoverArchive` : écrit l'archive | 8 à 12 s |
+
+- **Les scores d'une fin de partie rattrapée viennent du journal** (`journalScores`, la somme des `deal_done`) : le document de la partie n'a jamais reçu ceux de la dernière donne, puisque hors fin de partie le décompte et les scores partent dans la même écriture, et qu'en fin de partie les scores partent avec `game_over`.
+- **Une seule écriture gagne à chaque fois**, même si les quatre téléphones se présentent ensemble : le décompte n'est écrit que si le journal n'a pas bougé depuis sa lecture, la fin de partie que si la phase est encore « jeu » (le téléphone d'origine, s'il n'était que lent, trouve alors la partie finie et n'écrit rien), l'archive que si elle n'existe pas.
+- **Le filet d'archive vérifie chaque partie une fois par onglet**, quand il la voit finie sous son propre code : pendant la bascule de « Rejouer », le code de la partie suivante est déjà posé alors que le document en mémoire est encore celui de la partie finie, et c'est le code du document qui compte.
+- Une partie rattrapée garde sa vraie date : `endedAt` est l'heure du décompte de sa dernière donne, pas celle du rattrapage.
+- Les deux délais laissent au téléphone d'origine le temps de finir : dans une partie saine, ces états existent un instant entre deux de ses écritures, et le minuteur s'annule dès que la table avance.
 
 ## L'impasse, telle qu'on la compte
 

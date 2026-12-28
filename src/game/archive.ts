@@ -135,6 +135,10 @@ export interface ArchiveDeal {
 
 export interface Archive {
   code: string
+  /**
+   * When this archive was written, in ms: right after the game for the phone that ended it,
+   * much later when another device wrote it instead. Never a date for the game: `endOf`.
+   */
   finishedAt: number
   seating: Seating
   scores: [number, number]
@@ -150,7 +154,10 @@ export interface Archive {
   blitz?: boolean
   /** Plis joués dans la partie, les donnes blitz n'en ont pas. Absent avant le 29/10/2026. */
   tricksPlayed?: number
-  /** Première donne distribuée et fin de partie, en ms. Absents avant le 16/11/2026. */
+  /**
+   * First deal dealt, and end of the game (the count of its last deal), in ms. Absent
+   * before 16/11/2026. Read the end through `endOf`.
+   */
   startedAt?: number
   endedAt?: number
   /** Les donnes jouées, dans l'ordre. Absent avant le 16/11/2026. */
@@ -167,6 +174,14 @@ export interface Archive {
    */
   rawSeating?: Seating
 }
+
+/**
+ * When a game ended, in ms: the one reading of it, for every order and every date shown.
+ * The end of the game when the archive has it, the time the archive was written otherwise
+ * (archives from before the end was kept), which is a moment later for a game archived by
+ * the phone that ended it.
+ */
+export const endOf = (a: Pick<Archive, 'endedAt' | 'finishedAt'>): number => a.endedAt ?? a.finishedAt
 
 const empty = (): PlayerArchive => ({
   takes: 0,
@@ -321,12 +336,15 @@ export function buildArchive(
     list.reduce((s, d) => s + d.scores[1], 0),
   ]
 
+  // The game ended when its last deal was counted. The `game_over` event is a write apart:
+  // when the phone that counted the deal vanished before it, another one writes it later.
   const gameOver = events.find((e) => e.type === 'game_over')
+  const lastCount = [...events].reverse().find((e) => e.type === 'deal_done')
   return {
     code,
     finishedAt: Date.now(),
     ...(dealLog.length ? { startedAt: dealLog[0].at } : {}),
-    ...(gameOver ? { endedAt: gameOver.at } : {}),
+    ...(gameOver ? { endedAt: lastCount?.at ?? gameOver.at } : {}),
     dealLog,
     seating,
     scores,

@@ -4,7 +4,7 @@
  * Pur : on ne relit jamais le journal ici. Chaque partie terminée a déposé son
  * condensé, et c'est lui qu'on additionne.
  */
-import type { Archive, ArchiveDeal, PlayerArchive, TakeDetail } from './archive'
+import { type Archive, type ArchiveDeal, type PlayerArchive, type TakeDetail, endOf } from './archive'
 import { RULES } from './rules'
 import { type Panache, type TakeStrength, isMeasured, panacheBySituation } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
@@ -34,14 +34,16 @@ export const PAIRS: Pair[] = pairsBetween(PLAYER_IDS)
 
 export const pairKey = (p: Pair): string => [...p].sort().join('+')
 
+/** The games in the order they were played: the streaks and the evenings follow it. */
+const chronological = (archives: Archive[]): Archive[] => [...archives].sort((x, y) => endOf(x) - endOf(y))
+
 /**
  * Les joueurs qui ont au moins une partie archivée : les quatre du départ en tête,
  * puis les autres dans l'ordre de leur première partie.
  */
 export function playersOf(archives: Archive[]): PlayerId[] {
   const seenSet = new Set<PlayerId>()
-  for (const a of [...archives].sort((x, y) => x.finishedAt - y.finishedAt))
-    for (const p of a.seating) seenSet.add(p)
+  for (const a of chronological(archives)) for (const p of a.seating) seenSet.add(p)
   return [...PLAYER_IDS.filter((p) => seenSet.has(p)), ...[...seenSet].filter((p) => !PLAYER_IDS.includes(p))]
 }
 
@@ -201,10 +203,6 @@ export function streaksOf(results: boolean[]): { streak: number; bestStreak: num
   }
   return { streak, bestStreak, worstStreak }
 }
-
-/** Les parties dans l'ordre où elles se sont jouées, pour les séries. */
-const chronological = (archives: Archive[]): Archive[] =>
-  [...archives].sort((x, y) => x.finishedAt - y.finishedAt)
 
 /** Score moyen, pire score, enchère moyenne et séries, une fois toutes les parties ajoutées. */
 const closeLine = <T extends Line>(line: T, { scores, bids, results }: Acc): T => ({
@@ -401,7 +399,7 @@ export interface CenturyTake {
   value: number
   strength: number
   /** End of its game, in ms */
-  finishedAt: number
+  endedAt: number
 }
 
 /**
@@ -416,7 +414,7 @@ export function takeOfTheCentury(archives: Archive[]): CenturyTake | null {
     for (const [p, j] of Object.entries(a.players)) {
       for (const d of j.detail) {
         if (!d.isMade || d.strength === null || d.situation !== 'opening' || isBigTake(d)) continue
-        const take = { player: p, value: d.value, strength: d.strength, finishedAt: a.finishedAt }
+        const take = { player: p, value: d.value, strength: d.strength, endedAt: endOf(a) }
         if (!best || boldness(take) > boldness(best)) best = take
       }
     }
@@ -443,7 +441,7 @@ export function globalSummary(archives: Archive[]): {
     games: archives.length,
     deals: archives.reduce((s, a) => s + a.deals, 0),
     takes: archives.reduce((s, a) => s + Object.values(a.players).reduce((t, p) => t + p.takes, 0), 0),
-    since: archives.length ? Math.min(...archives.map((a) => a.finishedAt)) : null,
+    since: archives.length ? Math.min(...archives.map(endOf)) : null,
   }
 }
 
@@ -784,7 +782,7 @@ export function evenings(archives: Archive[]): Evening[] {
   }
   return [...groups.entries()]
     .map(([key, games]) => {
-      const sort = [...games].sort((x, y) => x.finishedAt - y.finishedAt)
+      const sort = chronological(games)
       const victories = new Map<string, { pair: Pair; won: number }>()
       for (const a of sort) {
         for (const [pair, team] of [
@@ -799,8 +797,8 @@ export function evenings(archives: Archive[]): Evening[] {
       }
       return {
         key,
-        start: sort[0].finishedAt,
-        end: sort.at(-1)!.finishedAt,
+        start: endOf(sort[0]),
+        end: endOf(sort.at(-1)!),
         games: sort,
         victories: [...victories.values()].sort((x, y) => y.won - x.won),
       }

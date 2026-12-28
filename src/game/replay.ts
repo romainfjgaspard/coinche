@@ -21,6 +21,21 @@ export function currentDeal(events: GameEvent[]): GameEvent[] {
 }
 
 /**
+ * Both teams' scores as the journal gives them: every counted deal added up. The game
+ * document holds the same total, except for a last deal whose count reached the journal
+ * and not the document.
+ */
+export function journalScores(events: GameEvent[]): [number, number] {
+  const scores: [number, number] = [0, 0]
+  for (const e of events) {
+    if (e.type !== 'deal_done') continue
+    scores[0] += e.scores[0]
+    scores[1] += e.scores[1]
+  }
+  return scores
+}
+
+/**
  * Le donneur de la donne rejouée vient de sa distribution, jamais du document de
  * partie : celui-ci a déjà tourné dès que la donne est terminée.
  */

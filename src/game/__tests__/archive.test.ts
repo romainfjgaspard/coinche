@@ -100,6 +100,8 @@ describe('le résumé des donnes et les coinches de désespoir', () => {
     ev('coinche', { player: 'roux' }),
     ev('contract_set', { taker: 'viv', value, trump: 's', multiplier: 2, capot: false, generale: false }),
     ev('deal_done', {
+      // Counted three seconds after it was dealt.
+      at: at + 3000,
       dealNumber: n,
       status: 'made',
       cardPoints: [100, 62],
@@ -128,9 +130,30 @@ describe('le résumé des donnes et les coinches de désespoir', () => {
     expect(a.dealLog![1]).toMatchObject({ status: 'made', scores: [160, 0] })
   })
 
-  it('date le début et la fin de la partie', () => {
+  it('dates the start at the first deal dealt, and the end at the count of the last deal', () => {
     expect(a.startedAt).toBe(1000)
-    expect(a.endedAt).toBe(9000)
+    // Not at the `game_over` event (9000): it is a write apart, that another phone may make
+    // much later when the one that counted the last deal vanished in between.
+    expect(a.endedAt).toBe(8000)
+  })
+
+  it('keeps that end when the end of the game was written a day after the last deal', () => {
+    const late = buildArchive(
+      'LATE',
+      [
+        ...events.slice(0, -1),
+        ev('game_over', { scores: [340, 0], winner: 0, deals: 2, at: 8000 + 86_400_000 }),
+      ],
+      DEFAULT_SEATING,
+      {},
+      [],
+      100,
+    )
+    expect(late.endedAt).toBe(8000)
+  })
+
+  it('gives no end to a game whose journal has no end of game', () => {
+    expect(buildArchive('OPEN', events.slice(0, -1), DEFAULT_SEATING, {}, [], 100).endedAt).toBeUndefined()
   })
 
   it('met à part la coinche qui ne coûtait rien', () => {

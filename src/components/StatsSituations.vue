@@ -139,7 +139,7 @@ const titles = computed(() => {
   }))
   const century = takeOfTheCentury(props.panache.archives)
   if (century) {
-    const dayOf = new Date(century.finishedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+    const dayOf = new Date(century.endedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
     out.push({
       title: 'LA PRISE DU SIÈCLE',
       who: nameOf(century.player),

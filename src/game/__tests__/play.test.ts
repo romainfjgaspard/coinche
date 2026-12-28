@@ -20,7 +20,15 @@ import {
 } from '../play'
 import { scoreDeal, type Contract } from '../scoring'
 import { RULES } from '../rules'
-import { SHAME_THRESHOLD, currentDeal, dealerOf, declaredBelote, seatingOf, starsInGame } from '../replay'
+import {
+  SHAME_THRESHOLD,
+  currentDeal,
+  dealerOf,
+  declaredBelote,
+  journalScores,
+  seatingOf,
+  starsInGame,
+} from '../replay'
 import type { GameEvent } from '../events'
 
 // Sièges dans le sens du jeu : romain(0) · benel(1) · viv(2) · roux(3)
@@ -319,6 +327,22 @@ describe('découpage par donne', () => {
 
   it("avant la première distribution, il n'y a rien à rejouer", () => {
     expect(currentDeal([ev('game_created')])).toEqual([])
+  })
+
+  it('adds up the scores of every counted deal, and of those only', () => {
+    const log = [
+      ev('game_created'),
+      ev('deal_started', { dealNumber: 1 }),
+      ev('deal_done', { dealNumber: 1, scores: [0, 160] }),
+      ev('deal_started', { dealNumber: 2 }),
+      ev('deal_cancelled', { dealNumber: 2, reason: 'four_passes' }),
+      ev('deal_started', { dealNumber: 3 }),
+      ev('deal_done', { dealNumber: 3, scores: [250, 0] }),
+      ev('deal_started', { dealNumber: 4 }),
+      ev('deal_done', { dealNumber: 4, scores: [0, 90] }),
+    ]
+    expect(journalScores(log)).toEqual([250, 250])
+    expect(journalScores([ev('game_created')])).toEqual([0, 0])
   })
 })
 
