@@ -101,6 +101,41 @@ describe('le soutien du partenaire', () => {
     expect(supportOf(a).get('viv')).toEqual({ chances: 1, given: 1 })
   })
 
+  it('gives no occasion to the partner who lets a coinche play: the bidding was closed', () => {
+    const coinche = (player: string): BiddingEntry => ({ kind: 'coinche', player })
+    // Romain says 80 spades, Benel coinches, Romain and Viv both let it play.
+    const letPlay = game(SEATING, [
+      deal(1, {
+        taker: 'romain',
+        bids: [bid('romain', 80, 's'), coinche('benel'), pass('romain'), pass('viv')],
+      }),
+    ])
+    expect(supportOf(letPlay).get('viv')).toEqual({ chances: 0, given: 0 })
+    // A surcoinche is no occasion either: nobody can announce a colour any more.
+    const surcoinched = game(SEATING, [
+      deal(1, {
+        taker: 'romain',
+        bids: [bid('romain', 80, 's'), coinche('benel'), { kind: 'surcoinche', player: 'viv' }],
+      }),
+    ])
+    expect(supportOf(surcoinched).get('viv')).toEqual({ chances: 0, given: 0 })
+    // What he said while the bidding was open still counts: here his pass over 80 spades.
+    const passedFirst = game(SEATING, [
+      deal(1, {
+        taker: 'romain',
+        bids: [
+          bid('romain', 80, 's'),
+          pass('benel'),
+          pass('viv'),
+          coinche('roux'),
+          pass('romain'),
+          pass('viv'),
+        ],
+      }),
+    ])
+    expect(supportOf(passedFirst).get('viv')).toEqual({ chances: 1, given: 0 })
+  })
+
   it('se retrouve dans les tableaux des joueurs et des duos', () => {
     const a = game(SEATING, [
       deal(1, { bids: [bid('romain', 80, 'h'), pass('benel'), bid('viv', 100, 'h'), pass('roux')] }),

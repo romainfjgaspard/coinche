@@ -81,6 +81,33 @@ describe('répartition des annonces', () => {
   })
 })
 
+describe('the passes that let a coinche play', () => {
+  // Romain says 80 spades, Benel coinches, Romain and Viv both let it play.
+  const coinched = [
+    deal(1),
+    said({ kind: 'contract', player: 'romain', value: 80, suit: 's' }, 2000),
+    ev({ type: 'coinche', player: 'benel' }),
+    said({ kind: 'pass', player: 'romain' }, 1200),
+    said({ kind: 'pass', player: 'viv' }, 800),
+    // The next deal starts with an open bidding again.
+    deal(2),
+    said({ kind: 'pass', player: 'romain' }, 4000),
+  ]
+
+  it('are not counted among the announcements: one announcement, and no pass for the taking side', () => {
+    const r = bidDistribution(coinched)
+    expect(r.get('romain')).toEqual({ '80': 1, pass: 1 })
+    expect(r.get('viv')).toBeUndefined()
+    expect(bidDistribution(coinched.slice(0, 5)).get('romain')).toEqual({ '80': 1 })
+  })
+
+  it('are not thinking times to bid', () => {
+    const t = timesByPlayer(coinched)
+    expect(t.get('romain')!.bids).toEqual([2, 4])
+    expect(t.get('viv')).toBeUndefined()
+  })
+})
+
 describe("écart à l'annonce", () => {
   it("points faits moins l'annonce, séparés entre réussis et chutés ; capot à part", () => {
     const r = bidGaps(

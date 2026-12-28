@@ -5,11 +5,11 @@
  *
  * Pur, comme `statsGlobal` : on ne relit jamais le journal ici.
  */
-import type { Archive, Support } from './archive'
+import { type Archive, type Support, coinchesOf } from './archive'
 import type { BiddingEntry } from './bidding'
 import { SUITS, type Suit } from './cards'
 import { type PlayerId, partnerOf, teamOfPlayer } from './players'
-import { contractDeclaration, situationOf } from './statsBids'
+import { biddingOf, contractDeclaration, emptyBiddingLine, situationOf } from './statsBids'
 
 // ——— Soutien du partenaire ————————————————————————————————————————————————
 
@@ -27,6 +27,9 @@ function suitOf(b: BiddingEntry): Suit | null {
  * annoncée par son partenaire est en jeu ; il **soutient** s'il annonce ensuite cette
  * couleur. Une couleur que le joueur avait ouverte lui-même ne compte pas : c'est alors
  * le partenaire qui l'a soutenu, pas l'inverse. Une seule occasion par donne.
+ *
+ * A coinche closes the bidding: what is said after it (letting it play, or a surcoinche)
+ * is no occasion, since nobody can announce a colour any more.
  */
 export function supportOf(a: Archive): Map<PlayerId, Support> {
   const out = new Map<PlayerId, Support>(a.seating.map((p) => [p, { chances: 0, given: 0 }]))
@@ -37,7 +40,8 @@ export function supportOf(a: Archive): Map<PlayerId, Support> {
       let theirs: Suit | null = null
       let chance = false
       let given = false
-      for (const b of d.bids) {
+      const coincheAt = d.bids.findIndex((b) => b.kind === 'coinche')
+      for (const b of coincheAt < 0 ? d.bids : d.bids.slice(0, coincheAt + 1)) {
         const suit = suitOf(b)
         if (b.player === partner) {
           if (suit) theirs = mine.has(suit) ? null : suit
@@ -96,10 +100,15 @@ export function floorOf(a: Archive, dealNumber: number, taker: PlayerId): number
  * the exact seating: the support of each player, and the floor and situation of each
  * take. Done before the bots of one level are grouped, which no longer know which bot
  * partnered which.
+ *
+ * The coinches and surcoinches of each player are read there too, in place of the counts
+ * of his condensed archive: an archive written when `coinches` still added the surcoinches
+ * to the coinches then reads like any other.
  */
 export function withDealLog(a: Archive): Archive {
   if (!a.dealLog) return a
   const support = supportOf(a)
+  const bidding = biddingOf(a.dealLog, a.seating)
   const deals = new Map(a.dealLog.map((d) => [d.dealNumber, d]))
   return {
     ...a,
@@ -108,6 +117,7 @@ export function withDealLog(a: Archive): Archive {
         p,
         {
           ...v,
+          ...coinchesOf(bidding.get(p) ?? emptyBiddingLine()),
           ...(support.has(p) ? { support: support.get(p) } : {}),
           detail: v.detail.map((d) => {
             const deal = deals.get(d.deal)

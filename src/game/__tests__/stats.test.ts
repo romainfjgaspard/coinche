@@ -196,6 +196,29 @@ describe('temps de réflexion', () => {
     expect(average(r.get('viv')!.cards)).toBe(2000)
   })
 
+  it('leaves out the pass that lets a coinche play: the bidding was closed', () => {
+    const r = thinkTimes([
+      ev('deal_started', { dealNumber: 1, dealer: 'roux' }),
+      ev('bid', {
+        player: 'viv',
+        round: 1,
+        entry: { kind: 'contract', player: 'viv', value: 80, suit: 's' },
+        thinkMs: 4000,
+      }),
+      ev('coinche', { player: 'benel' }),
+      ev('bid', { player: 'viv', round: 1, entry: { kind: 'pass', player: 'viv' }, thinkMs: 600 }),
+      ev('bid', { player: 'romain', round: 1, entry: { kind: 'pass', player: 'romain' }, thinkMs: 700 }),
+      ev('card_played', { player: 'romain', card: 'As', trickNumber: 1, position: 0, thinkMs: 1000 }),
+      ev('deal_started', { dealNumber: 2, dealer: 'romain' }),
+      ev('bid', { player: 'romain', round: 1, entry: { kind: 'pass', player: 'romain' }, thinkMs: 900 }),
+    ])
+    expect(r.get('viv')!.bids).toEqual({ total: 4000, n: 1, max: 4000 })
+    expect(r.get('romain')).toEqual({
+      bids: { total: 900, n: 1, max: 900 },
+      cards: { total: 1000, n: 1, max: 1000 },
+    })
+  })
+
   it("s'additionne d'une partie à l'autre", () => {
     const c = addTiming({ total: 4000, n: 2, max: 3000 }, { total: 500, n: 1, max: 500 })
     expect(c).toEqual({ total: 4500, n: 3, max: 3000 })

@@ -71,8 +71,12 @@ export interface Line {
   conceded: number
   /** Moyenne des contrats chiffrés pris (capots et générales à part, ils fausseraient tout). */
   averageBid: number | null
+  /**
+   * Coinches laid against the opponents (surcoinches and desperate coinches aside), and
+   * those won, on the games that count the coinches won: an archive that does not know
+   * them enters neither.
+   */
   coinches: number
-  /** Les archives antérieures au 24/09/2026 ne le connaissent pas : compté comme 0. */
   coinchesWon: number
   /** Capots et générales annoncés, et réussis */
   bigTakes: number
@@ -110,17 +114,20 @@ const averageOf = (l: number[]): number | null =>
   l.length ? Math.round(l.reduce((s, v) => s + v, 0) / l.length) : null
 
 /**
- * Ajoute une partie à la ligne d'un camp (`side`, un joueur ou un duo), qui avait le
- * camp `team` et affrontait `against`.
+ * Adds a game to the line of a side: a player or a duo (`side`), who played for `team`.
+ * Everything is read among the players of one team (`teamPlayersOf`), so that bots of one
+ * level sitting on both sides, who share one key once grouped, stay each with their own team.
  */
 function addGame(
   line: Line,
   { bids, scores, results }: Acc,
   a: Archive,
   side: PlayerId[],
-  against: PlayerId[],
   team: 0 | 1,
 ): void {
+  const teams = teamPlayersOf(a)
+  const partners = teams[team]
+  const opponents = teams[team === 0 ? 1 : 0]
   line.games += 1
   if (a.winner === team) line.won += 1
   results.push(a.winner === team)
@@ -128,16 +135,18 @@ function addGame(
   // Une partie gagnée compte pour l'objectif + 10 (1010 en 1000) : le surplus de la
   // dernière donne n'est que le hasard du contrat qui a fini la partie.
   scores.push(a.winner === team ? (a.target ?? RULES.target) + 10 : a.scores[team])
-  // Deux bots du même niveau, partenaires, ne font qu'un joueur une fois regroupés
-  // (`groupBots`), et leur condensé contient déjà les deux : on ne l'ajoute qu'une fois.
-  const own = [...new Set(side)].map((j) => a.players[j]).filter(Boolean)
+  // Two partner bots of one level are one player once grouped (`groupBots`), whose
+  // condensed archive already holds both: it is added once.
+  const own = [...new Set(side)].map((j) => partners[j]).filter(Boolean)
   for (const p of own) {
     line.takes += p.takes
     line.made += p.made
     line.scoredPoints += p.scoredPoints
     line.conceded += p.conceded
-    line.coinches += p.coinches
-    line.coinchesWon += p.coinchesWon ?? 0
+    if (p.coinchesWon !== undefined) {
+      line.coinches += p.coinches
+      line.coinchesWon += p.coinchesWon
+    }
     line.bigTakes += p.detail.filter(isBigTake).length
     line.bigMade += p.detail.filter((d) => isBigTake(d) && d.isMade).length
     line.supportChances += p.support?.chances ?? 0
@@ -145,17 +154,14 @@ function addGame(
     bids.push(...numberedBids(p))
   }
   // Une donne gagnée : un contrat tenu par son camp, ou un contrat chuté par l'adversaire.
-  const partners = [...new Set(teamOf(a, team))].map((j) => a.players[j]).filter(Boolean)
-  line.dealsWon += partners.reduce((s, p) => s + p.made, 0)
-  line.dealsWon += [...new Set(against)].reduce((s, j) => s + (a.players[j]?.downs ?? 0), 0)
+  line.dealsWon += Object.values(partners).reduce((s, p) => s + p.made, 0)
+  line.dealsWon += Object.values(opponents).reduce((s, p) => s + p.downs, 0)
   // Les plis : seulement les parties qui les comptent, toutes à la fois.
   if (a.tricksPlayed !== undefined && own.every((p) => p.tricks !== undefined)) {
     line.tricks += own.reduce((s, p) => s + p.tricks!, 0)
     line.tricksPlayed += a.tricksPlayed
   }
 }
-
-const teamOf = (a: Archive, team: 0 | 1): PlayerId[] => pairsOf(a)[team]
 
 const emptyLine = (): Line => ({
   games: 0,
@@ -246,6 +252,20 @@ export function pairsOf(a: Archive): [Pair, Pair] {
   ]
 }
 
+/**
+ * The condensed archive of the players of each team: what `groupBots` kept team by team,
+ * or the two pairs of the seating for a game it did not have to group.
+ */
+export function teamPlayersOf(
+  a: Archive,
+): [Record<PlayerId, PlayerArchive>, Record<PlayerId, PlayerArchive>] {
+  if (a.teamPlayers) return a.teamPlayers
+  const of = (pair: Pair): Record<PlayerId, PlayerArchive> =>
+    Object.fromEntries(pair.filter((p) => a.players[p]).map((p) => [p, a.players[p]]))
+  const [first, second] = pairsOf(a)
+  return [of(first), of(second)]
+}
+
 export function duoStats(archives: Archive[]): DuoStats[] {
   const out = new Map<string, { d: DuoStats; acc: Acc }>()
 
@@ -256,6 +276,7 @@ export function duoStats(archives: Archive[]): DuoStats[] {
       [pairB, pairA, 1],
     ]
 
+    // Two pairs of bots of one level share a key: their line counts the game on each side.
     for (const [pair, against, team] of sides) {
       const key = pairKey(pair)
       let acc = out.get(key)
@@ -264,7 +285,7 @@ export function duoStats(archives: Archive[]): DuoStats[] {
         out.set(key, acc)
       }
       if (!acc.d.against.some((x) => pairKey(x) === pairKey(against))) acc.d.against.push(against)
-      addGame(acc.d, acc.acc, a, pair, against, team)
+      addGame(acc.d, acc.acc, a, pair, team)
       acc.d.shameStars += teamShameStars(a)[team]
     }
   }
@@ -319,8 +340,10 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
       for (const a of chronological(archives)) {
         const p = a.players[player]
         if (!p) continue
-        const team = teamOfPlayer(player, a.seating)
-        addGame(base, acc, a, [player], teamOf(a, team === 0 ? 1 : 0), team)
+        // A player sits on one side; bots of one level grouped into one player may sit on
+        // both, and the game then counts once on each side, with the figures of its own bots.
+        for (const team of [0, 1] as const)
+          if (pairsOf(a)[team].includes(player)) addGame(base, acc, a, [player], team)
         base.downs += p.downs
         if (p.thinkTime) {
           bidTiming = addTiming(bidTiming, p.thinkTime.bids)
@@ -565,14 +588,15 @@ export function tierGrids(archives: Archive[], kind: 'duo' | 'player'): TierGrid
 
   for (const a of archives) {
     const pairs = pairsOf(a)
-    // Each side's contracts, from the condensed archive.
-    const sides: [string, PlayerId[]][] =
+    // Each side's contracts, from the condensed archive: a duo reads those of its own team,
+    // a player all of his (every bot of his level, for bots grouped into one player).
+    const sides: [string, PlayerArchive[]][] =
       kind === 'duo'
-        ? pairs.map((pair) => [pairKey(pair), [...new Set(pair)]])
-        : [...new Set(a.seating)].map((p) => [p, [p]])
+        ? teamPlayersOf(a).map((team, i) => [pairKey(pairs[i]), Object.values(team)])
+        : Object.entries(a.players).map(([p, v]) => [p, [v]])
     for (const [key, who] of sides) {
       const line = climbOf(key)
-      for (const p of who) for (const d of a.players[p]?.detail ?? []) count(line, tierOfTake(d), d.isMade)
+      for (const p of who) for (const d of p.detail) count(line, tierOfTake(d), d.isMade)
     }
 
     if (!a.dealLog) {
@@ -630,7 +654,16 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
     scoredPoints: a.scoredPoints + b.scoredPoints,
     conceded: a.conceded + b.conceded,
     coinches: a.coinches + b.coinches,
-    coinchesWon: sum(a.coinchesWon, b.coinchesWon),
+    // Every player of an archive has each of these counts, or none has.
+    ...(a.coinchesWon !== undefined || b.coinchesWon !== undefined
+      ? { coinchesWon: sum(a.coinchesWon, b.coinchesWon) }
+      : {}),
+    ...(a.surcoinches !== undefined || b.surcoinches !== undefined
+      ? {
+          surcoinches: sum(a.surcoinches, b.surcoinches),
+          surcoinchesWon: sum(a.surcoinchesWon, b.surcoinchesWon),
+        }
+      : {}),
     belotesDeclared: a.belotesDeclared + b.belotesDeclared,
     belotesForgotten: a.belotesForgotten + b.belotesForgotten,
     shameStars: a.shameStars + b.shameStars,
@@ -684,25 +717,34 @@ function merge(a: PlayerArchive, b: PlayerArchive): PlayerArchive {
 }
 
 /**
- * Les archives vues par les statistiques globales : le soutien de chacun et le minimum de
- * chaque prise calculés (il faut encore savoir quel bot était le partenaire de qui), puis
- * les bots regroupés par niveau.
+ * The archives as the global statistics read them: the support of each player and the
+ * floor of each take computed first (they need to know which bot partnered whom), then the
+ * bots grouped by level. `players` holds every bot of a level under one key, for what is
+ * told player by player; `teamPlayers` groups them within each team, for what is counted
+ * for one side when bots of one level sit on both.
  */
 export function groupBots(archives: Archive[]): Archive[] {
   return archives.map(withDealLog).map((a) => {
     if (!a.seating.some(isBotId)) return a
-    const players: Record<PlayerId, PlayerArchive> = {}
-    for (const [p, v] of Object.entries(a.players)) {
-      const k = playerKey(p)
-      players[k] = players[k] ? merge(players[k], v) : v
+    const grouped = (ids: PlayerId[]): Record<PlayerId, PlayerArchive> => {
+      const out: Record<PlayerId, PlayerArchive> = {}
+      for (const p of ids) {
+        const v = a.players[p]
+        if (!v) continue
+        const k = playerKey(p)
+        out[k] = out[k] ? merge(out[k], v) : v
+      }
+      return out
     }
+    const [first, second] = pairsOf(a)
     return {
       ...a,
       teamShameStars: teamShameStars(a),
       rawSeating: a.seating,
       seating: a.seating.map(playerKey) as unknown as Seating,
       bots: [...new Set((a.bots ?? []).map(playerKey))],
-      players,
+      players: grouped(Object.keys(a.players)),
+      teamPlayers: [grouped(first), grouped(second)],
     }
   })
 }
