@@ -115,7 +115,8 @@ const share = (v: number): string =>
               v-for="s in r.shares"
               :key="s.q"
               class="py-2 pl-2 text-right"
-              :class="s.share === 0 ? 'text-dusk' : 'text-mist'"
+              :class="s.share === 0 ? 'text-dusk' : 'font-semibold'"
+              :style="s.share === 0 ? undefined : { color: QUALITY_COLOR[s.q] }"
             >
               {{ share(s.share) }}
             </td>
