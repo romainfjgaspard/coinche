@@ -5,8 +5,8 @@
  * everything. When the archive learns to count something new (the tricks, the deal
  * summary, the desperate coinches, the tens taken under a finesse…), this script rebuilds
  * every archive with the code of the app, so that the older games benefit too. What does
- * not come from the journal is kept as it is: seating, bots, target, blitz, evening, end
- * date.
+ * not come from the journal is kept as it is: seating, bots, target, blitz, evening, and
+ * the time the archive was first written.
  *
  * By default **nothing is written**: the script shows what would change, archive by
  * archive. An archive whose score, winner or number of deals the journal does not give
@@ -26,7 +26,7 @@ import { writeFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
 import { initializeApp } from 'firebase-admin/app'
 import { type Firestore, type QuerySnapshot, getFirestore } from 'firebase-admin/firestore'
-import { type Archive, buildArchive } from '../src/game/archive'
+import { type Archive, buildArchive, endOf } from '../src/game/archive'
 import type { Card } from '../src/game/cards'
 import type { GameEvent } from '../src/game/events'
 import { withoutUndone } from '../src/game/replay'
@@ -180,7 +180,7 @@ describe('recalcul des archives', () => {
           doc.deals !== old.deals
         const lines = changes(old, doc)
         console.log(
-          `${old.code} (${new Date(old.finishedAt).toLocaleDateString('fr-FR')}) : ${mismatch ? '⚠ LAISSÉE DE CÔTÉ' : lines.length ? `${lines.length} changement(s)` : 'inchangée'}`,
+          `${old.code} (${new Date(endOf(old)).toLocaleDateString('fr-FR')}) : ${mismatch ? '⚠ LAISSÉE DE CÔTÉ' : lines.length ? `${lines.length} changement(s)` : 'inchangée'}`,
         )
         if (mismatch) {
           console.log(

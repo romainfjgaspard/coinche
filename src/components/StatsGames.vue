@@ -6,7 +6,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import StatsTitle from './StatsTitle.vue'
-import type { Archive } from '../game/archive'
+import { type Archive, endOf } from '../game/archive'
 import { evenings } from '../game/statsGlobal'
 import { durations, playingTime } from '../game/statsDealLog'
 import { duration } from '../game/display'
@@ -51,12 +51,12 @@ const tiles = computed(() => {
     {
       what: 'La plus longue',
       value: minutes(d.longest!.ms),
-      sub: dayOf(d.longest!.archive.finishedAt),
+      sub: dayOf(endOf(d.longest!.archive)),
     },
     {
       what: 'La plus courte',
       value: minutes(d.shortest!.ms),
-      sub: dayOf(d.shortest!.archive.finishedAt),
+      sub: dayOf(endOf(d.shortest!.archive)),
     },
   ]
 })
@@ -174,7 +174,7 @@ const teams = (p: UnfinishedGame): string =>
           class="flex w-full cursor-pointer items-center gap-3 rounded-md py-1 pl-3 text-left text-[14px] transition hover:bg-white/5 lg:text-[12px]"
           @click="emit('open', a.code)"
         >
-          <span class="w-12 shrink-0 text-sage">{{ hourOf(a.finishedAt) }}</span>
+          <span class="w-12 shrink-0 text-sage">{{ hourOf(endOf(a)) }}</span>
           <!-- Two lines on a phone rather than a cut that would hide the second duo. -->
           <span class="min-w-0 grow leading-snug lg:truncate">
             <span class="font-semibold" :style="{ color: a.winner === 0 ? WON : LOST }">{{

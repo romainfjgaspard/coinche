@@ -9,6 +9,7 @@
  * place, so that nothing jumps when the journal arrives; a refused or failed reading says so.
  */
 import { computed } from 'vue'
+import { endOf } from '../game/archive'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
 import { useSession } from '../stores/session'
@@ -37,7 +38,7 @@ const SUB_TABS = [
 /** The archive, when the list is loaded: it names the game before its journal arrives. */
 const archive = computed(() => session.archives.find((a) => a.code === props.code) ?? null)
 const when = computed(() => {
-  const at = archive.value?.finishedAt
+  const at = archive.value ? endOf(archive.value) : 0
   if (!at) return ''
   const day = new Date(at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
   const hour = new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })

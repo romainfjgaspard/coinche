@@ -84,7 +84,10 @@ import { copyDecor } from '../firebase/decor'
 import type { JudgedCard } from '../game/cardAnalysis'
 
 const STORE_KEY = 'coinche.session'
-/** Le dernier pli posé, le décompte suit en une seconde au plus : au-delà, il s'est perdu. */
+/**
+ * Once the last trick is laid, the count and the end of the game follow within a second:
+ * past this delay, the phone that was closing the deal is taken for lost.
+ */
 const UNDECIDED_DEAL_MS = 4000
 /** How long the client that ended a game has to write its archive before others step in. */
 const UNARCHIVED_GAME_MS = 8000
@@ -159,6 +162,12 @@ export const useSession = defineStore('session', () => {
   const playerId = ref<PlayerId | null>(saved.playerId)
   const code = ref<string | null>(saved.code)
   const game = ref<GameDoc | null>(null)
+  /**
+   * The game the document in `game` belongs to. Not always `code`: on moving to another
+   * game, `code` changes first, and `game` keeps the previous document until the new one is
+   * read.
+   */
+  const loadedCode = ref<string | null>(null)
   // Le code dans l'adresse suit la partie ; hors partie, celui du lien ouvert.
   watch(code, (c) => {
     if (c) linkedCode.value = null
@@ -221,7 +230,10 @@ export const useSession = defineStore('session', () => {
     stopAnalyses = watchAnalyses(gameCode, (m) => (analyses.value = m))
     stopGame = watchGame(
       gameCode,
-      (g) => (game.value = g),
+      (g) => {
+        loadedCode.value = gameCode
+        game.value = g
+      },
       mainClient,
       (reason) => {
         if (code.value !== gameCode) return
@@ -321,26 +333,30 @@ export const useSession = defineStore('session', () => {
     game.value ? playFromEvents(events.value, game.value.dealer, seating.value) : null,
   )
   /**
-   * Une donne jouée jusqu'au bout mais jamais décomptée : le dernier joueur a perdu la
-   * base entre son pli et le décompte. Sans rien faire, la table restait figée sur un
-   * tapis vide. Passé quelques secondes, chaque joueur assis tente de la décompter ; un
-   * seul y parvient (`recoverDeal` ne l'écrit que si le journal n'a pas bougé).
+   * A deal its last player left half closed, the table frozen in « playing »: either the
+   * eight tricks are played and the count never came, or the deal is counted and the phase
+   * never moved, which only happens to the deal that ends the game (below the target, the
+   * count and the next phase go in one write). After a few seconds every seated player
+   * tries to finish the job; `recoverDeal` lets a single one write.
+   *
+   * Both states also exist for an instant in a healthy game, between two writes of the
+   * phone that closes the deal: the timer is cleared as soon as the table moves on. The
+   * game repaired is the one the document belongs to (`loadedCode`).
    */
   let undecidedTimer: ReturnType<typeof setTimeout> | undefined
   watch(
     () =>
       game.value?.phase === 'playing' &&
       seated.value &&
-      play.value &&
-      isDealOver(play.value) &&
-      !currentDeal(events.value).some((e) => e.type === 'deal_done')
-        ? `${code.value}|${game.value.dealNumber}|${events.value.length}`
+      (currentDeal(events.value).some((e) => e.type === 'deal_done') ||
+        (play.value && isDealOver(play.value)))
+        ? `${loadedCode.value}|${game.value.dealNumber}|${events.value.length}`
         : '',
     (key) => {
       clearTimeout(undecidedTimer)
-      if (!key) return
-      const gameCode = code.value!
-      // Un peu d'aléa : les quatre téléphones ne se présentent pas au même instant.
+      const gameCode = loadedCode.value
+      if (!key || !gameCode) return
+      // A little randomness: the four phones do not all show up at the same instant.
       undecidedTimer = setTimeout(
         () => void recoverDeal(gameCode).catch((e) => console.warn('[décompte]', gameCode, e)),
         UNDECIDED_DEAL_MS + Math.random() * 1500,
@@ -353,10 +369,15 @@ export const useSession = defineStore('session', () => {
    * right after the last deal. A few seconds later, every seated player checks and writes
    * it if it is still missing. Each game is checked once per tab, and the timer is not
    * cancelled on leaving: « Rejouer » moves everyone to the next game within seconds.
+   *
+   * The game checked is the one the finished document belongs to, not `code`: while the
+   * table moves to the next game, `code` already names it and the document is still the
+   * finished one. Reading `code` there would mark the next game as checked before it has
+   * begun, and leave nothing to catch its own missing archive.
    */
   const archiveChecked = new Set<string>()
   watch(
-    () => (game.value?.phase === 'finished' && seated.value ? code.value : null),
+    () => (game.value?.phase === 'finished' && seated.value ? loadedCode.value : null),
     (gameCode) => {
       if (!gameCode || archiveChecked.has(gameCode)) return
       archiveChecked.add(gameCode)
@@ -534,6 +555,7 @@ export const useSession = defineStore('session', () => {
   async function peek(gameCode: string): Promise<void> {
     await signIn()
     const snap = await getDoc(gameRef(gameCode))
+    loadedCode.value = snap.exists() ? gameCode : null
     game.value = snap.exists() ? (snap.data() as GameDoc) : null
     if (!snap.exists()) error.value = `Aucune partie au code ${gameCode}`
   }
@@ -989,6 +1011,7 @@ export const useSession = defineStore('session', () => {
     stopGame = stopHand = stopEvents = stopAnalyses = null
     analyses.value = new Map()
     game.value = null
+    loadedCode.value = null
     hand.value = []
     events.value = []
     code.value = null

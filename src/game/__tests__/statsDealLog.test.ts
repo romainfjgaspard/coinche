@@ -132,6 +132,31 @@ describe('les séries', () => {
     const romain = playerStats([won(3, 1), won(1, 0), won(2, 0)]).find((p) => p.player === 'romain')!
     expect(romain).toMatchObject({ streak: -1, bestStreak: 2, worstStreak: 1 })
   })
+
+  it('keeps the order played when an archive was written long after its game', () => {
+    const HOUR = 3_600_000
+    // Lost, won, won, in that order. The archive of the first game was only written the
+    // next day, after the two others: the time it was written says nothing of when it ended.
+    const played = (endedAt: number, finishedAt: number, w: 0 | 1) =>
+      game(SEATING, [], { endedAt, finishedAt, winner: w })
+    const archives = [
+      played(1 * HOUR, 30 * HOUR, 1),
+      played(2 * HOUR, 2 * HOUR, 0),
+      played(3 * HOUR, 3 * HOUR, 0),
+    ]
+    const romain = playerStats(archives).find((p) => p.player === 'romain')!
+    expect(romain).toMatchObject({ streak: 2, bestStreak: 2, worstStreak: 1 })
+  })
+
+  it('falls back on the time the archive was written when the end of the game is unknown', () => {
+    const won = (finishedAt: number, w: 0 | 1, endedAt?: number) =>
+      game(SEATING, [], { finishedAt, winner: w, ...(endedAt === undefined ? {} : { endedAt }) })
+    // An archive from before the end of a game was kept, between two that have it.
+    const romain = playerStats([won(50, 0, 30), won(20, 1), won(11, 0, 10)]).find(
+      (p) => p.player === 'romain',
+    )!
+    expect(romain).toMatchObject({ streak: 1, bestStreak: 1, worstStreak: 1 })
+  })
 })
 
 describe('le temps de jeu', () => {

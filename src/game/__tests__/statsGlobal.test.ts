@@ -528,6 +528,22 @@ describe('bots regroupés, soirées, enchères et temps', () => {
     expect(s[1].victories[0]).toMatchObject({ won: 2 })
   })
 
+  it('dates an evening and orders its games by the end of each game, not by its archive', async () => {
+    const { evenings } = await import('../statsGlobal')
+    const x = (code: string, evening: string, endedAt: number, finishedAt: number) => ({
+      ...game({ code, seating: A, scores: [1000, 0] }),
+      evening,
+      endedAt,
+      finishedAt,
+    })
+    // P1 was archived long after the evening, later than the whole evening Q.
+    const s = evenings([x('P1', 'P1', 10, 500), x('P2', 'P1', 20, 21), x('Q1', 'Q1', 100, 101)])
+    expect(s.map((v) => v.key)).toEqual(['Q1', 'P1'])
+    expect(s[1]).toMatchObject({ start: 10, end: 20 })
+    expect(s[1].games.map((p) => p.code)).toEqual(['P1', 'P2'])
+    expect(globalSummary([x('P1', 'P1', 10, 500), x('P2', 'P1', 20, 21)]).since).toBe(10)
+  })
+
   it("additionne écarts et temps d'une partie à l'autre", async () => {
     const { globalGaps, globalTimes, globalCalls } = await import('../statsGlobal')
     const arch = [
@@ -808,13 +824,14 @@ describe('the panache, at the opening and in support', () => {
       { romain: 100, benel: 170, viv: 110, roux: 110 },
       true,
     )
-    a.finishedAt = 42
+    a.endedAt = 42
+    a.finishedAt = 9000
     // Benel's 170, made too, is in support: the century goes to Romain's 160 at the opening.
     expect(takeOfTheCentury(groupBots([a]))).toEqual({
       player: 'romain',
       value: 160,
       strength: 10,
-      finishedAt: 42,
+      endedAt: 42,
     })
     expect(takeOfTheCentury([{ ...a, dealLog: undefined }])).toBeNull()
   })
