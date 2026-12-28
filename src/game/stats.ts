@@ -168,14 +168,29 @@ export interface ThinkTime {
 const emptyTiming = (): Timing => ({ total: 0, n: 0, max: 0 })
 
 /**
- * Temps de réflexion par joueur, pour annoncer et pour jouer une carte. Seuls
- * comptent les temps réellement mesurés (`thinkMs`, depuis le 24/09/2026) : un écart
- * entre deux événements mêlerait l'attente de l'affichage du pli, ou le réseau.
- * La coinche, prise hors tour, n'en a pas.
+ * The journal without the passes that answer a coinche. A coinche closes the bidding: the
+ * taker and his partner then each let it play (a pass) or surcoinche. That pass is no turn
+ * to speak in an open bidding, so it counts neither among a player's passes nor among his
+ * thinking times to bid.
+ */
+export function withoutCoincheAnswers(events: GameEvent[]): GameEvent[] {
+  let coinched = false
+  return events.filter((e) => {
+    if (e.type === 'deal_started') coinched = false
+    else if (e.type === 'coinche') coinched = true
+    return !(coinched && e.type === 'bid' && e.entry.kind === 'pass')
+  })
+}
+
+/**
+ * Thinking time of each player, to bid and to play a card. Only the times really measured
+ * count (`thinkMs`, kept since 24/09/2026): the gap between two events would mix in the
+ * wait for the trick to show, or the network. A coinche, taken out of turn, has none, and
+ * the pass that lets a coinche play is left out (`withoutCoincheAnswers`).
  */
 export function thinkTimes(events: GameEvent[]): Map<PlayerId, ThinkTime> {
   const out = new Map<PlayerId, ThinkTime>()
-  for (const e of events) {
+  for (const e of withoutCoincheAnswers(events)) {
     if ((e.type !== 'bid' && e.type !== 'card_played') || e.thinkMs === undefined) continue
     let r = out.get(e.player)
     if (!r) {

@@ -1,7 +1,8 @@
 /**
  * Bidding and time statistics, player by player, from the journal of a game:
  *
- * - the spread of his announcements, at every turn to speak (not only the final one);
+ * - the spread of his announcements, at every turn to speak in an open bidding (not only
+ *   the final one; the pass that lets a coinche play is none, `withoutCoincheAnswers`);
  * - the points made minus the announcement, when he took;
  * - his thinking times, one per decision, to draw their distribution.
  *
@@ -12,6 +13,7 @@
 import type { BiddingEntry } from './bidding'
 import type { GameEvent } from './events'
 import { type PlayerId, type Seating, teamOfPlayer } from './players'
+import { withoutCoincheAnswers } from './stats'
 
 /** Les annonces possibles à son tour de parole, dans l'ordre de l'échelle. */
 export const BID_CATEGORIES = [
@@ -60,10 +62,13 @@ export function bidCategory(entry: BiddingEntry): BidCategory | null {
   }
 }
 
-/** Chaque prise de parole de chaque joueur, comptée par catégorie. */
+/**
+ * Each player's turns to speak in an open bidding, counted by category. The pass that lets
+ * a coinche play is not one of them.
+ */
 export function bidDistribution(events: GameEvent[]): Map<PlayerId, BidDistribution> {
   const out = new Map<PlayerId, BidDistribution>()
-  for (const e of events) {
+  for (const e of withoutCoincheAnswers(events)) {
     if (e.type !== 'bid') continue
     const c = bidCategory(e.entry)
     if (!c) continue
@@ -112,10 +117,13 @@ export interface Times {
 }
 export const emptyTimes = (): Times => ({ bids: [], cards: [] })
 
-/** Chaque temps de réflexion mesuré, en secondes : de quoi en tracer la distribution. */
+/**
+ * Each measured thinking time, in seconds: enough to draw their distribution. The pass that
+ * lets a coinche play is no time to bid.
+ */
 export function timesByPlayer(events: GameEvent[]): Map<PlayerId, Times> {
   const out = new Map<PlayerId, Times>()
-  for (const e of events) {
+  for (const e of withoutCoincheAnswers(events)) {
     if ((e.type !== 'bid' && e.type !== 'card_played') || e.thinkMs === undefined) continue
     const t = out.get(e.player) ?? emptyTimes()
     ;(e.type === 'bid' ? t.bids : t.cards).push(Math.round(e.thinkMs / 100) / 10)

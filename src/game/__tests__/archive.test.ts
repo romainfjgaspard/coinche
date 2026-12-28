@@ -171,6 +171,71 @@ describe('le résumé des donnes et les coinches de désespoir', () => {
   })
 })
 
+describe('coinches and surcoinches, each in its own count', () => {
+  const said = (player: string, entry: Record<string, unknown>, thinkMs?: number): GameEvent =>
+    ev('bid', { player, round: 1, entry: { player, ...entry }, ...(thinkMs ? { thinkMs } : {}) })
+  const counted = (n: number, status: string, scores: [number, number]): GameEvent =>
+    ev('deal_done', {
+      dealNumber: n,
+      status,
+      cardPoints: [100, 62],
+      compared: [100, 62],
+      scores,
+      beloteDeclaredBy: null,
+      beloteForgottenBy: null,
+      shameStar: null,
+    })
+  // Romain and Viv against Benel and Roux.
+  const events: GameEvent[] = [
+    ev('game_created', { seating: DEFAULT_SEATING }),
+    // Viv's 90 is coinched by Roux; Viv lets it play, Romain surcoinches; made.
+    ev('deal_started', { dealNumber: 1, dealer: 'benel' }),
+    said('viv', { kind: 'contract', value: 90, suit: 's' }, 2000),
+    ev('coinche', { player: 'roux' }),
+    said('viv', { kind: 'pass' }, 1500),
+    ev('surcoinche', { player: 'romain' }),
+    ev('contract_set', { taker: 'viv', value: 90, trump: 's', multiplier: 4, capot: false, generale: false }),
+    counted(1, 'made', [360, 0]),
+    // Benel's 80 is coinched by Viv; Benel and Roux both let it play; down.
+    ev('deal_started', { dealNumber: 2, dealer: 'roux' }),
+    said('romain', { kind: 'pass' }, 1000),
+    said('benel', { kind: 'contract', value: 80, suit: 'h' }, 3000),
+    ev('coinche', { player: 'viv' }),
+    said('benel', { kind: 'pass' }, 700),
+    said('roux', { kind: 'pass' }, 900),
+    ev('contract_set', {
+      taker: 'benel',
+      value: 80,
+      trump: 'h',
+      multiplier: 2,
+      capot: false,
+      generale: false,
+    }),
+    counted(2, 'down', [320, 0]),
+    ev('game_over', { scores: [680, 0], winner: 0, deals: 2 }),
+  ]
+  const a = buildArchive('SURC', events, DEFAULT_SEATING, {})
+
+  it('gives the coinche to the one who coinched, and nothing to the one who surcoinched', () => {
+    expect(a.players.roux).toMatchObject({ coinches: 1, coinchesWon: 0, surcoinches: 0, surcoinchesWon: 0 })
+    expect(a.players.romain).toMatchObject({ coinches: 0, coinchesWon: 0, surcoinches: 1, surcoinchesWon: 1 })
+    expect(a.players.viv).toMatchObject({ coinches: 1, coinchesWon: 1, surcoinches: 0 })
+  })
+
+  it('keeps out of the calls and of the bidding times the passes that let a coinche play', () => {
+    expect(a.players.viv.calls).toEqual({ '90': 1 })
+    expect(a.players.benel.calls).toEqual({ '80': 1 })
+    expect(a.players.roux.calls).toBeUndefined()
+    expect(a.players.romain.calls).toEqual({ pass: 1 })
+    expect(a.players.viv.times!.bids).toEqual([2])
+    expect(a.players.benel.times!.bids).toEqual([3])
+    expect(a.players.roux.times).toBeUndefined()
+    expect(a.players.viv.thinkTime!.bids).toEqual({ total: 2000, n: 1, max: 2000 })
+    expect(a.players.benel.thinkTime!.bids).toEqual({ total: 3000, n: 1, max: 3000 })
+    expect(a.players.roux.thinkTime).toBeUndefined()
+  })
+})
+
 describe('the finesses of the archive', () => {
   // Benel deals, Romain leads; hearts are trumps. Viv keeps the ace of spades on the first
   // trick and drops it on the second, over the ten of Roux, an opponent.

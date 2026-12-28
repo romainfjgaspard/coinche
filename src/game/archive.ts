@@ -15,7 +15,7 @@ import { handStrength } from './strength'
 import { finesseTallies, finessesOfGame } from './finesses'
 import { type PlayerId, type Seating, partnerOf, teamOfPlayer } from './players'
 import { type ThinkTime, deals, thinkTimes } from './stats'
-import type { Situation } from './statsBids'
+import { type BiddingLine, type Situation, biddingOf } from './statsBids'
 import {
   type Gaps,
   type BidDistribution,
@@ -49,13 +49,20 @@ export interface PlayerArchive {
   downs: number
   scoredPoints: number
   conceded: number
-  /** Coinches et surcoinches posées, hors coinches de désespoir (voir `desperateCoinches`) */
-  coinches: number
   /**
-   * Coinches et surcoinches gagnées : contrat chuté pour qui coinche, tenu pour qui
-   * surcoinche. Absent des archives déposées avant le 24/09/2026.
+   * Coinches laid against an opponents' contract, desperate ones aside (see
+   * `desperateCoinches`). An archive without `surcoinches` adds his surcoinches here and in
+   * `coinchesWon`: the statistics read both from `dealLog` whenever it is there (`withDealLog`).
    */
+  coinches: number
+  /** Coinches won: the contract failed. Absent from the archives laid before 24/09/2026. */
   coinchesWon?: number
+  /**
+   * Surcoinches laid, and those won: the contract was made. Absent from an archive written
+   * when the surcoinches were counted among the coinches, and not rebuilt since.
+   */
+  surcoinches?: number
+  surcoinchesWon?: number
   /**
    * Coinches de désespoir : posées quand le preneur gagnait la partie en faisant son
    * contrat. Elles ne coûtaient rien, on les compte à part. Absent avant le 16/11/2026.
@@ -173,6 +180,13 @@ export interface Archive {
    * tells which team it played for once two bots of each side have become one.
    */
   rawSeating?: Seating
+  /**
+   * The players of each team, **never written**: set at read time by `groupBots`, which
+   * groups the bots of one level within each team here. `players` then holds every bot of
+   * a level under one key, both teams together when such bots sit on both sides: whatever
+   * is counted for one team is read here.
+   */
+  teamPlayers?: [Record<PlayerId, PlayerArchive>, Record<PlayerId, PlayerArchive>]
 }
 
 /**
@@ -183,6 +197,16 @@ export interface Archive {
  */
 export const endOf = (a: Pick<Archive, 'endedAt' | 'finishedAt'>): number => a.endedAt ?? a.finishedAt
 
+/** The coinches and surcoinches of a player as his condensed archive keeps them. */
+export const coinchesOf = (
+  line: BiddingLine,
+): Pick<PlayerArchive, 'coinches' | 'coinchesWon' | 'surcoinches' | 'surcoinchesWon'> => ({
+  coinches: line.coinches,
+  coinchesWon: line.coinchesWon,
+  surcoinches: line.surcoinches,
+  surcoinchesWon: line.surcoinchesWon,
+})
+
 const empty = (): PlayerArchive => ({
   takes: 0,
   made: 0,
@@ -191,6 +215,8 @@ const empty = (): PlayerArchive => ({
   conceded: 0,
   coinches: 0,
   coinchesWon: 0,
+  surcoinches: 0,
+  surcoinchesWon: 0,
   desperateCoinches: 0,
   belotesDeclared: 0,
   belotesForgotten: 0,
@@ -295,17 +321,10 @@ export function buildArchive(
         capot: d.capot,
       })
     }
-    for (const c of d.coinchers) {
-      const isDown = d.status === 'down'
-      const takerTeamIdx = d.taker !== null && teamOfPlayer(c, seating) === teamOfPlayer(d.taker, seating)
-      // Seule la coinche de la défense peut être de désespoir ; la surcoinche répond.
-      if (desperate && !takerTeamIdx) {
-        players[c].desperateCoinches! += 1
-        continue
-      }
-      players[c].coinches += 1
-      if (takerTeamIdx ? !isDown : isDown) players[c].coinchesWon! += 1
-    }
+    // Only the defence's coinche can be a desperate one; a surcoinche answers it.
+    const defends = (p: PlayerId) =>
+      d.taker !== null && teamOfPlayer(p, seating) !== teamOfPlayer(d.taker, seating)
+    for (const c of d.coinchers) if (desperate && defends(c)) players[c].desperateCoinches! += 1
     if (d.beloteDeclaredBy) players[d.beloteDeclaredBy].belotesDeclared += 1
     if (d.beloteForgottenBy) players[d.beloteForgottenBy].belotesForgotten += 1
     // DEC-8 — l'étoile revient à l'équipe : ses deux joueurs la portent (depuis le 20/10/2026).
@@ -315,6 +334,11 @@ export function buildArchive(
       if (players[partner]) players[partner].shameStars += 1
     }
   })
+
+  // Coinches and surcoinches, each in its own count, as the deal summary tells them: the
+  // same reading as the bidding statistics, desperate coinches aside.
+  for (const [p, line] of biddingOf(dealLog, seating))
+    if (players[p]) Object.assign(players[p], coinchesOf(line))
 
   for (const [p, r] of thinkTimes(events)) if (players[p]) players[p].thinkTime = r
   for (const [p, r] of bidDistribution(events)) if (players[p]) players[p].calls = r

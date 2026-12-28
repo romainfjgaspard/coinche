@@ -262,6 +262,65 @@ describe('les mêmes colonnes pour un duo et pour un joueur', () => {
     expect(d).toMatchObject({ coinches: 3, coinchesWon: 2 })
   })
 
+  it('counts in the column the coinches alone: a surcoinche is none', () => {
+    // An archive written when the condensed archive still added the surcoinches to the
+    // coinches: Romain's surcoinche sits in his `coinches`. Its deal summary tells them apart.
+    const mixed = game({
+      code: 'SURC',
+      seating: A,
+      scores: [1010, 0],
+      players: { romain: { coinches: 1, coinchesWon: 1 }, benel: { coinches: 1, coinchesWon: 0 } },
+    })
+    mixed.dealLog = [logged(1, 'viv', 100, 'made', [bid('viv', 100), coinche('benel'), surcoinche('romain')])]
+    const players = playerStats(groupBots([mixed]))
+    expect(players.find((j) => j.player === 'benel')).toMatchObject({ coinches: 1, coinchesWon: 0 })
+    expect(players.find((j) => j.player === 'romain')).toMatchObject({ coinches: 0, coinchesWon: 0 })
+    const duo = duoStats(groupBots([mixed])).find((x) => pairKey(x.pair) === pairKey(['romain', 'viv']))!
+    expect(duo).toMatchObject({ coinches: 0, coinchesWon: 0 })
+  })
+
+  it('leaves the desperate coinches out of the column when it reads the deal summary', () => {
+    const desperate = game({ code: 'DESP', seating: A, scores: [1010, 0] })
+    desperate.dealLog = [
+      { ...logged(1, 'viv', 100, 'made', [bid('viv', 100), coinche('benel')]), desperate: true },
+      logged(2, 'viv', 90, 'down', [bid('viv', 90), coinche('benel')]),
+    ]
+    const benel = playerStats(groupBots([desperate])).find((j) => j.player === 'benel')!
+    expect(benel).toMatchObject({ coinches: 1, coinchesWon: 1 })
+  })
+
+  it('leaves aside, for both terms of the coinches, an archive that does not know the coinches won', () => {
+    const counted = (code: string) =>
+      game({
+        code,
+        seating: A,
+        scores: [1010, 0],
+        players: { benel: { coinches: 2, coinchesWon: 1 } },
+      })
+    // The same games, without the count of the coinches won: neither term may move.
+    const uncounted = (code: string) =>
+      game({ code, seating: A, scores: [1010, 0], players: { benel: { coinches: 2 } } })
+    const all = [counted('C1'), uncounted('U1'), counted('C2'), uncounted('U2')]
+    const benel = playerStats(all).find((j) => j.player === 'benel')!
+    expect(benel).toMatchObject({ games: 4, coinches: 4, coinchesWon: 2 })
+    const duo = duoStats(all).find((x) => pairKey(x.pair) === pairKey(['benel', 'roux']))!
+    expect(duo).toMatchObject({ coinches: 4, coinchesWon: 2 })
+  })
+
+  it('keeps unknown the coinches won of two grouped bots whose archive does not count them', () => {
+    const bots = {
+      ...game({
+        code: 'OLDBOTS',
+        seating: ['romain', 'bot-basic-1', 'viv', 'bot-basic-2'] as Seating,
+        scores: [1010, 0],
+        players: { 'bot-basic-1': { coinches: 2 }, 'bot-basic-2': { coinches: 1 } },
+      }),
+      bots: ['bot-basic-1', 'bot-basic-2'],
+    }
+    const bot = playerStats(groupBots([bots])).find((j) => j.player === 'bot-basic')!
+    expect(bot).toMatchObject({ coinches: 0, coinchesWon: 0 })
+  })
+
   it('compte les plis du joueur, ceux du camp pour un duo, et ignore les archives sans plis', () => {
     const counted = {
       ...game({
@@ -576,6 +635,143 @@ describe('bots regroupés, soirées, enchères et temps', () => {
     expect(globalTimes(arch).get('romain')).toEqual({ bids: [1.2, 4], cards: [3] })
     expect(globalCalls(arch).get('romain')).toEqual({ '90': 3, pass: 1 })
     expect(globalGaps(arch).get('viv')).toBeUndefined()
+  })
+})
+
+describe('bots of one level on both sides', () => {
+  // Romain and a basic bot against two basic bots: grouped, the three bots are « Bot ».
+  const take = (deal: number, value: number, isMade: boolean) => ({
+    deal,
+    value,
+    strength: 10,
+    isMade,
+    capot: false,
+  })
+  const MIXED: Archive = {
+    ...game({
+      code: 'MIXED',
+      seating: ['romain', 'bot-basic-1', 'bot-basic-2', 'bot-basic-3'],
+      scores: [600, 1010],
+      deals: 12,
+      players: {
+        romain: {
+          takes: 3,
+          made: 2,
+          downs: 1,
+          tricks: 20,
+          detail: [take(1, 80, true), take(2, 90, true), take(3, 100, false)],
+        },
+        'bot-basic-2': {
+          takes: 2,
+          made: 1,
+          downs: 1,
+          tricks: 16,
+          detail: [take(4, 110, true), take(5, 120, false)],
+        },
+        'bot-basic-1': {
+          takes: 3,
+          made: 3,
+          tricks: 30,
+          detail: [take(6, 80, true), take(7, 80, true), take(8, 130, true)],
+        },
+        'bot-basic-3': {
+          takes: 4,
+          made: 2,
+          downs: 2,
+          tricks: 30,
+          detail: [take(9, 90, true), take(10, 90, true), take(11, 140, false), take(12, 150, false)],
+        },
+      },
+    }),
+    bots: ['bot-basic-1', 'bot-basic-2', 'bot-basic-3'],
+    tricksPlayed: 96,
+  }
+  const grouped = groupBots([MIXED])
+  const duoOf = (a: string, b: string) => duoStats(grouped).find((d) => pairKey(d.pair) === pairKey([a, b]))!
+  const playerOf = (p: string) => playerStats(grouped).find((j) => j.player === p)!
+
+  it('gives the human the deals won by his own side only', () => {
+    // His side made 2 + 1 contracts, the opponents failed 0 + 2.
+    expect(playerOf('romain')).toMatchObject({ games: 1, won: 0, deals: 12, dealsWon: 5 })
+    expect(playerOf('romain')).toMatchObject({ takes: 3, made: 2, tricks: 20, tricksPlayed: 96 })
+  })
+
+  it('gives each duo the takes, the deals won and the tricks of its own two players', () => {
+    expect(duoOf('romain', 'bot-basic')).toMatchObject({
+      games: 1,
+      won: 0,
+      takes: 5,
+      made: 3,
+      dealsWon: 5,
+      tricks: 36,
+      tricksPlayed: 96,
+    })
+    expect(duoOf('bot-basic', 'bot-basic')).toMatchObject({
+      games: 1,
+      won: 1,
+      takes: 7,
+      made: 5,
+      dealsWon: 7,
+      tricks: 60,
+      tricksPlayed: 96,
+    })
+  })
+
+  it('counts the game once on each side for « Bot », each with the figures of its own bots', () => {
+    expect(playerOf('bot-basic')).toMatchObject({
+      games: 2,
+      won: 1,
+      deals: 24,
+      dealsWon: 5 + 7,
+      takes: 2 + 7,
+      made: 1 + 5,
+      tricks: 16 + 60,
+      tricksPlayed: 2 * 96,
+    })
+    // What does not depend on the side is counted once: every contract failed by a bot.
+    expect(playerOf('bot-basic').downs).toBe(3)
+  })
+
+  it('counts the game once for « Bot » when its bots sit on one side only', () => {
+    const oneSide = groupBots([
+      {
+        ...game({
+          code: 'ONESIDE',
+          seating: ['romain', 'bot-basic-1', 'viv', 'bot-basic-2'],
+          scores: [600, 1010],
+          deals: 12,
+          players: { 'bot-basic-1': { takes: 3, made: 3 }, 'bot-basic-2': { takes: 4, made: 2, downs: 2 } },
+        }),
+        bots: ['bot-basic-1', 'bot-basic-2'],
+      },
+    ])
+    expect(playerStats(oneSide).find((j) => j.player === 'bot-basic')).toMatchObject({
+      games: 1,
+      won: 1,
+      deals: 12,
+      takes: 7,
+    })
+  })
+
+  it('ranks in the grid of a duo the contracts of its own two players', () => {
+    const { climb } = tierGrids(grouped, 'duo')
+    expect(tiersOf(climb.get(pairKey(['romain', 'bot-basic']))!)).toEqual({
+      '80': [1, 0],
+      '90': [1, 0],
+      '100': [0, 1],
+      '110': [1, 0],
+      '120': [0, 1],
+    })
+    expect(tiersOf(climb.get(pairKey(['bot-basic', 'bot-basic']))!)).toEqual({
+      '80': [2, 0],
+      '90': [2, 0],
+      '130': [1, 0],
+      '140': [0, 1],
+      '150': [0, 1],
+    })
+    // As a player, « Bot » keeps the contracts of every bot of its level.
+    const bot = tierGrids(grouped, 'player').climb.get('bot-basic')!
+    expect(bot.wins.reduce((s, n) => s + n, 0) + bot.losses.reduce((s, n) => s + n, 0)).toBe(9)
   })
 })
 

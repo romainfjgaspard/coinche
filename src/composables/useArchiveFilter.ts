@@ -1,70 +1,61 @@
 /**
- * Les parties retenues par les statistiques globales, selon des interrupteurs
- * indépendants : les parties avec bot, les parties sans bot (par défaut, sans bot
- * seulement) ; l'objectif de la partie (500, 1000…, 1000 seul par défaut) ; normale ou
- * blitz (normale seule par défaut). Par défaut, on compare donc des parties comparables.
+ * The games the global statistics keep, from independent switches: the games with a bot,
+ * the games without (by default, without bot only); the target of the game (500, 1000…,
+ * the classic 1000 alone by default, every target played when the selection has no game
+ * in 1000); normal or blitz (normal alone by default). By default, comparable games.
  *
- * L'état est partagé (niveau module) : téléphone et PC, onglet et sous-onglets
- * voient le même choix. Les bots d'un même niveau y sont regroupés.
+ * The state is shared (module level): phone and PC, tab and sub-tabs see the same choice.
+ * The rules of the filter are pure (`game/archiveFilter.ts`); the bots of one level are
+ * grouped in the archives handed out.
  */
 import { computed, ref } from 'vue'
 import type { Archive } from '../game/archive'
+import {
+  type FilterChoice,
+  type Filtered,
+  type PlayerScope,
+  hasBot,
+  inScope,
+  isCore,
+  keeps,
+  shownTargetsOf,
+  targetCounts,
+} from '../game/archiveFilter'
 import { groupBots } from '../game/statsGlobal'
-import { PLAYER_IDS, type PlayerId, onlyHumansAmong } from '../game/players'
 import { type UnfinishedGame, readUnfinishedGames } from '../firebase/game'
 import { useSession } from '../stores/session'
 
 const withBots = ref(false)
 const withoutBots = ref(true)
 const rawUnfinished = ref<UnfinishedGame[] | null>(null)
-/** Les objectifs retenus : la partie classique en 1000 par défaut. */
-const shownTargets = ref<number[]>([1000])
+/** The targets ticked by hand: null as long as no chip was touched, the default then applies. */
+const chosenTargets = ref<number[] | null>(null)
 const withNormal = ref(true)
 const withBlitz = ref(false)
-/**
- * Whose games count: the core team by default (the four original players, so a game with
- * anyone else at the table is left out), or every player.
- */
-export type PlayerScope = 'core' | 'all'
 const playerScope = ref<PlayerScope>('core')
-
-interface Filtered {
-  seating?: readonly PlayerId[] | null
-  players?: readonly PlayerId[] | Record<PlayerId, unknown>
-  bots?: string[]
-  target?: number
-  blitz?: boolean
-}
-const hasBot = (a: Filtered): boolean => (a.bots ?? []).length > 0
-const targetOf = (a: Filtered): number => a.target ?? 1000
-/** The seats of a game: its seating, or for an unfinished game without one, its players. */
-const seatsOf = (a: Filtered): readonly PlayerId[] =>
-  a.seating ?? (Array.isArray(a.players) ? a.players : Object.keys(a.players ?? {}))
-export const isCore = (a: Filtered): boolean => onlyHumansAmong(seatsOf(a), PLAYER_IDS)
 
 export function useArchiveFilter() {
   const session = useSession()
-  const inScope = (a: Filtered): boolean => playerScope.value === 'all' || isCore(a)
   /** The games of the chosen players: the other chips count among them. */
-  const scoped = computed(() => session.archives.filter(inScope))
-  const kept = (a: Filtered): boolean =>
-    inScope(a) &&
-    (hasBot(a) ? withBots.value : withoutBots.value) &&
-    // Un seul objectif joué : pas de puce pour le choisir, donc pas de filtre.
-    (targets.value.length <= 1 || shownTargets.value.includes(targetOf(a))) &&
-    (a.blitz ? withBlitz.value : withNormal.value)
-  /** Les objectifs joués, et combien de parties pour chacun : une puce par objectif. */
-  const targets = computed(() => {
-    const counts = new Map<number, number>()
-    for (const a of scoped.value) counts.set(targetOf(a), (counts.get(targetOf(a)) ?? 0) + 1)
-    return [...counts].sort(([a], [b]) => a - b).map(([target, count]) => ({ target, count }))
-  })
+  const scoped = computed(() => session.archives.filter((a) => inScope(a, playerScope.value)))
+  /** The targets played, and how many games for each: one chip per target. */
+  const targets = computed(() => targetCounts(scoped.value))
+  const played = computed(() => targets.value.map((t) => t.target))
+  const shownTargets = computed(() => shownTargetsOf(played.value, chosenTargets.value))
+  const choice = computed<FilterChoice>(() => ({
+    scope: playerScope.value,
+    withBots: withBots.value,
+    withoutBots: withoutBots.value,
+    targets: chosenTargets.value,
+    withNormal: withNormal.value,
+    withBlitz: withBlitz.value,
+  }))
+  const kept = (a: Filtered): boolean => keeps(a, choice.value, played.value)
   const countBlitz = computed(() => scoped.value.filter((a) => a.blitz).length)
   const countNormal = computed(() => scoped.value.length - countBlitz.value)
   function toggleTarget(target: number): void {
-    shownTargets.value = shownTargets.value.includes(target)
-      ? shownTargets.value.filter((t) => t !== target)
-      : [...shownTargets.value, target]
+    const shown = shownTargets.value
+    chosenTargets.value = shown.includes(target) ? shown.filter((t) => t !== target) : [...shown, target]
   }
   const archives = computed<Archive[]>(() => groupBots(session.archives.filter(kept)))
   const countCore = computed(() => session.archives.filter(isCore).length)

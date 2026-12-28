@@ -41,10 +41,11 @@ const TABLE_CALCUL = [
   'Donnes gagnées : son contrat tenu, ou celui de l’adversaire chuté. Prises et réussies : ses contrats.',
   'Bilan : valeur des contrats réussis moins celle des contrats chutés (offerte à la défense), divisée par les donnes jouées.',
   'Enchère moyenne : sur les contrats chiffrés pris (capots et générales à part).',
-  'Coinches gagnées / tentées : sans les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
+  'Coinches gagnées / tentées : les coinches posées sur un contrat adverse, gagnées quand il chute. Les surcoinches n’y sont pas (elles ont leur colonne dans l’onglet Enchères), ni les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
   'Étoiles (★) : capots faits sans les avoir annoncés. Une étoile va aux deux joueurs de l’équipe : un joueur compte les siennes, un duo une seule par capot de l’équipe.',
   'Plis par donne : plis ramassés, ramenés à une donne de 8 plis (2 en moyenne pour un joueur, 4 pour un duo).',
-  'Soutien : sur les donnes où son partenaire avait annoncé une couleur avant qu’il parle, la part de celles où il a annoncé cette même couleur à son tour (une couleur qu’il avait ouverte lui-même ne compte pas).',
+  'Soutien : sur les donnes où son partenaire avait annoncé une couleur avant qu’il parle, la part de celles où il a annoncé cette même couleur à son tour (une couleur qu’il avait ouverte lui-même ne compte pas). Ce qui se dit après une coinche, laisser jouer ou surcoincher, n’est pas une occasion : plus personne ne peut annoncer.',
+  'Bots : avec la puce « avec bot », tous les bots d’un même niveau font un seul joueur, « Bot » ou « Bot ★ ». Un duo ne compte que ses deux joueurs. Quand « Bot » est dans les deux camps d’une partie, sa ligne de joueur la compte une fois par camp : une gagnée et une perdue, chacune avec les chiffres des bots de ce camp.',
 ]
 
 export const HELP = {
@@ -120,7 +121,7 @@ export const HELP = {
       'À quelle hauteur chacun parle quand il annonce : pas seulement l’annonce finale, toutes les prises de parole.',
     calcul: [
       'Chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier ; une case est la part de ses annonces chiffrées faites à ce palier : la ligne fait 100 %.',
-      'En tête de ligne : PASSE, la part de ses prises de parole où il a passé ; MOY., son annonce moyenne entre 80 et 170.',
+      'En tête de ligne : PASSE, la part de ses prises de parole où il a passé ; MOY., son annonce moyenne entre 80 et 170. « Laisser jouer » après une coinche n’est pas une passe : les enchères sont closes, ce n’est plus un choix d’annonce.',
       'En bout de ligne : COINCHES et SURCOINCHES, gagnées / posées. Une coinche est gagnée quand le contrat chute, une surcoinche quand il tient ; les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas. Elles se lisent dans le résumé des donnes : une partie qui n’en a pas est laissée de côté.',
     ],
     example:
@@ -157,7 +158,7 @@ export const HELP = {
   reflexion: {
     principle: 'Le rythme de chacun : vite ou longtemps, pour annoncer et pour jouer une carte.',
     calcul: [
-      'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus. Chaque décision est rangée dans sa tranche de temps.',
+      'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus, ni « laisser jouer » après une coinche. Chaque décision est rangée dans sa tranche de temps.',
       'Compter le temps passé (à l’ouverture) : une case est la part de tout son temps de réflexion passée dans cette tranche, si bien que quatre réflexions de 30 s pèsent ce qu’elles coûtent. Compter les décisions : une case est la part de ses décisions prises dans ce temps-là. Dans les deux cas, la ligne fait 100 %.',
       'MOY. : le temps moyen d’une décision. Le temps pour annoncer est dans l’onglet Enchères, le temps pour jouer dans l’onglet Jeu.',
     ],
