@@ -271,6 +271,74 @@ describe('journal and analyses: read back once the game is over', () => {
   })
 })
 
+describe('analyses: one per deal and per version of the method', () => {
+  const analysis = (db: Firestore, id: string) => doc(db, 'games', CODE, 'analyses', id)
+  const judged = (version: unknown, extra: Record<string, unknown> = {}) => ({
+    judged: [],
+    version,
+    by: 'romain',
+    at: serverTimestamp(),
+    ...extra,
+  })
+  const curious = () => as('uid-curious')
+  const kept = (id: string, version: number) =>
+    env.withSecurityRulesDisabled((ctx) =>
+      setDoc(analysis(ctx.firestore(), id), { judged: [], version, by: 'roux' }),
+    )
+
+  beforeEach(() => placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] }))
+
+  it('a higher version is written next to the older one, whichever id that one has', async () => {
+    await kept('1', 1)
+    await kept('2-v1', 1)
+    await assertSucceeds(setDoc(analysis(curious(), '1-v2'), judged(2)))
+    await assertSucceeds(setDoc(analysis(curious(), '2-v2'), judged(2)))
+    await assertSucceeds(setDoc(analysis(curious(), '2-v13'), judged(13)))
+    for (const id of ['1', '2-v1']) {
+      const older = await getDoc(analysis(curious(), id))
+      expect(older.data(), id).toMatchObject({ version: 1, by: 'roux' })
+    }
+  })
+
+  it('the same version is written once: under its own id, or under the bare number of the deal', async () => {
+    await assertSucceeds(setDoc(analysis(curious(), '3-v2'), judged(2)))
+    await assertFails(setDoc(analysis(curious(), '3-v2'), judged(2)))
+    await assertFails(setDoc(analysis(as(UID.roux), '3-v2'), judged(2, { by: 'roux' })))
+
+    await kept('4', 1)
+    await assertFails(setDoc(analysis(curious(), '4-v1'), judged(1)))
+    await kept('5-v1', 1)
+    await assertFails(setDoc(analysis(curious(), '5'), judged(1)))
+  })
+
+  it('the version of the document is the one of its id', async () => {
+    await assertFails(setDoc(analysis(curious(), '6-v2'), judged(1)))
+    await assertFails(setDoc(analysis(curious(), '6-v1'), judged(2)))
+    await assertFails(setDoc(analysis(curious(), '6-v1'), judged('1')))
+    await assertSucceeds(setDoc(analysis(curious(), '6-v1'), judged(1)))
+  })
+
+  it('the bare number of the deal is version 1, and no other', async () => {
+    await assertSucceeds(setDoc(analysis(curious(), '7'), judged(1)))
+    await assertFails(setDoc(analysis(curious(), '8'), judged(2)))
+  })
+
+  it('refuses any other id', async () => {
+    for (const id of ['1-v', '1-v0', 'x-v1', '1234-v1', '1-v1-v1', 'v1'])
+      await assertFails(setDoc(analysis(curious(), id), judged(1)))
+    await assertFails(setDoc(analysis(curious(), '1-v0'), judged(0)))
+    await assertFails(setDoc(analysis(curious(), '1-v-1'), judged(-1)))
+    await assertFails(setDoc(analysis(curious(), '1-v01'), judged(1)))
+  })
+
+  it('in a game in progress, only a seated device keeps one, in the name of its seat', async () => {
+    await placeCard(GAME)
+    await assertFails(setDoc(analysis(curious(), '1-v2'), judged(2)))
+    await assertFails(setDoc(analysis(as(UID.viv), '1-v2'), judged(2, { by: 'roux' })))
+    await assertSucceeds(setDoc(analysis(as(UID.roux), '1-v2'), judged(2, { by: 'roux' })))
+  })
+})
+
 describe('analysis summaries: one per finished game, written once', () => {
   const summary = (db: Firestore, id = `${CODE}-v1`) => doc(db, 'analysisSummaries', id)
   const body = (extra: Record<string, unknown> = {}) => ({
@@ -295,6 +363,20 @@ describe('analysis summaries: one per finished game, written once', () => {
     await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
     await assertFails(setDoc(summary(as(UID.viv), `${CODE}-v2`), body()))
     await assertFails(setDoc(summary(as(UID.viv)), body({ extra: true })))
+  })
+
+  it('may keep the figures of each deal, one entry per deal it adds up', async () => {
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    const byDeal = [{ deal: 1, players: { viv: { judged: 1 } } }]
+    await assertFails(setDoc(summary(as(UID.viv)), body({ byDeal: { 1: {} } })))
+    await assertFails(setDoc(summary(as(UID.viv)), body({ byDeal: [] })))
+    await assertSucceeds(setDoc(summary(as(UID.viv)), body({ byDeal })))
+  })
+
+  it('a higher version is written next to the older one', async () => {
+    await placeCard({ ...GAME, phase: 'finished', scores: [1010, 300] })
+    await assertSucceeds(setDoc(summary(as(UID.viv)), body()))
+    await assertSucceeds(setDoc(summary(as(UID.viv), `${CODE}-v2`), body({ version: 2 })))
   })
 })
 

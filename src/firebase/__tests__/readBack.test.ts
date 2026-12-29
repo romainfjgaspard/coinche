@@ -1,21 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { JudgedCard } from '../../game/cardAnalysis'
 import type { GameEvent } from '../../game/events'
 
 const readJournal = vi.fn<() => Promise<GameEvent[]>>()
 const getDoc = vi.fn<() => Promise<{ data: () => unknown }>>()
-const getDocs = vi.fn<() => Promise<{ docs: { id: string; data: () => unknown }[] }>>()
-const saveAnalysis = vi.fn(async () => {})
+const readAnalyses = vi.fn<() => Promise<Map<number, JudgedCard[]>>>()
+const saveAnalysis = vi.fn<(...a: unknown[]) => Promise<JudgedCard[]>>()
 vi.mock('../app', () => ({ mainClient: { app: { name: 'main' } } }))
-vi.mock('../meter', () => ({ getDoc: () => getDoc(), getDocs: () => getDocs() }))
+vi.mock('../meter', () => ({ getDoc: () => getDoc() }))
 vi.mock('../game', () => ({
   gameRef: () => ({}),
   readJournal: () => readJournal(),
   signIn: async () => 'u-reader',
 }))
 vi.mock('../analyses', () => ({
-  ANALYSIS_VERSION: 1,
-  analysesRef: () => ({}),
-  saveAnalysis: (...a: unknown[]) => saveAnalysis(...(a as [])),
+  readAnalyses: () => readAnalyses(),
+  saveAnalysis: (...a: unknown[]) => saveAnalysis(...a),
 }))
 
 const { ReadBackError, keepAnalysis, readGameBack } = await import('../readBack')
@@ -36,17 +36,12 @@ const fresh = (): string => `G${String(++codes).padStart(3, 'A')}`
 beforeEach(() => {
   readJournal.mockReset().mockResolvedValue([ev('deal_started', 1), ev('bid', 2)])
   getDoc.mockReset().mockResolvedValue({ data: () => GAME })
-  getDocs.mockReset().mockResolvedValue({
-    docs: [
-      { id: '2', data: () => ({ judged: [], version: 1 }) },
-      { id: '3', data: () => ({ judged: [], version: 0 }) },
-    ],
-  })
-  saveAnalysis.mockClear()
+  readAnalyses.mockReset().mockResolvedValue(new Map([[2, []]]))
+  saveAnalysis.mockReset().mockResolvedValue([])
 })
 
 describe('a finished game read back', () => {
-  it('brings its journal, its game and the analyses of the current method', async () => {
+  it('brings its journal, its game and the analyses kept', async () => {
     const r = await readGameBack(fresh())
     expect(r.events.map((e) => e.type)).toEqual(['deal_started', 'bid'])
     expect(r.game).toMatchObject({ seating: GAME.seating, target: 1000 })
@@ -71,7 +66,7 @@ describe('a finished game read back', () => {
     await readGameBack(code)
     await readGameBack(code)
     expect(readJournal).toHaveBeenCalledTimes(1)
-    expect(getDocs).toHaveBeenCalledTimes(1)
+    expect(readAnalyses).toHaveBeenCalledTimes(1)
   })
 
   it('says a refusal of the rules, and reads again next time', async () => {
@@ -94,15 +89,25 @@ describe('a finished game read back', () => {
   it('fails on anything else', async () => {
     getDoc.mockResolvedValue({ data: () => undefined })
     await expect(readGameBack(fresh())).rejects.toMatchObject({ kind: 'failed' })
-    getDocs.mockRejectedValue(new Error('quota'))
+    readAnalyses.mockRejectedValue(new Error('quota'))
     await expect(readGameBack(fresh())).rejects.toMatchObject({ kind: 'failed' })
   })
 
-  it('adds an analysis kept since to what the session has read', async () => {
+  it('adds an analysis kept since to what the session has read: the one that is kept', async () => {
     const code = fresh()
     await readGameBack(code)
-    await keepAnalysis(code, 5, [], 'romain')
+    const theirs = [{ card: 'As' } as JudgedCard]
+    saveAnalysis.mockResolvedValue(theirs)
+    await expect(keepAnalysis(code, 5, [], 'romain')).resolves.toBe(theirs)
     expect(saveAnalysis).toHaveBeenCalledWith(code, 5, [], 'romain', { app: { name: 'main' } })
-    expect((await readGameBack(code)).analyses.has(5)).toBe(true)
+    expect((await readGameBack(code)).analyses.get(5)).toBe(theirs)
+  })
+
+  it('does not take an analysis that could not be kept', async () => {
+    const code = fresh()
+    await readGameBack(code)
+    saveAnalysis.mockRejectedValue(new Error('refused'))
+    await expect(keepAnalysis(code, 5, [], 'romain')).rejects.toThrow('refused')
+    expect((await readGameBack(code)).analyses.has(5)).toBe(false)
   })
 })

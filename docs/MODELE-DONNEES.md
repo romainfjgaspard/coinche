@@ -30,15 +30,21 @@ parties/{code}                l'état courant (GameDoc)
                               du siège ; elle s'allège dans la même transaction que la carte posée
   donne/{numero}              { hands, cut, at } : les quatre mains distribuées, scellées
                               jusqu'à la fin de la partie, puis lisibles pour l'analyse
-  analyses/{numero}           { judged, version, by, at } : l'analyse carte par carte d'une
-                              donne, calculée une fois par un joueur, lue par les quatre
-                              (par tout connecté une fois la partie finie)
+  analyses/{donne}-v{version} { judged, version, by, at } : l'analyse carte par carte d'une
+                              donne, une par version de la méthode, calculée une fois, lue par
+                              les quatre (par tout connecté une fois la partie finie). Celles
+                              de la version 1 peuvent être sous le numéro de la donne seul
   decor/current               { ambiance, felt, edge, deck, back, by, at } : le décor de la
                               table, choisi par n'importe quel joueur assis, lu par les
                               joueurs assis ; à part du document de partie (docs/DECOR.md) ;
                               edge et deck facultatifs (sans bord choisi, celui de l'ambiance)
 
 archives/{code}               le condensé de fin de partie, écrit une fois, jamais retouché
+
+analysisSummaries/{code}-v{version}
+                              { code, version, players, deals, byDeal, at } : le bilan des
+                              analyses d'une partie finie, écrit une fois (voir « Le bilan
+                              d'analyse d'une partie »)
 
 tables/{nom}                  { current, updatedAt } : une table nommée (lien fixe « ?table=potes »)
                               et sa partie en cours ; pointée sur chaque nouvelle partie
@@ -161,6 +167,26 @@ Le recalcul du 02/12/2026 (impasses) remplace `finessesWon` par `finessesTenTake
 
 Le recalcul du 28/12/2026 (surcoinches à part, « laisser jouer » hors des prises de parole) montre, par archive : `+ surcoinches` et `+ surcoinchesWon` pour chaque joueur ; `~ coinches` à la baisse pour qui a surcoinché, et `~ coinchesWon` avec lui quand sa surcoinche était gagnée ; `~ calls`, `~ times` et `~ thinkTime` pour qui a laissé jouer une coinche (ses passes et ses temps en moins). Aucun score, vainqueur ni nombre de donnes ne bouge. Essayé sur l'émulateur, 12 parties semées par le code d'avant : 48 lignes `+ surcoinches` et 48 `+ surcoinchesWon`, 9 `~ coinches`, 5 `~ coinchesWon`, 34 de chacune des trois autres ; puis, après écriture, une seconde simulation sans aucun changement. Avant comme après ce recalcul, les tableaux affichent les mêmes coinches, relues dans `dealLog`.
 
+### Le bilan d'analyse d'une partie
+
+Écrit quand toutes les donnes analysables d'une partie finie ont leur analyse (`docs/ANALYSE.md`), un par partie et par version de la méthode : le tableau « Qualité du jeu » lit un document par partie au lieu d'un par donne. Les joueurs y sont sous leur identifiant brut, chaque bot sous le sien.
+
+| Champ | Sens |
+|---|---|
+| `code`, `version` | la partie, et la version de la méthode |
+| `players` | par joueur, sur toute la partie : le nombre de cartes de chaque qualité (`best`, `good`, `inaccuracy`, `mistake`, `blunder`) et `oddsLost`, la somme des chances perdues |
+| `deals` | le nombre de donnes additionnées |
+| `byDeal` | une entrée par donne, `{ deal, players }`. Par joueur, les mêmes comptes, plus ceux du tableau suivant. Facultatif : un bilan écrit par une version plus ancienne du site ne l'a pas |
+
+| Champ de `byDeal[].players` | Sens |
+|---|---|
+| `judged` | les cartes jugées (toutes sauf les forcées) |
+| `atStake` | parmi elles, les cartes à enjeu : leurs options n'ont pas toutes les mêmes chances |
+| `lostAtStake` | les chances perdues sur ces cartes. Égal à `oddsLost` : une carte dont les options se valent ne perd rien |
+| `lostAtRandom` | ce qu'aurait perdu, sur les mêmes décisions, une carte permise tirée au hasard |
+
+Un bilan ne se réécrit jamais : celui qui n'a pas `byDeal` le reste jusqu'à la version suivante de la méthode.
+
 ### Mesurer la base, sans rien y écrire
 
 `npm run measure:prod` (`scripts/prod.measure.ts`) lit toute la base et dit ce que valent les données sur lesquelles reposent les statistiques et l'analyse carte par carte. Il se lance comme le recalcul, depuis Google Cloud Shell ; sur l'émulateur, avec `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche` en plus. **Il ne peut rien écrire en base** : il n'accède à Firestore que par `scripts/firestoreReads.ts`, qui ne fait que lire, et un test (`scripts/__tests__/readOnly.test.ts`) échoue si le nom d'une écriture de `firebase-admin` apparaît dans l'un des deux. Le résultat s'affiche et part dans `prod-measures-<date>.json` (ignoré par git : ce sont de vraies parties), avec les chances de chaque carte jugée, de quoi refaire un autre découpage sans relire la base.
@@ -181,7 +207,7 @@ La marge se compte sur les donnes, pas sur les cartes : toutes les cartes d'une 
 
 **Les parties** : celles restées en phase « jeu » alors que le journal dépasse l'objectif, et celles qui sont finies sans archive. Aucune des deux n'est dans les statistiques. Il suffit qu'un de ses joueurs rouvre la partie, sur un appareil qui y tenait un siège, et la laisse affichée une quinzaine de secondes (voir « Quand le téléphone qui clôt la partie disparaît »).
 
-**Les analyses** : combien d'analyses et de bilans sont gardés pour chaque version, et combien de donnes l'analyse peut juger dans les parties finies, avec le temps d'un recalcul complet à 100 tirages sur un seul appareil.
+**Les analyses** : combien d'analyses et de bilans sont gardés pour chaque version, quels documents d'analyse sont illisibles (identifiant inconnu, version différente de celle de l'identifiant, cartes jugées absentes), et combien de donnes l'analyse peut juger dans les parties finies, avec le temps d'un recalcul complet à 100 tirages sur un seul appareil.
 
 Les **parties non finies** (commencées, jamais terminées) ne sont pas archivées. Les statistiques les listent à part, en lisant seulement leur document de partie.
 

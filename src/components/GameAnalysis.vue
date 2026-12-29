@@ -11,13 +11,14 @@ import CardText from './CardText.vue'
 import { QUALITY_COLOR, QUALITY_SYMBOL } from './qualityMarks'
 import { analyzableDeals } from '../game/review'
 import { nameOf } from '../stores/roster'
+import { notKeptText } from '../composables/useAnalysisSummaries'
 import { useCardAnalysis } from '../composables/useCardAnalysis'
 import { injectGameView } from '../composables/useGameView'
 
 const game = injectGameView()
 /** Only a device that sat at the game may run an analysis and keep it. */
 const canAnalyze = game.analyses.canAnalyze
-const { done, total, launch } = useCardAnalysis()
+const { done, total, error, launch } = useCardAnalysis()
 
 /** Les donnes qui se prêtent à l'analyse : jouées jusqu'au bout, contrat à la couleur ou capot. */
 const deals = computed(() => analyzableDeals(game.events.value, game.seating.value))
@@ -39,8 +40,12 @@ const outcomes = computed<{ number: number; judged: JudgedCard[] }[] | null>(() 
     : null,
 )
 
+/** What the last run could not do: a deal not computed, or an analysis or a summary not kept. */
+const failure = ref<string | null>(null)
+
 async function analyze(): Promise<void> {
   pendingAction.value = true
+  failure.value = null
   const todo = missing.value
   todoCount.value = todo.length
   for (const [i, d] of todo.entries()) {
@@ -48,7 +53,18 @@ async function analyze(): Promise<void> {
     // Un autre joueur a pu la finir entre-temps : on ne la refait pas.
     if (known(d.number)) continue
     const judged = await launch(d, game.seating.value)
-    if (judged) await game.analyses.store(d.number, judged)
+    if (!judged) {
+      if (error.value) failure.value = `Donne ${d.number} : le calcul a échoué.`
+      continue
+    }
+    try {
+      await game.analyses.store(d.number, judged)
+    } catch (e) {
+      // The next deals would be computed for nothing: they would not be kept either.
+      console.warn('[analyses] non gardée', d.number, e)
+      failure.value = notKeptText(e)
+      break
+    }
   }
   pendingAction.value = false
 }
@@ -196,5 +212,6 @@ const nameColor = (p: PlayerId): string =>
         chuter).
       </p>
     </template>
+    <p v-if="failure" class="mt-2 text-[15px] text-[#f0a293] lg:text-sm" role="alert">{{ failure }}</p>
   </section>
 </template>

@@ -921,11 +921,15 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  /** Garde l'analyse d'une donne pour les quatre : personne n'aura à la relancer. */
+  /**
+   * Keeps the analysis of a deal for the four: nobody will have to run it again. It shows
+   * once it is kept; rejects when it could not be.
+   */
   async function storeAnalysis(dealNumber: number, judged: JudgedCard[]): Promise<void> {
-    if (!code.value || !playerId.value) return
-    analyses.value = new Map(analyses.value).set(dealNumber, judged)
-    await saveAnalysis(code.value, dealNumber, judged, playerId.value)
+    const gameCode = code.value
+    if (!gameCode || !playerId.value) return
+    const kept = await saveAnalysis(gameCode, dealNumber, judged, playerId.value)
+    if (code.value === gameCode) analyses.value = new Map(analyses.value).set(dealNumber, kept)
   }
 
   /** Demander à reprendre ma dernière enchère, sur fausse manipulation. */

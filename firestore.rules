@@ -253,18 +253,34 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Card-by-card analyses, one per deal: computed once, read by the four, and by anyone
-      // once the game is finished. A seated player writes one in the name of their seat; once
-      // the game is finished, any signed-in device may write one too (the analysis of all the
-      // games is run from one device). The first one stands; nobody rewrites or deletes it.
-      match /analyses/{number} {
+      // Card-by-card analyses, one per deal and per version of the method: computed once, read
+      // by the four, and by anyone once the game is finished. A seated player writes one in
+      // the name of their seat; once the game is finished, any signed-in device may write one
+      // too (the analysis of all the games is run from one device). The first one stands;
+      // nobody rewrites or deletes it, and a new version is written next to the older one.
+      //
+      // The id is `{deal}-v{version}`. The bare number of the deal is accepted for version 1
+      // alone: it is the only id known to a page of the site left open since that version.
+      // The two ids of version 1 exclude each other.
+      function analysisKept(id) {
+        return exists(/databases/$(database)/documents/games/$(code)/analyses/$(id));
+      }
+      function analysisId(id, version) {
+        return (id.matches('^[0-9]{1,3}-v[1-9][0-9]*$')
+                && id.split('-v')[1] == string(version)
+                && (version != 1 || !analysisKept(id.split('-v')[0])))
+               || (id.matches('^[0-9]{1,3}$')
+                   && version == 1
+                   && !analysisKept(id + '-v1'));
+      }
+      match /analyses/{id} {
         allow read:   if mayReadBack(code);
         allow create: if request.auth != null
-                      && number.matches('^[0-9]{1,3}$')
                       && request.resource.data.keys().hasOnly(['judged', 'version', 'by', 'at'])
                       && request.resource.data.judged is list
                       && request.resource.data.judged.size() <= 32
                       && request.resource.data.version is int
+                      && analysisId(id, request.resource.data.version)
                       && request.resource.data.at == request.time
                       && ((isPlayer(code) && holdsSeat(code, request.resource.data.by))
                           || (game(code).phase == 'finished'
@@ -300,17 +316,21 @@ service cloud.firestore {
     }
 
     // The summary of a fully analysed finished game, read by the global stats: one per game
-    // and method version, written once by any signed-in device, never rewritten.
+    // and method version, written once by any signed-in device, never rewritten. `byDeal` holds
+    // the same figures deal by deal, one entry per deal added up; a summary may lack it.
     match /analysisSummaries/{id} {
       allow read:   if request.auth != null;
       allow create: if request.auth != null
-                    && request.resource.data.keys().hasOnly(['code', 'version', 'players', 'deals', 'at'])
+                    && request.resource.data.keys().hasOnly(['code', 'version', 'players', 'deals', 'byDeal', 'at'])
                     && request.resource.data.code is string
                     && request.resource.data.code.matches('^[A-Z0-9]{2,12}$')
                     && request.resource.data.version is int
                     && id == request.resource.data.code + '-v' + string(request.resource.data.version)
                     && request.resource.data.players is map
                     && request.resource.data.deals is int
+                    && (!('byDeal' in request.resource.data)
+                        || (request.resource.data.byDeal is list
+                            && request.resource.data.byDeal.size() == request.resource.data.deals))
                     && request.resource.data.at == request.time
                     && game(request.resource.data.code).phase == 'finished';
       allow update, delete: if false;

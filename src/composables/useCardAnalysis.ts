@@ -8,12 +8,10 @@
  * stops its analysis when it goes away.
  */
 import { onBeforeUnmount, ref } from 'vue'
+import { SAMPLES, SEED } from '../game/analysisMethod'
 import type { JudgedCard } from '../game/cardAnalysis'
 import type { ReviewedDeal } from '../game/review'
 import type { Seating } from '../game/players'
-
-/** Tirages par carte : assez pour que le jugement ne soit pas du bruit. */
-export const SAMPLES = 40
 
 /** A deal being analysed: its outcome (null when it failed or was cancelled), and how to stop it. */
 export interface DealRun {
@@ -70,7 +68,7 @@ export function analyzeInWorkers(
         }
       }
       f.onerror = () => settle(null)
-      f.postMessage({ ...raw, samples: SAMPLES, seed: 1, only })
+      f.postMessage({ ...raw, samples: SAMPLES, seed: SEED, only })
     }
   })
   return { result, cancel: () => settle(null) }
