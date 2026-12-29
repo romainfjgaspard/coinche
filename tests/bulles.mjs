@@ -19,7 +19,8 @@
  * The same journeys with real clicks, measured by the frontend-interaction-stability skill
  * (sub-tabs, bubbles, sorting the ★ column, unfolding an evening), are in stabilite-stats.json:
  *   node <skill>/scripts/interaction-stability.mjs tests/stabilite-stats.json --out captures/stabilite
- * Its sort steps allow the rows to move (maxShift 1): reordering them is what a sort does.
+ * Its sort steps allow the rows to move (maxShift 1): reordering them is what a sort does; so
+ * do the steps of the settings, which bring other players in.
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'

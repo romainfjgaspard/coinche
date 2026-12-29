@@ -7,10 +7,10 @@
 import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
 import { teamOfPlayer } from '../game/players'
+import { SHADE_HUES } from '../game/gridShade'
 import { nameOf } from '../stores/roster'
-import { balance, biggestDeal, cascade, averageBid, scoredOnFall } from '../game/stats'
+import { balance, biggestDeal, cascade, averageBid } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
-import { FELT, barFill } from './barFill'
 import { biggestDealFact, coinchesFact } from './gameFacts'
 import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
@@ -70,13 +70,7 @@ const curve = computed(() => {
   const x = (i: number): number => 34 + (i / n) * 262
   const y = (v: number): number => 140 - (v / max) * 126
   const them = myTeam.value === 0 ? 1 : 0
-  // The point of the team that scored on a fallen contract is hollow: points won in defence.
-  const seriesOf = (team: 0 | 1) =>
-    points.map((p, i) => ({
-      x: x(i),
-      y: y(p.scores[team]),
-      fell: scoredOnFall(points, i, team),
-    }))
+  const seriesOf = (team: 0 | 1) => points.map((p, i) => ({ x: x(i), y: y(p.scores[team]) }))
   const row = (team: 0 | 1): string =>
     seriesOf(team)
       .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
@@ -265,9 +259,7 @@ const playedTricks = computed(() => {
     <template v-else>
       <section v-if="gameView === 'score'">
         <h2 class="mt-6 text-[15px] font-semibold">Évolution du score</h2>
-        <p class="text-[13px] text-sage">
-          Cumul après chaque donne. Point plein : contrat réussi ; point creux : points gagnés sur une chute
-        </p>
+        <p class="text-[13px] text-sage">Cumul après chaque donne.</p>
         <!-- A single point is not a curve: wait for the first deal -->
         <p v-if="scoreCurve.length < 2" class="mt-2 text-[15px] text-sage">Aucune donne terminée.</p>
         <template v-else>
@@ -324,20 +316,16 @@ const playedTricks = computed(() => {
               :key="`pn${i}`"
               :cx="p.x"
               :cy="p.y"
-              :r="p.fell ? 2.8 : 2.2"
-              :fill="p.fell ? FELT : GOLD"
-              :stroke="p.fell ? GOLD : 'none'"
-              stroke-width="1.4"
+              r="2.2"
+              :fill="GOLD"
             />
             <circle
               v-for="(p, i) in curve.pointsThem"
               :key="`pe${i}`"
               :cx="p.x"
               :cy="p.y"
-              :r="p.fell ? 2.8 : 2.2"
-              :fill="p.fell ? FELT : BLUE"
-              :stroke="p.fell ? BLUE : 'none'"
-              stroke-width="1.4"
+              r="2.2"
+              :fill="BLUE"
             />
             <text
               v-for="l in curve.labels"
@@ -376,9 +364,10 @@ const playedTricks = computed(() => {
       <section v-if="gameView === 'score'">
         <StatsTitle class="mt-6 text-[15px] font-semibold" title="Momentum" help="momentum" />
         <p class="mb-2 text-[13px] text-sage">
-          Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente — vers le haut
-          pour nous, vers le bas pour eux. Barre pleine : contrat réussi ; hachurée : points gagnés sur une
-          chute
+          Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente, vers le haut
+          pour nous, vers le bas pour eux. <b class="font-semibold text-[#7cc4a4]">Verte ✓</b> : contrat
+          réussi ; <b class="font-semibold text-[#f0a293]">rouge ✗</b> : contrat chuté, les points vont à
+          l'autre équipe.
         </p>
         <!-- Each bar carries its points, so that nothing has to be guessed -->
         <div v-if="momentum.barItems.length">
@@ -398,7 +387,7 @@ const playedTricks = computed(() => {
                   :style="{
                     top: `${b.top}px`,
                     height: `${b.height}px`,
-                    ...barFill(b.us ? GOLD : BLUE, b.fell),
+                    background: b.fell ? SHADE_HUES.red : SHADE_HUES.green,
                   }"
                 ></div>
                 <span
@@ -417,6 +406,16 @@ const playedTricks = computed(() => {
               :key="b.deal"
               class="max-w-12 grow text-center text-[12px] tabular-nums text-sage"
               >{{ b.shown ? b.deal : '' }}</span
+            >
+          </div>
+          <!-- The same in signs, so that the colour never carries it alone -->
+          <div class="flex gap-1">
+            <span
+              v-for="b in momentum.barItems"
+              :key="b.deal"
+              class="max-w-12 grow text-center text-[12px] font-bold"
+              :class="b.fell ? 'text-[#f0a293]' : 'text-[#7cc4a4]'"
+              >{{ b.fell ? '✗' : '✓' }}</span
             >
           </div>
           <p class="mt-0.5 text-center text-[11px] text-dusk">donne</p>
@@ -443,10 +442,11 @@ const playedTricks = computed(() => {
             <span
               v-for="(ok, i) in p.outcomes"
               :key="i"
-              class="size-3.5 rounded-[3px] border"
-              :class="ok ? 'border-gold bg-gold' : 'border-gold/45'"
+              class="flex size-4 items-center justify-center rounded-[3px] text-[11px] leading-none font-black text-felt-dark"
+              :style="{ background: ok ? SHADE_HUES.green : SHADE_HUES.red }"
               :title="ok ? 'contrat réussi' : 'contrat chuté'"
-            ></span>
+              >{{ ok ? '✓' : '✗' }}</span
+            >
           </span>
           <span class="w-[72px] text-right text-[14px] tabular-nums text-sage">{{ p.bidEntry ?? '—' }}</span>
           <span class="w-12 text-right text-[15px] font-bold tabular-nums" :style="{ color: p.color }">
@@ -454,8 +454,8 @@ const playedTricks = computed(() => {
           </span>
         </div>
         <p class="mt-2 text-[13px] leading-relaxed text-dusk">
-          Carré plein = contrat réussi, creux = chuté. Le bilan est ce que la prise a rapporté à son camp,
-          moins ce qu'elle a offert en chutant. Pas de pourcentage sur si peu de donnes.
+          ✓ contrat réussi, ✗ contrat chuté. Le bilan est ce que la prise a rapporté à son camp, moins ce
+          qu'elle a offert en chutant. Pas de pourcentage sur si peu de donnes.
         </p>
       </section>
 
@@ -468,14 +468,12 @@ const playedTricks = computed(() => {
         />
         <StatsSituations :players="gamePlayers" :colors="gamePlayerColors" :bidding="gameBidding" phone />
         <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
-        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="bids" />
       </template>
 
       <template v-if="gameView === 'playing'">
         <StatsGameFinesses phone />
-        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="cards" />
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" />
       </template>
-      <StatsDeals v-if="gameView === 'deals'" />
       <section v-if="gameView === 'deals'" class="lg:col-span-2">
         <h2 class="mt-6 mb-2 text-[15px] font-semibold">Ce qui s'est passé</h2>
         <div class="grid grid-cols-2 gap-2.5">
@@ -492,6 +490,7 @@ const playedTricks = computed(() => {
           </div>
         </div>
       </section>
+      <StatsDeals v-if="gameView === 'deals'" class="lg:col-span-2" />
     </template>
   </div>
 </template>

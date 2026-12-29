@@ -1,7 +1,8 @@
 /**
- * Which games the global statistics keep, from independent switches: the games with a bot
- * and those without; the target of the game (500, 1000…); normal or blitz; the core team
- * or every player. By default, comparable games: without bot, the classic 1000, normal.
+ * Which games the global statistics keep, from three settings: who plays (the core team,
+ * guests, bots), the target of the game (500, 1000…), its mode (normal or blitz). Every game
+ * has exactly one value in each setting, and every value is a button turned on or off. By
+ * default, comparable games: the core team, the classic 1000, normal.
  *
  * Pure: the choice is held by `useArchiveFilter`, which applies these functions to the
  * archives and to the unfinished games.
@@ -19,56 +20,88 @@ export interface Filtered {
 }
 
 /**
- * Whose games count: the core team (the four original players, so a game with anyone else
- * at the table is left out), or every player.
+ * Who sat at the table: the four original players alone, at least one guest, or at least one
+ * bot, whoever the humans are.
  */
-export type PlayerScope = 'core' | 'all'
-
-export interface FilterChoice {
-  scope: PlayerScope
-  withBots: boolean
-  withoutBots: boolean
-  /** The targets ticked by hand; null as long as no target chip was touched. */
-  targets: number[] | null
-  withNormal: boolean
-  withBlitz: boolean
-}
-
-export const hasBot = (a: Filtered): boolean => (a.bots ?? []).length > 0
-export const targetOf = (a: Filtered): number => a.target ?? RULES.target
+export type PlayerGroup = 'core' | 'guests' | 'bots'
+export type GameMode = 'normal' | 'blitz'
 
 /** The seats of a game: its seating, or for an unfinished game without one, its players. */
 const seatsOf = (a: Filtered): readonly PlayerId[] =>
   a.seating ?? (Array.isArray(a.players) ? a.players : Object.keys(a.players ?? {}))
 
+/** Whether every human at the table is of the core team, bots aside. */
 export const isCore = (a: Filtered): boolean => onlyHumansAmong(seatsOf(a), PLAYER_IDS)
-export const inScope = (a: Filtered, scope: PlayerScope): boolean => scope === 'all' || isCore(a)
 
-/** How many games were played for each target, in ascending order: one chip per target. */
-export function targetCounts(games: Filtered[]): { target: number; count: number }[] {
-  const counts = new Map<number, number>()
-  for (const a of games) counts.set(targetOf(a), (counts.get(targetOf(a)) ?? 0) + 1)
-  return [...counts].sort(([a], [b]) => a - b).map(([target, count]) => ({ target, count }))
+export const groupOf = (a: Filtered): PlayerGroup => (a.bots?.length ? 'bots' : isCore(a) ? 'core' : 'guests')
+const targetOf = (a: Filtered): number => a.target ?? RULES.target
+const modeOf = (a: Filtered): GameMode => (a.blitz ? 'blitz' : 'normal')
+
+/** A value of a setting, and how many games have it. */
+export interface Offer<T> {
+  value: T
+  count: number
+}
+export interface Offered {
+  groups: Offer<PlayerGroup>[]
+  targets: Offer<number>[]
+  modes: Offer<GameMode>[]
 }
 
-/** The targets played, in ascending order. */
-export const playedTargets = (games: Filtered[]): number[] => targetCounts(games).map((t) => t.target)
+const counted = <T>(values: T[], order: T[]): Offer<T>[] =>
+  order
+    .map((value) => ({ value, count: values.filter((v) => v === value).length }))
+    .filter((o) => o.count > 0)
 
 /**
- * The targets shown: those ticked by hand, and before any chip is touched the classic
- * target alone. When no game of the selection was played for the classic target, that
- * default would show nothing: every target played is then shown.
+ * The buttons of each setting: the values played, over all the games whatever is turned on,
+ * so that a click moves no button.
  */
-export const shownTargetsOf = (played: number[], chosen: number[] | null): number[] =>
-  chosen ?? (played.includes(RULES.target) ? [RULES.target] : played)
+export function offeredBy(games: Filtered[]): Offered {
+  const targets = games.map(targetOf)
+  return {
+    groups: counted(games.map(groupOf), ['core', 'guests', 'bots']),
+    targets: counted(
+      targets,
+      [...new Set(targets)].sort((a, b) => a - b),
+    ),
+    modes: counted(games.map(modeOf), ['normal', 'blitz']),
+  }
+}
+
+/** The values turned on by hand in each setting; null as long as none of its buttons was touched. */
+export interface FilterChoice {
+  groups: PlayerGroup[] | null
+  targets: number[] | null
+  modes: GameMode[] | null
+}
+/** The values kept in each setting; null when it filters nothing, for lack of a second value. */
+export type Selection = FilterChoice
+
+/** The classic value alone, or every value played when it was not: it would show nothing. */
+const byDefault = <T>(played: Offer<T>[], classic: T): T[] =>
+  played.some((o) => o.value === classic) ? [classic] : played.map((o) => o.value)
 
 /**
- * Whether the choice keeps a game. `played` lists the targets played by the chosen players
- * (`playedTargets` of the games in scope): with a single one there is no chip to choose
- * it, so the target does not filter.
+ * What the choice keeps. A setting nobody touched takes its default: the core team, then
+ * 1000 and normal among the games of the chosen players.
  */
-export const keeps = (a: Filtered, choice: FilterChoice, played: number[]): boolean =>
-  inScope(a, choice.scope) &&
-  (hasBot(a) ? choice.withBots : choice.withoutBots) &&
-  (played.length <= 1 || shownTargetsOf(played, choice.targets).includes(targetOf(a))) &&
-  (a.blitz ? choice.withBlitz : choice.withNormal)
+export function selectionOf(games: Filtered[], choice: FilterChoice): Selection {
+  const offered = offeredBy(games)
+  const groups = offered.groups.length > 1 ? (choice.groups ?? byDefault(offered.groups, 'core')) : null
+  const played = offeredBy(games.filter((a) => groups === null || groups.includes(groupOf(a))))
+  return {
+    groups,
+    targets: offered.targets.length > 1 ? (choice.targets ?? byDefault(played.targets, RULES.target)) : null,
+    modes: offered.modes.length > 1 ? (choice.modes ?? byDefault(played.modes, 'normal')) : null,
+  }
+}
+
+const within = <T>(kept: T[] | null, value: T): boolean => kept === null || kept.includes(value)
+
+export const keeps = (a: Filtered, s: Selection): boolean =>
+  within(s.groups, groupOf(a)) && within(s.targets, targetOf(a)) && within(s.modes, modeOf(a))
+
+/** The values kept once a button is clicked. */
+export const toggled = <T>(kept: T[], value: T): T[] =>
+  kept.includes(value) ? kept.filter((v) => v !== value) : [...kept, value]

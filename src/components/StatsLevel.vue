@@ -78,6 +78,10 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
       help="apport"
     />
     <p class="mb-2 text-[13px] leading-relaxed text-sage lg:text-xs">
+      <b class="font-semibold text-mist"
+        >Il mesure des résultats, enchères et jeu ensemble ; «&nbsp;Qualité du jeu&nbsp;» ne juge que les
+        cartes.</b
+      >
       En points par donne pour son équipe, par rapport à un joueur moyen du groupe, partenaires et adversaires
       mis de côté. Le point est l'estimation, écrite au-dessus ; la bande, là où se trouve la vraie valeur
       huit fois sur dix : plus il a joué de donnes, plus elle est étroite.

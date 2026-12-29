@@ -32,9 +32,13 @@ export function untalliedTensNote(n: number): string {
   return `${n} ${n > 1 ? 'parties' : 'partie'} d’avant le 02/12/2026, pas encore ${n > 1 ? 'recalculées, n’ont' : 'recalculée, n’a'} pas le compte des dix piqués : leur part se lit sur les impasses des autres parties.`
 }
 
+/** How to read the bars of the tiers. */
+const TIER_READING =
+  'Lis de gauche à droite : tant que le vert domine, ça passe ; là où le rouge prend le dessus, le palier est trop haut. Une petite barre ne compte que quelques donnes : son pourcentage ne dit pas grand-chose. Toucher ou survoler un palier donne les nombres. La hauteur est une part des siens, jamais un nombre : celui qui a joué dix parties se compare à celui qui en a joué cent.'
+
 /** How to read a distribution grid and its colour switch. */
 const GRID_READING =
-  'Les parts sont arrondies ligne par ligne, pour que la ligne écrite fasse bien 100 % : deux cases de même nombre peuvent s’écrire à un point d’écart, et l’infobulle donne le nombre. Toucher ou survoler une case dit sa part, son nombre et, par palier, la réussite. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : les teintes s’étalent dans chaque colonne, de sa plus petite case (la plus pâle) à sa plus grande (la plus soutenue), ce qui montre qui est au-dessus des autres dans une colonne, même quand elle ne va que de 10 à 30 %.'
+  'Les parts sont arrondies ligne par ligne, pour que la ligne écrite fasse bien 100 % : deux cases de même nombre peuvent s’écrire à un point d’écart, et l’infobulle donne le nombre. Toucher ou survoler une case dit sa part et son nombre. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : les teintes s’étalent dans chaque colonne, de sa plus petite case (la plus pâle) à sa plus grande (la plus soutenue), ce qui montre qui est au-dessus des autres dans une colonne, même quand elle ne va que de 10 à 30 %.'
 
 /** Les colonnes des tableaux des duos et des joueurs, groupe par groupe. */
 const TABLE_CALCUL = [
@@ -43,11 +47,11 @@ const TABLE_CALCUL = [
   'Donnes gagnées : son contrat tenu, ou celui de l’adversaire chuté. Prises et réussies : ses contrats.',
   'Bilan : valeur des contrats réussis moins celle des contrats chutés (offerte à la défense), divisée par les donnes jouées.',
   'Enchère moyenne : sur les contrats chiffrés pris (capots et générales à part).',
-  'Coinches gagnées / tentées : les coinches posées sur un contrat adverse, gagnées quand il chute. Les surcoinches n’y sont pas (elles ont leur colonne dans l’onglet Enchères), ni les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
+  'Coinches gagnées / tentées : les coinches posées sur un contrat adverse, gagnées quand il chute. Les surcoinches n’y sont pas (elles sont dans « Jusqu’où on coinche »), ni les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
   'Étoiles (★) : capots faits sans les avoir annoncés. Une étoile va aux deux joueurs de l’équipe : un joueur compte les siennes, un duo une seule par capot de l’équipe.',
   'Plis par donne : plis ramassés, ramenés à une donne de 8 plis (2 en moyenne pour un joueur, 4 pour un duo).',
   'Soutien : sur les donnes où son partenaire avait annoncé une couleur avant qu’il parle, la part de celles où il a annoncé cette même couleur à son tour (une couleur qu’il avait ouverte lui-même ne compte pas). Ce qui se dit après une coinche, laisser jouer ou surcoincher, n’est pas une occasion : plus personne ne peut annoncer.',
-  'Bots : avec la puce « avec bot », tous les bots d’un même niveau font un seul joueur, « Bot » ou « Bot ★ ». Un duo ne compte que ses deux joueurs. Quand « Bot » est dans les deux camps d’une partie, sa ligne de joueur la compte une fois par camp : une gagnée et une perdue, chacune avec les chiffres des bots de ce camp.',
+  'Bots : quand le réglage « Qui joue » garde les parties à bots, tous les bots d’un même niveau font un seul joueur, « Bot » ou « Bot ★ ». Un duo ne compte que ses deux joueurs. Quand « Bot » est dans les deux camps d’une partie, sa ligne de joueur la compte une fois par camp : une gagnée et une perdue, chacune avec les chiffres des bots de ce camp.',
 ]
 
 export const HELP = {
@@ -63,11 +67,11 @@ export const HELP = {
       'Chaque joueur, toutes ses parties confondues, quel que soit son partenaire. Le classement se fait sur le pourcentage de parties gagnées, puis sur le bilan par donne.',
     calcul: TABLE_CALCUL,
     reading:
-      'Une partie gagnée dépend aussi du partenaire : pour isoler ce que chacun apporte, voir la section suivante. Toucher un en-tête trie le tableau.',
+      'Une partie gagnée dépend aussi du partenaire : pour isoler ce que chacun apporte, voir « Ce que chacun apporte », plus bas. Toucher un en-tête trie le tableau.',
   },
   apport: {
     principle:
-      'Ce que chacun apporte à son équipe, une fois retirés l’effet de ses partenaires et de ses adversaires : jouer souvent avec le plus fort ne gonfle pas les chiffres, jouer souvent contre lui ne les plombe pas.',
+      'Ce que chacun apporte à son équipe, enchères et jeu de la carte ensemble (« Qualité du jeu » ne juge que les cartes), une fois retirés l’effet de ses partenaires et de ses adversaires : jouer souvent avec le plus fort ne gonfle pas les chiffres, jouer souvent contre lui ne les plombe pas.',
     calcul:
       'Pour chaque donne, on prend l’écart de points entre les deux équipes. On suppose que cet écart vaut, en moyenne, l’apport des deux partenaires moins celui des deux adversaires ; le reste est le hasard des cartes. On cherche les apports qui expliquent le mieux toutes les donnes jouées (une régression), en partant de l’idée que chacun est dans la moyenne tant que les donnes ne disent pas le contraire : avec peu de donnes, on reste près de zéro. Le chiffre est en points par donne, par rapport à la moyenne du groupe.',
     example:
@@ -79,42 +83,40 @@ export const HELP = {
     principle:
       'La justesse de chacun aux cartes, sur les parties analysées : chaque carte est jugée avec ce que le joueur savait au moment de la jouer, pas à cartes ouvertes.',
     calcul: `Pour chaque carte jouée, on tire ${SAMPLES} répartitions des cartes cachées compatibles avec ce que le joueur savait (sa main, les cartes tombées, les couleurs où chacun a montré qu’il n’avait plus rien), plus souvent celles qui collent aux enchères, on les résout à cartes ouvertes et on compare les chances que le contrat passe avec chaque carte permise. La carte jouée est meilleure (!), bonne (✓), imprécise (?!), une erreur (?) ou une gaffe (??) selon les chances qu’elle a coûtées à son camp par rapport à la meilleure. Justes : la part des meilleures et des bonnes. Perte : les points de chances perdus par carte, en moyenne. Une carte forcée (la seule permise) ne compte pas.`,
-    reading: `Le bouton analyse, une à une, les parties de la sélection qui ne le sont pas encore (environ ${Math.round((10 * DEAL_SECONDS) / 60)} minutes pour dix donnes). Une partie dont toutes les donnes sont analysées depuis sa propre vue entre seule dans le tableau. Le tableau et le bouton suivent les interrupteurs du haut, comme les autres sections.`,
-  },
-  details: {
-    principle:
-      'Ce qui se compte joueur par joueur, hors du tableau : belotes annoncées, étoiles de la honte et temps de réflexion moyens. Les impasses sont dans l’onglet Jeu, la répartition des temps dans Enchères et Jeu.',
-    calcul:
-      'Belote annoncée : roi et dame d’atout déclarés. Étoile de la honte : un capot fait sans l’avoir annoncé ; elle va aux deux joueurs de l’équipe. Temps pour annoncer, temps pour jouer : la moyenne de ses temps de réflexion, de l’instant où c’est à lui jusqu’à sa décision, pauses exclues.',
+    reading: `Le bouton analyse, une à une, les parties de la sélection qui ne le sont pas encore (environ ${Math.round((10 * DEAL_SECONDS) / 60)} minutes pour dix donnes). Une partie dont toutes les donnes sont analysées depuis sa propre vue entre seule dans le tableau. Le tableau et le bouton suivent les réglages du haut, comme les autres sections.`,
   },
   tiersDuo: {
-    principle: 'Jusqu’où chaque duo ose monter, et avec quel succès, palier par palier.',
+    principle: 'Jusqu’où chaque duo ose monter, et à partir d’où ça chute.',
     calcul: [
-      'Chaque contrat pris par l’un des deux joueurs du duo est rangé à son palier : 80 à 170, capot, générale. Une case est la part de tous les contrats du duo pris à ce palier : la ligne fait 100 %.',
-      'Réussis, chutés : la case garde la même base, tous les contrats du duo. Réussis et chutés font tous, case par case, et la ligne des réussis fait au total son taux de réussite (colonne RÉUSSIS).',
-      'En fin de ligne : ★, les capots faits sans les avoir annoncés (une étoile par capot de l’équipe) ; COINCHÉS, le nombre de ses contrats que l’adversaire a coinchés (hors coinches de désespoir) ; SURCOINCHÉS, le nombre de surcoinches que ses joueurs ont posées en retour. Leurs infobulles disent combien ont été réussis quand même, et combien de surcoinches gagnées.',
-    ],
-    reading: GRID_READING,
-  },
-  tiersPlayer: {
-    principle: 'Jusqu’où chacun ose monter, et avec quel succès, palier par palier.',
-    calcul: [
-      'Chaque contrat pris par le joueur est rangé à son palier : 80 à 170, capot, générale. Une case est la part de tous ses contrats pris à ce palier : la ligne fait 100 %.',
-      'Réussis, chutés : la case garde la même base, tous ses contrats. Réussis et chutés font tous, case par case, et la ligne des réussis fait au total son taux de réussite (colonne RÉUSSIS).',
-      'En fin de ligne : ★, les capots faits sans les avoir annoncés ; COINCHÉS, le nombre de ses contrats que l’adversaire a coinchés (hors coinches de désespoir) ; SURCOINCHÉS, le nombre de surcoinches qu’il a posées en retour d’une coinche. Leurs infobulles disent combien ont été réussis quand même, et combien de surcoinches gagnées.',
+      'Chaque contrat pris par l’un des deux joueurs du duo est rangé à son palier : 80 à 170, capot, générale. La hauteur de la barre est la part de tous les contrats du duo pris à ce palier ; en vert les réussis, en rouge les chutés.',
+      'Sous la barre : la part des contrats de ce palier qui ont été réussis. Rien quand il n’y en a eu aucun.',
+      'PRIS : le nombre de contrats du duo ; RÉUSSIS : la part réussie, tous paliers réunis.',
     ],
     example:
-      'Une case à 20 % sous 110 : un contrat sur cinq de ce joueur était à 110. En réussis, 15 % : trois quarts de ces 110 ont été faits.',
-    reading: GRID_READING,
+      'Sous 110, une barre aux trois quarts verte et « 75 % » : trois contrats à 110 sur quatre ont été faits.',
+    reading: TIER_READING,
+  },
+  tiersPlayer: {
+    principle: 'Jusqu’où chacun prend, et à partir d’où ça chute ; sur demande, jusqu’où il annonce.',
+    calcul: [
+      'Chaque contrat qu’il a pris est rangé à son palier : 80 à 170, capot, générale. La hauteur de la barre est la part de ses contrats pris à ce palier ; en vert les réussis, en rouge les chutés.',
+      '« Avec les annonces » ajoute en gris toutes ses prises de parole chiffrées, pas seulement la dernière : la hauteur devient la part de ses annonces faites à ce palier, et le vert et le rouge, dedans, celles qui sont devenues son contrat.',
+      'Sous la barre : la part des contrats de ce palier qui ont été réussis. Rien quand il n’en a pris aucun.',
+      'PRIS : le nombre de ses contrats ; RÉUSSIS : la part réussie, tous paliers réunis ; ANNONCE MOY. : la moyenne de ses annonces entre 80 et 170 ; PASSE : la part de ses prises de parole où il a passé. « Laisser jouer » après une coinche n’est pas une passe : les enchères sont closes.',
+    ],
+    example:
+      'Sous 120, une barre verte pour un tiers et « 33 % » : un de ses contrats à 120 sur trois a été fait. Avec les annonces, une grande barre grise autour : il annonce souvent 120, il y joue rarement.',
+    reading: TIER_READING,
   },
   tiersCoinche: {
     principle: 'À quelle hauteur on ose coincher l’adversaire, et avec quel succès.',
     calcul: [
-      'Chaque coinche est rangée au palier du contrat adverse qu’elle double : 80 à 170, capot, générale. Une case est la part de toutes les coinches de la ligne (un duo réunit celles de ses deux joueurs) : la ligne fait 100 %.',
-      'Une coinche est gagnée quand le contrat chute. Gagnées et perdues gardent la même base : ensemble, elles font toutes.',
-      'Les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas : elles ne coûtaient rien. Les surcoinches non plus : elles sont en fin de ligne de la grille du dessus.',
+      'Chaque coinche est rangée au palier du contrat adverse qu’elle double : 80 à 170, capot, générale. La hauteur est la part de toutes les coinches de la ligne (un duo réunit celles de ses deux joueurs) ; en vert les gagnées, quand le contrat chute, en rouge les perdues. Dessous, la part gagnée à ce palier.',
+      'POSÉES : le nombre de coinches ; GAGNÉES : la part gagnée, tous paliers réunis. Les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas : elles ne coûtaient rien.',
+      'SURCOINCHES : gagnées / posées, en retour d’une coinche adverse ; une surcoinche est gagnée quand le contrat tient. SE FAIT COINCHER : la part de ses propres contrats que l’adversaire a coinchés ; l’infobulle dit combien ont été réussis quand même.',
+      'Tout se lit dans le résumé des donnes : une partie qui n’en a pas est laissée de côté, et le bloc dit combien.',
     ],
-    reading: GRID_READING,
+    reading: TIER_READING,
   },
   repartition: {
     principle:
@@ -161,16 +163,17 @@ export const HELP = {
     calcul: [
       'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus, ni « laisser jouer » après une coinche. Chaque décision est rangée dans sa tranche de temps.',
       'Compter le temps passé (à l’ouverture) : une case est la part de tout son temps de réflexion passée dans cette tranche, si bien que quatre réflexions de 30 s pèsent ce qu’elles coûtent. Compter les décisions : une case est la part de ses décisions prises dans ce temps-là. Dans les deux cas, la ligne fait 100 %.',
-      'MOY. : le temps moyen d’une décision. Le temps pour annoncer est dans l’onglet Enchères, le temps pour jouer dans l’onglet Jeu.',
+      'MOY. : le temps moyen d’une décision. ',
     ],
     example:
       'Huit décisions : quatre d’une seconde, quatre de 30 s. En décisions, moitié moins de 2 s, moitié entre 20 et 40 s ; en temps passé, 3 % moins de 2 s et 97 % entre 20 et 40 s : c’est là que passe son temps.',
     reading: GRID_READING,
   },
-  tempsDeJeu: {
-    principle: 'Combien de temps dure une partie, et une donne.',
+  partiesEnChiffres: {
+    principle:
+      'Combien de parties finies dans la sélection, et combien de temps durent une partie et une donne.',
     calcul:
-      'De la distribution de la première donne de la partie à sa fin, donne par donne : le temps passé au salon avant la première donne n’y est pas, les enchères de la première donne y sont. Plus de 20 minutes entre deux donnes, c’est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.',
+      'Les durées vont de la distribution de la première donne de la partie à sa fin, donne par donne : le temps passé au salon avant la première donne n’y est pas, les enchères de la première donne y sont. Plus de 20 minutes entre deux donnes, c’est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.',
   },
   soirees: {
     principle: 'Les parties enchaînées le même soir.',
@@ -180,12 +183,12 @@ export const HELP = {
   momentum: {
     principle: 'Qui a pris l’ascendant, et quand.',
     calcul:
-      'Une barre par donne, de la hauteur des points marqués, qui part de la fin de la précédente : vers le haut pour nous, vers le bas pour eux. La dernière barre arrive à l’écart actuel.',
+      'Une barre par donne, de la hauteur des points marqués, qui part de la fin de la précédente : vers le haut pour nous, vers le bas pour eux. La dernière barre arrive à l’écart actuel. Verte, avec ✓ sous son numéro : le contrat est réussi, l’équipe qui a pris marque. Rouge, avec ✗ : il est chuté, l’autre équipe marque.',
   },
   prises: {
     principle: 'Qui a pris, et avec quel succès, dans cette partie.',
     calcul:
-      'Prises, réussies et enchère moyenne de chacun, sur ses contrats chiffrés (capots et générales à part, comme pour son équipe). Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
+      'Un carré par prise, dans l’ordre des donnes : vert ✓, contrat réussi ; rouge ✗, chuté. Enchère moyenne de chacun, sur ses contrats chiffrés (capots et générales à part, comme pour son équipe). Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
   },
   impasses: {
     principle:

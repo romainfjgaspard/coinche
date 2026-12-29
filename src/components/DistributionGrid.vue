@@ -5,26 +5,22 @@
  * is invented between two categories, unlike a smoothed curve.
  *
  * - A fixed bar of switches sits above the grid: what is counted, when the parent offers
- *   two measures (decisions or time spent), the colour scale (the whole table, or each
- *   column making 100 %), and, when the data have an outcome, all / made / failed (gold,
- *   green, red). A cell is always a share of all the row's entries, so that made + failed
- *   make all, cell by cell. Switching changes neither the bar nor the height of the grid.
+ *   two measures (decisions or time spent), and the colour scale (the whole table, or each
+ *   column making 100 %). Switching changes neither the bar nor the height of the grid.
  * - The percentages written are rounded row by row (`src/game/gridShares.ts`): a row adds
- *   up to 100, and made + failed still make all once rounded. The tint follows the exact
- *   share.
+ *   up to 100. The tint follows the exact share.
  * - Summary columns come right after the name, in bold; count columns end the row. A gap
- *   sets both apart from the categories. A grid can reserve the room of count columns it
- *   does not have, so that its categories fall under those of the grid above it.
- * - Hovering a cell (or tapping it, on a phone) opens a tooltip over the grid: its value,
- *   its count and, with an outcome, the success rate of its category.
+ *   sets both apart from the categories.
+ * - Hovering a cell (or tapping it, on a phone) opens a tooltip over the grid: its value and
+ *   its count.
  * - On a phone the grid slides sideways, the name and the summary columns staying fixed on
  *   the left so that they read without sliding.
  *
  * The tint itself is computed in `src/game/gridShade.ts`.
  */
 import { computed, ref } from 'vue'
-import { type ShadeHue, type ShadeScale, intensities, shadeOf } from '../game/gridShade'
-import { rowShares, shareLabel } from '../game/gridShares'
+import { type ShadeScale, intensities, shadeOf } from '../game/gridShade'
+import { largestRemainder, shareLabel } from '../game/gridShares'
 import { useFloatingTip } from '../composables/useFloatingTip'
 import FloatingTip from './FloatingTip.vue'
 import GridSwitch from './GridSwitch.vue'
@@ -44,8 +40,6 @@ export interface GridSeries {
   color?: string
   /** Entries per category; every cell is a share of their sum. */
   counts: number[]
-  /** With an outcome: the won entries per category (made contract, won coinche). */
-  wins?: number[]
   summary?: GridText[]
   trailing?: GridText[]
 }
@@ -53,14 +47,6 @@ export interface GridSeries {
 export interface GridHead {
   label: string
   title?: string
-}
-
-/** The words of the outcome switch: « Contrats : tous | réussis | chutés ». */
-export interface GridOutcome {
-  label: string
-  options: [string, string, string]
-  /** The tooltip line on the success of a category: « Réussis à ce palier » */
-  rate: string
 }
 
 /**
@@ -76,9 +62,8 @@ const props = withDefaults(
   defineProps<{
     series: GridSeries[]
     categories: string[]
-    /** What a cell is a share of, for the tooltip: « de ses contrats » */
+    /** What a cell is a share of, for the tooltip: « de ses annonces chiffrées » */
     share: string
-    outcome?: GridOutcome
     /** The measure switch, when the parent counts in two ways */
     measures?: GridMeasure
     /** How a count reads in the tooltip: « 3 », or « 1 min 30 s » for time spent */
@@ -87,18 +72,11 @@ const props = withDefaults(
     trailingHeads?: GridHead[]
     /** The least width of a category column, when its labels are longer than a bid tier's */
     categoryWidth?: string
-    /**
-     * The count columns to reserve at the end of the row, even empty: a grid laid under
-     * another one with as many keeps its categories aligned with those of the other.
-     */
-    reserveTrailing?: number
     empty?: string
   }>(),
   {
-    outcome: undefined,
     measures: undefined,
     categoryWidth: undefined,
-    reserveTrailing: 0,
     countLabel: (n: number) => String(n),
     summaryHeads: () => [],
     trailingHeads: () => [],
@@ -106,61 +84,42 @@ const props = withDefaults(
   },
 )
 
-type Mode = 'all' | 'wins' | 'losses'
-const MODES: Mode[] = ['all', 'wins', 'losses']
-const HUE: Record<Mode, ShadeHue> = { all: 'gold', wins: 'green', losses: 'red' }
 const SCALES: { id: ShadeScale; label: string }[] = [
   { id: 'table', label: 'à l’échelle du tableau' },
   { id: 'column', label: 'par colonne' },
 ]
-const outcomeOptions = computed(() =>
-  (props.outcome?.options ?? []).map((label, i) => ({ id: MODES[i], label, hue: HUE[MODES[i]] })),
-)
 
 const scale = ref<ShadeScale>('table')
-const mode = ref<Mode>('all')
 const measure = defineModel<string>('measure', { default: '' })
 
 const sum = (l: number[]): number => l.reduce((s, v) => s + v, 0)
-const countsOf = (s: GridSeries, m: Mode): number[] =>
-  m === 'all' || !s.wins ? s.counts : m === 'wins' ? s.wins : s.counts.map((c, i) => c - s.wins![i])
-const rate = (a: number, b: number): number => Math.round((100 * a) / b)
 
 const rows = computed(() => {
-  const m = props.outcome ? mode.value : 'all'
   const percents = props.series.map((s) => {
     const total = sum(s.counts)
-    return countsOf(s, m).map((c) => (total ? (100 * c) / total : 0))
+    return s.counts.map((c) => (total ? (100 * c) / total : 0))
   })
   const levels = intensities(percents, scale.value)
   return props.series.map((s, r) => {
     const total = sum(s.counts)
-    const shown = countsOf(s, m)
-    const shares = rowShares(s.counts, s.wins)
-    const written = m === 'all' || !s.wins ? shares.all : shares[m]
+    const written = largestRemainder(s.counts)
     return {
       ...s,
       cells: percents[r].map((_, i) => {
-        const text = shareLabel(written[i], shown[i])
+        const text = shareLabel(written[i], s.counts[i])
         const tip = [
           `${s.name} · ${props.categories[i]}`,
-          `${text || '0\u00a0%'} ${props.share}${m === 'all' ? '' : `, ${props.outcome!.options[MODES.indexOf(m)]}`} : ${props.countLabel(shown[i])} sur ${props.countLabel(total)}`,
+          `${text || '0\u00a0%'} ${props.share} : ${props.countLabel(s.counts[i])} sur ${props.countLabel(total)}`,
         ]
-        if (props.outcome && s.wins && s.counts[i])
-          tip.push(
-            `${props.outcome.rate} : ${s.wins[i]} sur ${s.counts[i]} (${rate(s.wins[i], s.counts[i])}\u00a0%)`,
-          )
-        return { key: props.categories[i], text, tip, ...shadeOf(levels[r][i], HUE[m]) }
+        return { key: props.categories[i], text, tip, ...shadeOf(levels[r][i]) }
       }),
     }
   })
 })
-/** The count columns at the end of the row: those given, then the empty ones reserved. */
-const trailingSlots = computed(() => Math.max(props.trailingHeads.length, props.reserveTrailing))
 /** The least width of the table: below it, the grid slides sideways. */
 const minWidth = computed(
   () =>
-    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + var(--gap) + ${props.categories.length} * var(--cat) + ${trailingSlots.value ? `var(--gap) + ${trailingSlots.value} * var(--trail)` : '0px'})`,
+    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + var(--gap) + ${props.categories.length} * var(--cat) + ${props.trailingHeads.length ? `var(--gap) + ${props.trailingHeads.length} * var(--trail)` : '0px'})`,
 )
 /** The last column before the categories (the name when there is no summary) carries the gap. */
 const lastSummary = computed(() => props.summaryHeads.length - 1)
@@ -179,7 +138,6 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
     <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 pb-2 text-[12.5px] lg:text-xs">
       <GridSwitch v-if="measures" v-model="measure" :label="measures.label" :options="measures.options" />
       <GridSwitch v-model="scale" label="Couleur" :options="SCALES" />
-      <GridSwitch v-if="outcome" v-model="mode" :label="outcome.label" :options="outcomeOptions" />
     </div>
 
     <div class="-mx-5 overflow-x-auto max-[380px]:-mx-4 lg:mx-0" @scroll.passive="hide">
@@ -196,9 +154,9 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
           />
           <col v-for="c in categories" :key="c" />
           <col
-            v-for="i in trailingSlots"
-            :key="`t${i}`"
-            :style="{ width: i === 1 ? 'calc(var(--trail) + var(--gap))' : 'var(--trail)' }"
+            v-for="(h, i) in trailingHeads"
+            :key="h.label"
+            :style="{ width: i === 0 ? 'calc(var(--trail) + var(--gap))' : 'var(--trail)' }"
           />
         </colgroup>
         <thead>
@@ -221,13 +179,13 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
               {{ c }}
             </th>
             <th
-              v-for="i in trailingSlots"
-              :key="`t${i}`"
+              v-for="(h, i) in trailingHeads"
+              :key="h.label"
               class="px-0.5 pb-1 text-center font-semibold"
-              :style="i === 1 ? GAP_BEFORE : undefined"
-              :title="trailingHeads[i - 1]?.title"
+              :style="i === 0 ? GAP_BEFORE : undefined"
+              :title="h.title"
             >
-              {{ trailingHeads[i - 1]?.label }}
+              {{ h.label }}
             </th>
           </tr>
         </thead>
@@ -292,11 +250,6 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
                 {{ t.text }}
               </div>
             </td>
-            <td
-              v-for="i in trailingSlots - (r.trailing?.length ?? 0)"
-              :key="`e${i}`"
-              :style="!r.trailing?.length && i === 1 ? GAP_BEFORE : undefined"
-            ></td>
           </tr>
         </tbody>
       </table>

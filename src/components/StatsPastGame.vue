@@ -4,9 +4,9 @@
  * Donnes), the same as for the game in progress, read back from its journal and seen from
  * the reader's team when they played it, from the first duo of the seating otherwise.
  *
- * The way back to all the games keeps a fixed place, at the start of the bar above the
- * sub-tabs. While the game is read, the bar, the sub-tabs and the scoreboard keep their
- * place, so that nothing jumps when the journal arrives; a refused or failed reading says so.
+ * The way back to all the games is the tab above it (`StatsScreen.vue`). While the game is
+ * read, its two duos, its date, the sub-tabs and the scoreboard keep their place, so that
+ * nothing jumps when the journal arrives; a refused or failed reading says so.
  */
 import { computed } from 'vue'
 import { endOf } from '../game/archive'
@@ -22,7 +22,6 @@ import StatsGamePc from './StatsGamePc.vue'
 const props = defineProps<{ code: string; large?: boolean }>()
 /** The sub-tab shown, held by the screen: it follows in the address. */
 const view = defineModel<string>('view', { required: true })
-const emit = defineEmits<{ back: [] }>()
 
 const session = useSession()
 const { status, view: game, retry } = useFinishedGame(() => props.code)
@@ -68,26 +67,17 @@ const message = computed(() => MESSAGES[status.value] ?? '')
 
 <template>
   <div>
-    <div class="flex h-9 items-center gap-3" :class="large ? 'mt-5' : 'mt-3'">
-      <button
-        type="button"
-        class="shrink-0 cursor-pointer rounded-lg border border-white/15 px-2.5 py-1.5 font-semibold text-mist transition hover:border-white/35 hover:bg-white/5"
-        :class="large ? 'text-xs' : 'text-[13px]'"
-        data-testid="retour-parties"
-        @click="emit('back')"
-      >
-        ‹ Toutes les parties
-      </button>
-      <span class="ml-auto truncate text-sage" :class="large ? 'text-xs' : 'text-[13px]'">{{ when }}</span>
+    <!-- The two duos and the date, one line each on a phone: their height does not depend on what is known yet -->
+    <div :class="large ? 'mt-5 flex items-baseline gap-4' : 'mt-3'">
+      <p class="h-5 truncate font-semibold" :class="large ? 'text-[13px]' : 'text-[14px]'">
+        <template v-if="teams">
+          <span :class="teams.known ? 'text-gold' : 'text-mist'">{{ teams.us }}</span>
+          <span class="font-normal text-dusk"> contre </span>
+          <span :class="teams.known ? 'text-them' : 'text-mist'">{{ teams.them }}</span>
+        </template>
+      </p>
+      <p class="h-5 truncate text-sage" :class="large ? 'text-xs' : 'text-[13px]'">{{ when }}</p>
     </div>
-    <!-- The two duos, on a line of its own: its height does not depend on what is known yet -->
-    <p class="mt-1 h-5 truncate font-semibold" :class="large ? 'text-[13px]' : 'text-[14px]'">
-      <template v-if="teams">
-        <span :class="teams.known ? 'text-gold' : 'text-mist'">{{ teams.us }}</span>
-        <span class="font-normal text-dusk"> contre </span>
-        <span :class="teams.known ? 'text-them' : 'text-mist'">{{ teams.them }}</span>
-      </template>
-    </p>
 
     <template v-if="large">
       <SubTabs v-model="view" :options="SUB_TABS" class="mt-3 max-w-xl" />

@@ -8,7 +8,7 @@ import { type Archive, type ArchiveDeal, type PlayerArchive, type TakeDetail, en
 import { RULES } from './rules'
 import { type Panache, type TakeStrength, isMeasured, panacheBySituation } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
-import { type Timing, addTiming, average } from './stats'
+import { addTiming } from './stats'
 import { withDealLog } from './statsDealLog'
 import { type BiddingLine, type Situation, addBidding } from './statsBids'
 import {
@@ -296,7 +296,6 @@ export function duoStats(archives: Archive[]): DuoStats[] {
 export interface PlayerStats extends Line {
   player: PlayerId
   downs: number
-  belotesDeclared: number
   belotesForgotten: number
   /** Finesses tried, passed (the ace took its trick) and failed, on every archive */
   finesses: number
@@ -310,9 +309,6 @@ export interface PlayerStats extends Line {
   finessesTenOf: number
   /** At the opening and in support, each against the group in the same situation */
   panache: Record<Situation, Panache>
-  /** Temps de réflexion moyen, en ms : pour annoncer, pour jouer une carte. Null sans mesure. */
-  bidTime: number | null
-  cardTime: number | null
 }
 
 export function playerStats(archives: Archive[]): PlayerStats[] {
@@ -327,7 +323,6 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
         ...emptyLine(),
         player,
         downs: 0,
-        belotesDeclared: 0,
         belotesForgotten: 0,
         finesses: 0,
         finessesPassed: 0,
@@ -335,8 +330,6 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
         finessesTenTaken: 0,
         finessesTenOf: 0,
       }
-      let bidTiming: Timing = { total: 0, n: 0, max: 0 }
-      let cardTiming: Timing = { total: 0, n: 0, max: 0 }
       for (const a of chronological(archives)) {
         const p = a.players[player]
         if (!p) continue
@@ -345,11 +338,6 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
         for (const team of [0, 1] as const)
           if (pairsOf(a)[team].includes(player)) addGame(base, acc, a, [player], team)
         base.downs += p.downs
-        if (p.thinkTime) {
-          bidTiming = addTiming(bidTiming, p.thinkTime.bids)
-          cardTiming = addTiming(cardTiming, p.thinkTime.cards)
-        }
-        base.belotesDeclared += p.belotesDeclared
         base.belotesForgotten += p.belotesForgotten
         base.shameStars += p.shameStars
         base.finesses += p.finesses
@@ -364,8 +352,6 @@ export function playerStats(archives: Archive[]): PlayerStats[] {
       return {
         ...closeLine(base, acc),
         panache: panacheBySituation(player, every),
-        bidTime: average(bidTiming),
-        cardTime: average(cardTiming),
       }
     }),
   )
