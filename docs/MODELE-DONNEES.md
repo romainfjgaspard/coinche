@@ -161,6 +161,28 @@ Le recalcul du 02/12/2026 (impasses) remplace `finessesWon` par `finessesTenTake
 
 Le recalcul du 28/12/2026 (surcoinches à part, « laisser jouer » hors des prises de parole) montre, par archive : `+ surcoinches` et `+ surcoinchesWon` pour chaque joueur ; `~ coinches` à la baisse pour qui a surcoinché, et `~ coinchesWon` avec lui quand sa surcoinche était gagnée ; `~ calls`, `~ times` et `~ thinkTime` pour qui a laissé jouer une coinche (ses passes et ses temps en moins). Aucun score, vainqueur ni nombre de donnes ne bouge. Essayé sur l'émulateur, 12 parties semées par le code d'avant : 48 lignes `+ surcoinches` et 48 `+ surcoinchesWon`, 9 `~ coinches`, 5 `~ coinchesWon`, 34 de chacune des trois autres ; puis, après écriture, une seconde simulation sans aucun changement. Avant comme après ce recalcul, les tableaux affichent les mêmes coinches, relues dans `dealLog`.
 
+### Mesurer la base, sans rien y écrire
+
+`npm run measure:prod` (`scripts/prod.measure.ts`) lit toute la base et dit ce que valent les données sur lesquelles reposent les statistiques et l'analyse carte par carte. Il se lance comme le recalcul, depuis Google Cloud Shell ; sur l'émulateur, avec `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 PROJECT=demo-coinche` en plus. **Il ne peut rien écrire en base** : il n'accède à Firestore que par `scripts/firestoreReads.ts`, qui ne fait que lire, et un test (`scripts/__tests__/readOnly.test.ts`) échoue si le nom d'une écriture de `firebase-admin` apparaît dans l'un des deux. Le résultat s'affiche et part dans `prod-measures-<date>.json` (ignoré par git : ce sont de vraies parties), avec les chances de chaque carte jugée, de quoi refaire un autre découpage sans relire la base.
+
+**La calibration** répond à une question : quand l'analyse annonce 50 % de chances, un contrat sur deux passe-t-il vraiment ? Pour chaque carte jugée d'une donne décomptée, elle compare les chances du contrat après la carte au résultat de la donne (`src/game/calibration.ts`). Un tableau par version de l'analyse, les cartes forcées exclues.
+
+| Colonne | Ce qu'elle dit |
+|---|---|
+| Cartes, donnes | les cartes jugées de la ligne, et les donnes dont elles viennent |
+| Chances affichées | la moyenne des chances du contrat après ces cartes |
+| Contrats passés | la part de ces cartes dont le contrat est passé |
+| Écart | affichées moins passés, en points : négatif, l'analyse est trop pessimiste pour le preneur |
+| Marge | l'intervalle à 95 % autour de l'écart. Un écart plus petit que sa marge peut n'être que du hasard |
+
+La marge se compte sur les donnes, pas sur les cartes : toutes les cartes d'une donne partagent le même résultat, dix cartes d'une même donne ne prouvent pas plus qu'une. Le premier tableau va pli par pli (tous, puis preneur, partenaire, défense) ; le second range les cartes des quatre premiers plis par tranche de chances affichées. Le huitième pli n'y est pas : ses cartes sont toutes forcées. Les donnes où le camp du preneur a **oublié sa belote** sont à part, parce que l'analyse lui compte quand même les 20 points : ses chances y sont trop hautes, de plus en plus au fil des plis. Repère, sur 12 parties semées (124 donnes, dont 40 à belote oubliée) : 15 points de moins que la réalité au premier pli, à 9,3 près, et 3 points au septième.
+
+**Les archives** (`src/game/dataChecks.ts`) : celles écrites plus d'une minute après la fin de leur partie (`finishedAt` moins `endedAt`), donc par un autre téléphone que celui qui l'a finie ; celles à qui il manque un champ que lisent les statistiques, qu'un recalcul complète ; à part, celles qui n'ont ni `surcoinches` ni `dealLog`, dont la colonne des coinches additionne encore les surcoinches sans moyen de les séparer.
+
+**Les parties** : celles restées en phase « jeu » alors que le journal dépasse l'objectif, et celles qui sont finies sans archive. Aucune des deux n'est dans les statistiques. Il suffit qu'un de ses joueurs rouvre la partie, sur un appareil qui y tenait un siège, et la laisse affichée une quinzaine de secondes (voir « Quand le téléphone qui clôt la partie disparaît »).
+
+**Les analyses** : combien d'analyses et de bilans sont gardés pour chaque version, et combien de donnes l'analyse peut juger dans les parties finies, avec le temps d'un recalcul complet à 100 tirages sur un seul appareil.
+
 Les **parties non finies** (commencées, jamais terminées) ne sont pas archivées. Les statistiques les listent à part, en lisant seulement leur document de partie.
 
 ### Quand le téléphone qui clôt la partie disparaît

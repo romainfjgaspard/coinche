@@ -34,10 +34,12 @@ ruff fait les deux métiers ; ici ce sont deux outils :
 | Où | Quoi | Commande |
 |---|---|---|
 | `src/**/__tests__/` | le moteur de règles, les bots, le solveur, les statistiques, quelques composants (happy-dom) et la géométrie de la table ; sans réseau | `npm test` |
+| `scripts/__tests__/` | le script de mesure de la vraie base ne nomme aucune écriture ; sans réseau | `npm test` |
 | `tests/*.test.ts` | contre l'émulateur Firestore : règles de sécurité, parcours complet d'une partie, courses entre joueurs, pause et reprise | `npm run test:rules` (lance l'émulateur, les tests, puis l'arrête) |
 | `tests/*.mjs` | parcours dans de vrais navigateurs (Playwright), avec l'émulateur et `npm run dev:emu` lancés | `npm run test:e2e`, `test:bot`, `test:apercu`, `test:partie` (une partie finie relue par un appareil qui n'y a pas joué) ; `node tests/audit.mjs` |
 | `scripts/tournament.bench.ts` | bots contre bots, chaque donne jouée deux fois, équipes inversées | `npm run tournoi` |
 | `scripts/history.seed.ts` | remplit l'émulateur de parties jouées par des bots | `npm run seed:stats` |
+| `scripts/prod.measure.ts` | mesure la vraie base sans rien y écrire (`docs/MODELE-DONNEES.md`) | `npm run measure:prod` |
 
 Deux tests gardent les bots honnêtes et utiles : `threshold.test.ts` (pas trop de donnes blanches) et `botExpert.test.ts` (le bot ★ joue la même carte quelles que soient les vraies mains des autres).
 

@@ -1,17 +1,18 @@
 /**
- * Configuration Vitest des scripts longs, hors des tests habituels :
+ * Vitest configuration of the long scripts, outside the usual tests:
  *
- * - `npm run seed:stats` : historique fictif, dans l'émulateur, toujours.
- * - `npm run seed:stats:prod` : vraie base, en mode `semis-prod` (le mode `test` forcerait
- *   l'émulateur). Le script exige en plus `SEED_CONFIRM=<identifiant du projet>`.
- * - `npm run tournoi` : bots contre bots, sans Firebase.
- * - `npm run archives:recalcul` : recalcul des archives depuis les journaux (simulation par défaut).
+ * - `npm run seed:stats`: made-up history, always in the emulator.
+ * - `npm run seed:stats:prod`: real database, in `semis-prod` mode (the `test` mode would force
+ *   the emulator). The script also demands `SEED_CONFIRM=<project id>`.
+ * - `npm run tournoi`: bots against bots, without Firebase.
+ * - `npm run archives:recalcul`: rebuilds the archives from the journals (simulation by default).
+ * - `npm run measure:prod`: measures over the whole database, read only.
  */
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig(({ mode }) => ({
   test: {
-    include: ['scripts/**/*.{seed,bench,rebuild}.ts'],
+    include: ['scripts/**/*.{seed,bench,rebuild,measure}.ts'],
     env: mode === 'semis-prod' ? {} : { VITE_USE_EMULATORS: '1' },
   },
 }))
