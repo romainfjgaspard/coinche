@@ -94,12 +94,10 @@ const playerRows = computed(() =>
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="playerRows" kind="player" />
+      <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
       <StatsQuality :archives="archives" />
-      <!-- Out of sight until the block above has its figures: they would push these down -->
-      <div :class="{ invisible: !summaries }">
-        <StatsLevel :archives="archives" />
-        <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
-      </div>
+      <!-- Out of sight until the block above has its figures: they would push it down -->
+      <StatsLevel :archives="archives" :class="{ invisible: !summaries }" />
     </template>
     <div v-else-if="view === 'bidding'" class="mt-4">
       <StatsSituations

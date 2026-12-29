@@ -482,11 +482,12 @@ const gameTimes = game.times
                   <span
                     v-for="(ok, i) in p.outcomes"
                     :key="i"
-                    class="flex size-[17px] items-center justify-center rounded-[3px] text-[11px] leading-none font-black text-felt-dark"
+                    class="size-[17px] rounded-[3px]"
+                    role="img"
                     :style="{ background: ok ? SHADE_HUES.green : SHADE_HUES.red }"
                     :title="ok ? 'contrat réussi' : 'contrat chuté'"
-                    >{{ ok ? '✓' : '✗' }}</span
-                  >
+                    :aria-label="ok ? 'contrat réussi' : 'contrat chuté'"
+                  ></span>
                 </span>
               </td>
               <td class="py-[11px] pr-[18px] text-right text-mist tabular-nums">{{ p.bidEntry }}</td>
@@ -497,8 +498,9 @@ const gameTimes = game.times
           </tbody>
         </table>
         <p class="mt-2.5 text-[11px] leading-normal text-dusk">
-          ✓ contrat réussi, ✗ contrat chuté. Aucun pourcentage : sur deux ou trois prises, un ratio ne dit
-          rien.
+          <b class="font-semibold text-[#7cc4a4]">Vert</b> : contrat réussi ;
+          <b class="font-semibold text-[#f0a293]">rouge</b> : contrat chuté. Aucun pourcentage : sur deux ou
+          trois prises, un ratio ne dit rien.
         </p>
       </section>
     </template>

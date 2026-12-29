@@ -190,7 +190,7 @@ export const HELP = {
   prises: {
     principle: 'Qui a pris, et avec quel succès, dans cette partie.',
     calcul:
-      'Un carré par prise, dans l’ordre des donnes : vert ✓, contrat réussi ; rouge ✗, chuté. Enchère moyenne de chacun, sur ses contrats chiffrés (capots et générales à part, comme pour son équipe). Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
+      'Un carré par prise, dans l’ordre des donnes : vert, contrat réussi ; rouge, chuté. Enchère moyenne de chacun, sur ses contrats chiffrés (capots et générales à part, comme pour son équipe). Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
   },
   impasses: {
     principle:
