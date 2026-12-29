@@ -12,6 +12,7 @@ import { axisScale, positionOn } from '../game/boxes'
 import { levelRange, levels } from '../game/statsDealLog'
 import { useFloatingTip } from '../composables/useFloatingTip'
 import { nameOf } from '../stores/roster'
+import BandMark from './BandMark.vue'
 import FloatingTip from './FloatingTip.vue'
 import StatsTitle from './StatsTitle.vue'
 
@@ -43,17 +44,14 @@ const rows = computed(() =>
   list.value.map((l) => {
     const { low, high } = levelRange(l)
     const name = nameOf(l.player)
-    const point = positionOn(scale.value, l.level)
     return {
       key: l.player,
       name,
       color: l.level >= 0 ? GOOD : BAD,
-      left: at(low),
-      width: `${(positionOn(scale.value, high) - positionOn(scale.value, low)).toFixed(2)}%`,
-      at: at(l.level),
+      low,
+      high,
+      level: l.level,
       value: signed(l.level),
-      /** The value stays inside the plot near its ends. */
-      shift: point < 8 ? '0%' : point > 92 ? '-100%' : '-50%',
       deals: l.deals,
       tip: [
         name,
@@ -105,37 +103,19 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
         :aria-label="r.tip.join('. ')"
       >
         <span class="truncate pr-2 text-[14px] font-semibold lg:text-[13px]">{{ r.name }}</span>
-        <div
-          class="relative h-11 cursor-default"
+        <BandMark
+          :scale="scale"
+          :low="r.low"
+          :high="r.high"
+          :value="r.level"
+          :label="r.value"
+          :color="r.color"
+          :reference="0"
+          :ring="tip?.id === r.key"
           @pointerenter="onHover(r.key, r.tip, $event)"
           @pointerleave="onLeave"
           @click="show(r.key, r.tip, $event)"
-        >
-          <span
-            v-for="t in scale.ticks"
-            :key="t"
-            class="absolute inset-y-0 w-px"
-            :class="t === 0 ? 'bg-white/45' : 'bg-white/6'"
-            :style="{ left: at(t) }"
-          ></span>
-          <span
-            class="absolute top-[20px] h-[18px] min-w-[2px] rounded-[3px] border-[1.5px]"
-            :style="{ left: r.left, width: r.width, borderColor: r.color, background: `${r.color}40` }"
-          ></span>
-          <span
-            class="absolute top-[29px] size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-felt-dark"
-            :style="{ left: r.at, background: r.color }"
-          ></span>
-          <span
-            class="absolute top-0 text-[11px] leading-[14px] font-bold whitespace-nowrap tabular-nums"
-            :style="{ left: r.at, transform: `translateX(${r.shift})`, color: r.color }"
-            >{{ r.value }}</span
-          >
-          <span
-            v-if="tip?.id === r.key"
-            class="pointer-events-none absolute inset-0 rounded-[4px] ring-1 ring-ivory/50"
-          ></span>
-        </div>
+        />
         <span class="text-right text-[14px] tabular-nums text-mist lg:text-[13px]">{{ r.deals }}</span>
       </div>
       <div class="grid grid-cols-[var(--name)_1fr_var(--count)]">

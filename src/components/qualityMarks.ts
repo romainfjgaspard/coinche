@@ -1,4 +1,7 @@
-/** How a card's quality is marked, as on a chess site: its symbol and its colour. */
+/**
+ * How the quality of the cards is written: the symbol and the colour of each quality, as on a
+ * chess site, and the points of odds lost per card.
+ */
 import type { Quality } from '../game/cardAnalysis'
 
 export const QUALITY_SYMBOL: Readonly<Record<Quality, string>> = {
@@ -18,3 +21,6 @@ export const QUALITY_COLOR: Readonly<Record<Quality, string>> = {
   blunder: '#e05a48',
   forced: '#6b7f75',
 }
+
+/** Points of odds lost per card, to one decimal, as written in French. */
+export const lossText = (points: number): string => points.toFixed(1).replace('.', ',')

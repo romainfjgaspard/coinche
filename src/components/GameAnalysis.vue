@@ -1,17 +1,19 @@
 <script setup lang="ts">
 /**
  * The analysis of a whole game, on demand: every deal played goes through the card-by-card
- * analysis, one after the other. It gives how accurately each one played, and the biggest
- * turning points: the cards that cost their side the most.
+ * analysis, one after the other. It gives what each one lost per card at stake and how
+ * accurately they played, and the biggest turning points: the cards that cost their side the
+ * most.
  *
  * It goes on when this screen is left (see `useDealAnalysis`), and shows where it is on return.
  */
 import { computed } from 'vue'
-import type { JudgedCard, Quality } from '../game/cardAnalysis'
+import type { JudgedCard } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
 import CardText from './CardText.vue'
 import { DEAL_SECONDS } from '../game/analysisMethod'
-import { QUALITY_COLOR, QUALITY_SYMBOL } from './qualityMarks'
+import { JUDGED_QUALITIES, measurePlay, tallyDeal } from '../game/playQuality'
+import { QUALITY_COLOR, QUALITY_SYMBOL, lossText } from './qualityMarks'
 import { analyzableDeals } from '../game/review'
 import { nameOf } from '../stores/roster'
 import { notKeptText } from '../composables/useAnalysisSummaries'
@@ -64,24 +66,27 @@ function stopIt(): void {
   if (keeper.value) stop(keeper.value.code)
 }
 
-const ORDER: Quality[] = ['best', 'good', 'inaccuracy', 'mistake', 'blunder']
 const SYMBOL = QUALITY_SYMBOL
 const COLOR = QUALITY_COLOR
 
 const players = computed<PlayerId[]>(() => game.players.value)
+/**
+ * Each player over the game, measured as in the table of all the games: the odds lost per
+ * card at stake beside the accuracy. One game tells nobody apart: neither band nor rank.
+ */
 const balance = computed(() => {
   if (!outcomes.value) return []
-  const every = outcomes.value.flatMap((r) => r.judged)
+  const deals = outcomes.value.map((r) => ({ deal: r.number, players: tallyDeal(r.judged) }))
+  const measures = new Map(measurePlay([deals]).map((m) => [m.player, m]))
   return players.value.map((p) => {
-    const theirs = every.filter((j) => j.player === p && j.quality !== 'forced')
-    const tally = Object.fromEntries(
-      ORDER.map((q) => [q, theirs.filter((j) => j.quality === q).length]),
-    ) as Record<Quality, number>
+    const m = measures.get(p)
     return {
       p,
-      tally,
-      accurate: theirs.length ? Math.round((100 * (tally['best'] + tally['good'])) / theirs.length) : null,
-      lost: Math.round(theirs.reduce((s, j) => s + j.oddsLoss, 0)),
+      counts: JUDGED_QUALITIES.map((q) => ({ q, count: m?.tally[q] ?? 0 })),
+      accurate: m?.accuracy == null ? null : Math.round(m.accuracy),
+      loss: m?.loss == null ? null : lossText(m.loss),
+      atStake: m?.atStake ?? 0,
+      noStake: m?.noStake ?? 0,
     }
   })
 })
@@ -162,14 +167,17 @@ const nameColor = (p: PlayerId): string =>
     </template>
 
     <template v-else>
-      <table class="mt-2 w-full border-collapse text-[15px] lg:text-[13px] tabular-nums">
+      <table class="mt-2 w-full border-collapse text-[15px] tabular-nums lg:max-w-[760px] lg:text-[13px]">
         <thead>
-          <tr class="text-[13px] lg:text-[11px] text-sage">
+          <tr class="text-[13px] text-sage lg:text-[11px]">
             <th class="pb-1 text-left font-semibold">Joueur</th>
+            <th class="pb-1 text-right font-semibold">Perte</th>
+            <th class="pb-1 text-right font-semibold max-lg:hidden">À enjeu</th>
+            <th class="pb-1 text-right font-semibold max-lg:hidden">Sans enjeu</th>
             <th
-              v-for="q in ORDER"
+              v-for="q in JUDGED_QUALITIES"
               :key="q"
-              class="pb-1 text-center font-semibold"
+              class="w-[9%] pb-1 text-right font-semibold lg:w-14"
               :style="{ color: COLOR[q] }"
             >
               {{ SYMBOL[q] }}
@@ -178,10 +186,19 @@ const nameColor = (p: PlayerId): string =>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="b in balance" :key="b.p" class="border-t border-white/8">
+          <tr v-for="b in balance" :key="b.p" class="border-t border-white/8" :data-player="b.p">
             <td class="py-1.5 font-semibold" :class="nameColor(b.p)">{{ nameOf(b.p) }}</td>
-            <td v-for="q in ORDER" :key="q" class="py-1.5 text-center" :class="b.tally[q] ? '' : 'text-dusk'">
-              {{ b.tally[q] }}
+            <td class="py-1.5 text-right font-semibold text-ivory">{{ b.loss ?? '—' }}</td>
+            <td class="py-1.5 text-right text-mist max-lg:hidden">{{ b.atStake }}</td>
+            <td class="py-1.5 text-right text-mist max-lg:hidden">{{ b.noStake }}</td>
+            <td
+              v-for="c in b.counts"
+              :key="c.q"
+              class="py-1.5 text-right"
+              :class="c.count ? 'font-semibold' : 'text-dusk'"
+              :style="c.count ? { color: COLOR[c.q] } : undefined"
+            >
+              {{ c.count }}
             </td>
             <td class="py-1.5 text-right font-semibold">
               {{ b.accurate === null ? '—' : `${b.accurate} %` }}
@@ -189,8 +206,11 @@ const nameColor = (p: PlayerId): string =>
           </tr>
         </tbody>
       </table>
-      <p class="mt-1 text-[13px] lg:text-[11px] text-dusk">
-        ! meilleure · ✓ bonne · ?! imprécision · ? erreur · ?? gaffe · cartes forcées non comptées.
+      <p class="mt-1 text-[13px] leading-relaxed text-dusk lg:max-w-[760px] lg:text-[11px]">
+        Perte : points de chances de contrat perdus par carte à enjeu, une carte où il y avait un choix à
+        faire. ! meilleure · ✓ bonne · ?! imprécision · ? erreur · ?? gaffe, en nombre de cartes, forcées
+        exclues. Une partie ne départage personne : la comparaison est dans «&nbsp;Qualité du jeu&nbsp;», sur
+        toutes les parties.
       </p>
 
       <h3 class="mt-3 text-[15px] lg:text-[13px] font-semibold">Les tournants de la partie</h3>

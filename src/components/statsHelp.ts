@@ -4,6 +4,7 @@
  * detail lives in docs/STATISTIQUES.md; here, enough to understand without reading it.
  */
 import { DEAL_SECONDS, SAMPLES } from '../game/analysisMethod'
+import { STAKE_CARDS_MIN } from '../game/playQuality'
 
 export interface Help {
   principle: string
@@ -81,9 +82,19 @@ export const HELP = {
   },
   qualite: {
     principle:
-      'La justesse de chacun aux cartes, sur les parties analysées : chaque carte est jugée avec ce que le joueur savait au moment de la jouer, pas à cartes ouvertes.',
-    calcul: `Pour chaque carte jouée, on tire ${SAMPLES} répartitions des cartes cachées compatibles avec ce que le joueur savait (sa main, les cartes tombées, les couleurs où chacun a montré qu’il n’avait plus rien), plus souvent celles qui collent aux enchères, on les résout à cartes ouvertes et on compare les chances que le contrat passe avec chaque carte permise. La carte jouée est meilleure (!), bonne (✓), imprécise (?!), une erreur (?) ou une gaffe (??) selon les chances qu’elle a coûtées à son camp par rapport à la meilleure. Justes : la part des meilleures et des bonnes. Perte : les points de chances perdus par carte, en moyenne. Une carte forcée (la seule permise) ne compte pas.`,
-    reading: `Le bouton analyse, une à une, les parties de la sélection qui ne le sont pas encore (environ ${Math.round((10 * DEAL_SECONDS) / 60)} minutes pour dix donnes). Une partie dont toutes les donnes sont analysées depuis sa propre vue entre seule dans le tableau. Le tableau et le bouton suivent les réglages du haut, comme les autres sections.`,
+      'Ce que chacun perd aux cartes, sur les parties analysées : chaque carte est jugée avec ce que le joueur savait au moment de la jouer, pas à cartes ouvertes. Le tableau ne range les joueurs que là où les parties les départagent.',
+    calcul: [
+      `Pour chaque carte jouée, on tire ${SAMPLES} répartitions des cartes cachées compatibles avec ce que le joueur savait (sa main, les cartes tombées, les couleurs où chacun a montré qu’il n’avait plus rien), plus souvent celles qui collent aux enchères, on les résout à cartes ouvertes et on compare les chances que le contrat passe avec chaque carte permise.`,
+      'Une carte à enjeu : les cartes permises ne donnaient pas toutes les mêmes chances au contrat, il y avait un choix à faire. Les autres sont sans enjeu : contrat déjà acquis ou déjà perdu, ou cartes qui se valent. Elles sont comptées à part, parce qu’on y est « juste » presque à tous les coups. Une carte forcée (la seule permise) n’est pas jugée du tout.',
+      'Perte par carte à enjeu : les points de chances perdus par rapport à la meilleure carte, additionnés sur toutes les cartes à enjeu du joueur, puis divisés par leur nombre. C’est elle qui range les joueurs, la plus petite en premier.',
+      'La bande : là où se trouve la vraie perte huit fois sur dix (1,28 erreur type de chaque côté). Elle se calcule d’une donne à l’autre, pas d’une carte à l’autre : les cartes d’une donne vont ensemble, une donne difficile coûte cher à plusieurs d’entre elles. Plus il y a de donnes, plus elle est étroite. Rien n’est tiré au hasard : elle est la même à chaque ouverture.',
+      `Le rang : il faut ${STAKE_CARDS_MIN} cartes à enjeu pour être comparé aux autres ; en dessous, la ligne est grisée, « pas assez de cartes ». Deux joueurs dont les bandes se recouvrent, ou se touchent, ne sont pas départagés. Deux joueurs chacun à égalité avec un même troisième ne le sont pas non plus, même si leurs deux bandes ne se touchent pas : de proche en proche, ils forment un groupe « pas encore départagés », sans rang. Un joueur n’a un rang que si sa bande ne touche celle de personne ; ce rang compte tous les joueurs rangés avant lui.`,
+      'Évitée : la part de la perte évitable qu’il a évitée. On calcule ce qu’aurait perdu, sur les mêmes décisions, une carte permise tirée au hasard : 100 % veut dire aucune perte, 0 % autant qu’au hasard. Elle tient compte de la difficulté des choix, que la perte seule ne voit pas.',
+      'Meilleure (!), bonne (✓), imprécision (?!), erreur (?), gaffe (??) : selon les chances que la carte a coûtées à son camp. Justes : la part des meilleures et des bonnes, sur toutes les cartes jugées, avec ou sans enjeu.',
+    ],
+    example:
+      'Un point à 3,4 et une bande de 2,9 à 4,1 : sur une carte où il y avait un choix à faire, il perd en moyenne 3,4 points de chances de contrat par rapport à la meilleure carte, et la vraie valeur est entre 2,9 et 4,1 huit fois sur dix. Un autre joueur à 3,8, bande de 3,3 à 4,3 : les deux bandes se recouvrent, rien ne dit encore lequel joue le mieux.',
+    reading: `La justesse reste à côté, mais ne range personne. Une carte posée au hasard est « juste » près de quatre fois sur cinq : toute l’échelle tient entre 80 et 100 %. Les cartes sans enjeu, presque toujours justes, la gonflent. Et elle dépend du rôle et de la place : avec le même jeu, le preneur est moins souvent juste que la défense, et celui qui entame moins souvent que celui qui joue en dernier. Le bouton analyse, une à une, les parties de la sélection qui ne le sont pas encore (environ ${Math.round((10 * DEAL_SECONDS) / 60)} minutes pour dix donnes). Une partie dont toutes les donnes sont analysées depuis sa propre vue entre seule dans le tableau. Le tableau et le bouton suivent les réglages du haut, comme les autres sections.`,
   },
   tiersDuo: {
     principle: 'Jusqu’où chaque duo ose monter, et à partir d’où ça chute.',

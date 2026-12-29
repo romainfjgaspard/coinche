@@ -57,18 +57,19 @@ const MAX_TICKS = 9
  * A common axis for all these values, zero always on it: its ends are the extreme values
  * rounded outwards to a graduation step, chosen so that the axis has at most nine
  * graduations. Built on every value that any view can show, it keeps its scale when the
- * view changes. With no value, or only zeros, the axis runs from −10 to +10.
+ * view changes. With no value, or only zeros, the axis runs from −10 to +10. `steps` are the
+ * graduation steps to choose from, smallest first, for values on another order of magnitude.
  */
-export function axisScale(values: number[]): AxisScale {
+export function axisScale(values: number[], steps: readonly number[] = STEPS): AxisScale {
   const lo = Math.min(0, ...values)
   const hi = Math.max(0, ...values)
   if (lo === hi) return { min: -10, max: 10, ticks: [-10, 0, 10] }
   const span = (step: number): [number, number] => [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]
   const step =
-    STEPS.find((k) => {
+    steps.find((k) => {
       const [min, max] = span(k)
       return (max - min) / k + 1 <= MAX_TICKS
-    }) ?? STEPS[STEPS.length - 1]
+    }) ?? steps[steps.length - 1]
   const [min, max] = span(step)
   return { min, max, ticks: Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step) }
 }
