@@ -8,12 +8,10 @@
  * run takes up where it stopped, since every analysed deal is kept as soon as it is computed.
  */
 import { computed, ref } from 'vue'
-import { type AnalysisSummary, readAnalysisSummaries, saveAnalysisSummary } from '../firebase/analyses'
 import { keepAnalysis, readGameBack } from '../firebase/readBack'
 import { analyzableDeals } from '../game/review'
-import { tallyGame } from '../game/playQuality'
-import type { JudgedCard } from '../game/cardAnalysis'
 import type { PlayerId } from '../game/players'
+import { keepSummary, loadSummaries, summaries } from './useAnalysisSummaries'
 import { type DealRun, analyzeInWorkers } from './useCardAnalysis'
 
 export interface BulkProgress {
@@ -28,12 +26,10 @@ export interface BulkProgress {
   cardsTotal: number
 }
 
-const summaries = ref<Map<string, AnalysisSummary> | null>(null)
-let loading: Promise<void> | null = null
 const running = ref(false)
 const stopAsked = ref(false)
 const progress = ref<BulkProgress | null>(null)
-/** Games that could not be read or analysed during the last run */
+/** Games of the last run that could not be read, analysed or kept */
 const failed = ref<string[]>([])
 /** Set when a run ends: how many games it summed up, and whether it was stopped */
 const lastRun = ref<{ analysed: number; stopped: boolean } | null>(null)
@@ -47,19 +43,6 @@ const percent = computed(() => {
   const inGame = p.deals ? (p.deal - 1 + inDeal) / p.deals : 0
   return (100 * (p.game - 1 + inGame)) / Math.max(1, p.games)
 })
-
-function loadSummaries(): Promise<void> {
-  loading ??= readAnalysisSummaries()
-    .then((list) => {
-      summaries.value = new Map(list.map((s) => [s.code, s]))
-    })
-    .catch((e) => {
-      console.warn('[analyses] bilans illisibles', e)
-      summaries.value = new Map()
-      loading = null
-    })
-  return loading
-}
 
 /** Analyses the games of `codes` that have no summary yet, keeping each deal as it goes. */
 async function run(codes: string[], by: PlayerId): Promise<void> {
@@ -93,10 +76,7 @@ async function run(codes: string[], by: PlayerId): Promise<void> {
           await keepAnalysis(code, d.number, judged, by)
         }
         if (stopAsked.value) break
-        const all = deals.map((d) => read.analyses.get(d.number)).filter((j): j is JudgedCard[] => !!j)
-        if (all.length !== deals.length) throw new Error('analyses incomplètes')
-        const kept = await saveAnalysisSummary({ code, players: tallyGame(all), deals: all.length })
-        summaries.value = new Map(summaries.value).set(code, kept)
+        if (!(await keepSummary(code, deals, read.analyses))) throw new Error('analyses incomplètes')
         analysed += 1
       } catch (e) {
         console.warn('[analyses] partie non analysée', code, e)

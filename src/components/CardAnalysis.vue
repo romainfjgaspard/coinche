@@ -4,14 +4,16 @@
  * celui qui l'a jouée, avec ce qu'il savait (voir `cardAnalysis.ts`). Un bilan par
  * joueur, la courbe des chances du contrat au fil des cartes, puis le détail pli par pli.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { ReviewedDeal } from '../game/review'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
 import type { Card } from '../game/cards'
 import CardText from './CardText.vue'
 import { nameOf } from '../stores/roster'
-import { SAMPLES, useCardAnalysis } from '../composables/useCardAnalysis'
+import { SAMPLES } from '../game/analysisMethod'
+import { notKeptText } from '../composables/useAnalysisSummaries'
+import { useCardAnalysis } from '../composables/useCardAnalysis'
 import { injectGameView } from '../composables/useGameView'
 
 const props = defineProps<{ deal: ReviewedDeal }>()
@@ -28,9 +30,25 @@ const kept = computed(() => game.analyses.byDeal.value.has(props.deal.number))
 const judged = computed<JudgedCard[] | null>(
   () => game.analyses.byDeal.value.get(props.deal.number) ?? computedHere.value,
 )
+/** Why what was just computed is not kept; it shows all the same, on this screen only. */
+const notKept = ref<string | null>(null)
+const keeping = ref(false)
+/** Keeps what was just computed. The message stays until the answer: nothing moves at the click. */
+async function keep(result: JudgedCard[]): Promise<void> {
+  keeping.value = true
+  try {
+    await game.analyses.store(props.deal.number, result)
+    notKept.value = null
+  } catch (e) {
+    console.warn('[analyses] non gardée', props.deal.number, e)
+    notKept.value = notKeptText(e)
+  } finally {
+    keeping.value = false
+  }
+}
 async function analyze(): Promise<void> {
   const result = await launch(props.deal, game.seating.value)
-  if (result) await game.analyses.store(props.deal.number, result)
+  if (result) await keep(result)
 }
 
 const QUALITIES: Record<Quality, { label: string; color: string; symbol: string }> = {
@@ -131,6 +149,18 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
       <p v-if="kept" class="mt-2 text-[11px] text-sage">
         Analyse gardée pour les quatre joueurs : inutile de la relancer.
       </p>
+      <div v-if="notKept" class="mt-2 text-sm text-[#f0a293]" role="alert">
+        <p>{{ notKept }}</p>
+        <button
+          v-if="computedHere"
+          type="button"
+          class="mt-2 h-10 w-full cursor-pointer rounded-xl border border-[#f0a293]/50 font-semibold transition enabled:hover:bg-white/5 disabled:opacity-50"
+          :disabled="keeping"
+          @click="keep(computedHere)"
+        >
+          {{ keeping ? 'Nouvel essai…' : 'Réessayer sans refaire le calcul' }}
+        </button>
+      </div>
       <!-- Le bilan de chacun -->
       <table class="mt-3 w-full border-collapse text-[13px] tabular-nums">
         <thead>

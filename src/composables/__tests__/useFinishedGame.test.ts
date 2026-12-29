@@ -2,15 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import type { GameReadBack } from '../../firebase/readBack'
+import type { JudgedCard } from '../../game/cardAnalysis'
 import type { Seating } from '../../game/players'
 
 const readGameBack = vi.fn<(code: string) => Promise<GameReadBack>>()
-const keepAnalysis = vi.fn(async () => {})
+const keepAnalysis =
+  vi.fn<(code: string, n: number, judged: JudgedCard[], by: string) => Promise<JudgedCard[]>>()
+const keepSummary = vi.fn<(...a: unknown[]) => Promise<boolean>>()
 vi.mock('../../firebase/readBack', async (original) => ({
   ...(await original<typeof import('../../firebase/readBack')>()),
   readGameBack: (code: string) => readGameBack(code),
-  keepAnalysis: (...a: unknown[]) => keepAnalysis(...(a as [])),
+  keepAnalysis: (...a: Parameters<typeof keepAnalysis>) => keepAnalysis(...a),
 }))
+vi.mock('../useAnalysisSummaries', () => ({ keepSummary: (...a: unknown[]) => keepSummary(...a) }))
 const session = { playerId: null as string | null }
 vi.mock('../../stores/session', () => ({ useSession: () => session }))
 
@@ -18,7 +22,7 @@ const { ReadBackError } = await import('../../firebase/readBack')
 const { useFinishedGame } = await import('../useFinishedGame')
 
 const SEATING: Seating = ['romain', 'benel', 'viv', 'roux']
-const played = (uid: string, analyses = new Map<number, []>()): GameReadBack => ({
+const played = (uid: string, analyses = new Map<number, JudgedCard[]>()): GameReadBack => ({
   events: [],
   game: {
     seating: SEATING,
@@ -30,7 +34,12 @@ const played = (uid: string, analyses = new Map<number, []>()): GameReadBack => 
 
 beforeEach(() => {
   readGameBack.mockReset()
-  keepAnalysis.mockClear()
+  // As the real one: what was read takes the analysis once it is kept.
+  keepAnalysis.mockReset().mockImplementation(async (code, n, judged) => {
+    ;(await readGameBack(code)).analyses.set(n, judged)
+    return judged
+  })
+  keepSummary.mockReset().mockResolvedValue(false)
   session.playerId = null
 })
 
@@ -72,6 +81,39 @@ describe('a finished game opened from the statistics', () => {
     expect(view.analyses.canAnalyze.value).toBe(true)
     await view.analyses.store(4, [])
     expect(keepAnalysis).toHaveBeenCalledWith('KDVA', 4, [], 'roux')
+  })
+
+  it('shows an analysis once it is kept, then sums the game up with what is kept', async () => {
+    const theirs = [{ card: 'As' } as JudgedCard]
+    const read = played('u-benel', new Map([[3, []]]))
+    readGameBack.mockResolvedValue(read)
+    let answer: () => void = () => {}
+    keepAnalysis.mockImplementation(async (_, n) => {
+      await new Promise<void>((r) => (answer = r))
+      // Another device had kept the deal first: its analysis is the one that stands.
+      read.analyses.set(n, theirs)
+      return theirs
+    })
+    const { view } = useFinishedGame(() => 'KDVA')
+    await flushPromises()
+    const storing = view.analyses.store(4, [])
+    await flushPromises()
+    expect(view.analyses.byDeal.value.has(4)).toBe(false)
+    expect(keepSummary).not.toHaveBeenCalled()
+    answer()
+    await storing
+    expect(view.analyses.byDeal.value.get(4)).toBe(theirs)
+    expect(keepSummary).toHaveBeenCalledWith('KDVA', [], read.analyses)
+  })
+
+  it('shows nothing of an analysis that could not be kept, and lets the error through', async () => {
+    readGameBack.mockResolvedValue(played('u-benel'))
+    keepAnalysis.mockRejectedValue(new Error('refused'))
+    const { view } = useFinishedGame(() => 'KDVA')
+    await flushPromises()
+    await expect(view.analyses.store(4, [])).rejects.toThrow('refused')
+    expect(view.analyses.byDeal.value.has(4)).toBe(false)
+    expect(keepSummary).not.toHaveBeenCalled()
   })
 
   it('says when the reading is refused, the game unfinished, or the reading failed', async () => {

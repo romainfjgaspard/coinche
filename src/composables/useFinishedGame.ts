@@ -1,16 +1,18 @@
 /**
  * A finished game opened from the statistics: read back once per session, then shown in the
  * same "Partie" view as the game in progress, from the reader's team when they played it.
- * The analyses already kept show to everyone; only a device that sat at the game may run
- * and keep a new one.
+ * The analyses already kept show to everyone, and any signed-in device may run a missing one
+ * and keep it. With the last one, the game gets its summary and enters "Qualité du jeu".
  */
 import { computed, ref, shallowRef, watch } from 'vue'
 import { type GameReadBack, ReadBackError, keepAnalysis, readGameBack } from '../firebase/readBack'
 import type { JudgedCard } from '../game/cardAnalysis'
 import { type GameSource, finishedSource, writerOf } from '../game/gameView'
 import { DEFAULT_SEATING } from '../game/players'
+import { analyzableDeals } from '../game/review'
 import { RULES } from '../game/rules'
 import { useSession } from '../stores/session'
+import { keepSummary } from './useAnalysisSummaries'
 import { useGameView } from './useGameView'
 
 /** Where the reading stands; `refused`, `unfinished` and `failed` are said on screen. */
@@ -69,9 +71,13 @@ export function useFinishedGame(code: () => string) {
     byDeal: analyses,
     canAnalyze: computed(() => writer.value !== null),
     store: async (dealNumber, judged) => {
-      if (!writer.value) return
-      analyses.value = new Map(analyses.value).set(dealNumber, judged)
-      await keepAnalysis(code(), dealNumber, judged, writer.value)
+      const game = read.value
+      if (!game || !writer.value) return
+      const analysed = code()
+      await keepAnalysis(analysed, dealNumber, judged, writer.value)
+      // What was read now holds the analysis that is kept. The view may have moved to another game.
+      if (read.value === game) analyses.value = new Map(game.analyses)
+      await keepSummary(analysed, analyzableDeals(game.events, game.game.seating), game.analyses)
     },
   })
 

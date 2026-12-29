@@ -14,10 +14,10 @@
  * deal: 553 for a game of 11 deals), one per kept analysis (at least one). An unfinished
  * game costs the read of the game alone.
  */
-import { getDocs, getDoc } from './meter'
+import { getDoc } from './meter'
 import { type Client, mainClient } from './app'
 import { type GameDoc, gameRef, readJournal, signIn } from './game'
-import { analysesRef, ANALYSIS_VERSION, saveAnalysis } from './analyses'
+import { readAnalyses, saveAnalysis } from './analyses'
 import type { GameEvent } from '../game/events'
 import type { JudgedCard } from '../game/cardAnalysis'
 import type { PlayerId } from '../game/players'
@@ -69,13 +69,7 @@ async function load(code: string, c: Client): Promise<GameReadBack> {
     const g = (await getDoc(gameRef(code, c))).data() as GameDoc | undefined
     if (!g?.seating) throw new ReadBackError('failed')
     if (g.phase !== 'finished') throw new ReadBackError('unfinished')
-    const [journal, kept] = await Promise.all([readJournal(code, c), getDocs(analysesRef(code, c))])
-    const analyses = new Map<number, JudgedCard[]>()
-    for (const d of kept.docs) {
-      const data = d.data() as { judged?: JudgedCard[]; version?: number }
-      if (data.version === ANALYSIS_VERSION && Array.isArray(data.judged))
-        analyses.set(Number(d.id), data.judged)
-    }
+    const [journal, analyses] = await Promise.all([readJournal(code, c), readAnalyses(code, c)])
     const played = { seating: g.seating, seats: g.seats, target: g.target, blitz: g.blitz }
     return { events: withoutUndone(journal), game: played, analyses, uid }
   } catch (e) {
@@ -86,8 +80,9 @@ async function load(code: string, c: Client): Promise<GameReadBack> {
 }
 
 /**
- * Keeps the analysis of a deal of a finished game, computed on a device that sat at it, and
- * adds it to what this session has read, so that it shows at once.
+ * Keeps the analysis of a deal of a finished game, then adds the one that is kept to what this
+ * session has read, and returns it. Rejects, leaving what was read as it is, when it could not
+ * be kept.
  */
 export async function keepAnalysis(
   code: string,
@@ -95,8 +90,9 @@ export async function keepAnalysis(
   judged: JudgedCard[],
   by: PlayerId,
   c: Client = mainClient,
-): Promise<void> {
+): Promise<JudgedCard[]> {
+  const kept = await saveAnalysis(code, dealNumber, judged, by, c)
   const known = await read.get(keyOf(code, c))?.catch(() => null)
-  known?.analyses.set(dealNumber, judged)
-  await saveAnalysis(code, dealNumber, judged, by, c)
+  known?.analyses.set(dealNumber, kept)
+  return kept
 }

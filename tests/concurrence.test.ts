@@ -38,9 +38,11 @@ import { currentPlayer, playableFor } from '../src/game/play'
 import type { Card } from '../src/game/cards'
 import { currentBidder } from '../src/game/bidding'
 import { addPlayer, readRoster } from '../src/firebase/players'
-import { ANALYSIS_VERSION, analysesRef, saveAnalysis } from '../src/firebase/analyses'
+import { analysesRef, saveAnalysis } from '../src/firebase/analyses'
+import { ANALYSIS_VERSION } from '../src/game/analysisMethod'
 import { pointTable, readTable } from '../src/firebase/tables'
 import type { JudgedCard } from '../src/game/cardAnalysis'
+import { analysisId } from '../src/game/keptAnalyses'
 
 let n = 0
 /** Quatre sessions anonymes indépendantes, une par joueur. */
@@ -426,12 +428,12 @@ describe('analyses gardées pour les quatre', () => {
     for (const p of ['roux', 'viv', 'romain'] as const) await takeSeat(code, p, clients[p])
 
     await saveAnalysis(code, 1, judged, 'viv', clients.viv)
-    const seen = await getDoc(doc(analysesRef(code, clients.roux), '1'))
+    const seen = await getDoc(doc(analysesRef(code, clients.roux), analysisId(1)))
     expect(seen.data()).toMatchObject({ version: ANALYSIS_VERSION, by: 'viv' })
 
     // La première fait foi : une seconde écriture est refusée.
     await expect(
-      setDoc(doc(analysesRef(code, clients.benel), '1'), {
+      setDoc(doc(analysesRef(code, clients.benel), analysisId(1)), {
         judged: [],
         version: ANALYSIS_VERSION,
         by: 'benel',
@@ -442,7 +444,7 @@ describe('analyses gardées pour les quatre', () => {
     // Quelqu'un qui n'est pas à la table ne la lit pas.
     const outsider = await makeClient(`analyses-dehors-${n}`)
     await signIn(outsider)
-    await expect(getDoc(doc(analysesRef(code, outsider), '1'))).rejects.toThrow()
+    await expect(getDoc(doc(analysesRef(code, outsider), analysisId(1)))).rejects.toThrow()
   }, 30_000)
 
   it("on ne garde pas une analyse au nom d'un autre", async () => {
@@ -450,7 +452,7 @@ describe('analyses gardées pour les quatre', () => {
     const code = await newGame(clients)
     for (const p of ['roux', 'viv', 'romain'] as const) await takeSeat(code, p, clients[p])
     await expect(
-      setDoc(doc(analysesRef(code, clients.roux), '2'), {
+      setDoc(doc(analysesRef(code, clients.roux), analysisId(2)), {
         judged,
         version: ANALYSIS_VERSION,
         by: 'viv',

@@ -3,13 +3,12 @@
  * "Qualité du jeu": the card-by-card analyses of the games of the selection, added up per
  * player. Each share is taken over the player's judged cards (forced ones left out), so that
  * a player with more games is not ranked higher for it. The section also runs the analysis
- * of the core team's games not analysed yet.
+ * of the games of the selection that are not analysed yet.
  */
 import { computed, onMounted } from 'vue'
 import type { Archive } from '../game/archive'
 import { playerKey } from '../game/statsGlobal'
 import { JUDGED_QUALITIES, accuracy, addTallies, judgedCards } from '../game/playQuality'
-import { isCore } from '../game/archiveFilter'
 import { useBulkAnalysis } from '../composables/useBulkAnalysis'
 import { useSession } from '../stores/session'
 import { nameOf } from '../stores/roster'
@@ -47,9 +46,9 @@ const rows = computed(() =>
     .sort((a, b) => (b.accuracy ?? 0) - (a.accuracy ?? 0)),
 )
 
-/** The core team's finished games without a summary: what the button analyses. */
+/** The games of the selection without a summary: what the button analyses. */
 const todo = computed(() =>
-  summaries.value ? session.archives.filter((a) => isCore(a) && !summaries.value!.has(a.code)) : [],
+  summaries.value ? props.archives.filter((a) => !summaries.value!.has(a.code)) : [],
 )
 function analyse(): void {
   void run(
@@ -135,7 +134,7 @@ const share = (v: number): string =>
         Aucune partie analysée dans cette sélection.
       </p>
 
-      <!-- The run of the core team's games not analysed yet -->
+      <!-- The run of the games of the selection not analysed yet -->
       <div v-if="running && progress" class="mt-3">
         <div class="h-2 overflow-hidden rounded-full bg-white/10">
           <div class="h-full rounded-full bg-gold transition-all" :style="{ width: `${percent}%` }"></div>
@@ -165,11 +164,11 @@ const share = (v: number): string =>
         :class="phone ? 'text-[15px]' : 'max-w-[520px] text-sm'"
         @click="analyse"
       >
-        Analyser {{ todo.length === 1 ? 'la partie' : `les ${todo.length} parties` }} de la core team pas
+        Analyser {{ todo.length === 1 ? 'la partie' : `les ${todo.length} parties` }} de cette sélection pas
         encore analysée{{ todo.length > 1 ? 's' : '' }}
       </button>
       <p v-else class="mt-2 text-dusk" :class="phone ? 'text-[13px]' : 'text-xs'">
-        Toutes les parties de la core team sont analysées.
+        Toutes les parties de cette sélection sont analysées.
       </p>
       <p v-if="lastRun && !running" class="mt-1 text-sage" :class="phone ? 'text-[13px]' : 'text-xs'">
         {{ lastRun.stopped ? 'Analyse arrêtée' : 'Analyse terminée' }} : {{ lastRun.analysed }} partie{{

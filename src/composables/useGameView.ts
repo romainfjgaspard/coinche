@@ -17,9 +17,11 @@ import { deals, momentum, runningScores, tallies, thinkTimes } from '../game/sta
 import { bidDistribution, bidGaps, timesByPlayer } from '../game/statsBidding'
 import { biddingOf, laidCoinches, teamBidding as teamBiddingOf } from '../game/statsBids'
 import { DEFAULT_SEATING, type PlayerId, teamOfPlayer } from '../game/players'
+import { analyzableDeals } from '../game/review'
 import { RULES } from '../game/rules'
 import { useSession } from '../stores/session'
 import { gameColors } from './playerColors'
+import { keepSummary } from './useAnalysisSummaries'
 
 /** The card-by-card analyses of the game: those already kept, and who may add one. */
 export interface GameAnalyses {
@@ -27,7 +29,10 @@ export interface GameAnalyses {
   byDeal: Readonly<Ref<ReadonlyMap<number, JudgedCard[]>>>
   /** This device sat at the game: it may run an analysis and keep it for everyone */
   canAnalyze: Readonly<Ref<boolean>>
-  /** Keeps the analysis of a deal for everyone */
+  /**
+   * Keeps the analysis of a deal for everyone, and the summary of a finished game with its
+   * last one. Rejects when one of them could not be kept (see `notKeptText`).
+   */
   store: (dealNumber: number, judged: JudgedCard[]) => Promise<void>
 }
 
@@ -146,7 +151,13 @@ export function sessionGameView(): GameView {
       useGameView(() => sessionSource(session), {
         byDeal: computed(() => session.analyses),
         canAnalyze: computed(() => Boolean(session.code && session.playerId)),
-        store: (n, judged) => session.storeAnalysis(n, judged),
+        store: async (n, judged) => {
+          const code = session.code
+          await session.storeAnalysis(n, judged)
+          // Still the same game, and finished: the last analysis brings its summary.
+          if (code && session.code === code && session.game?.phase === 'finished')
+            await keepSummary(code, analyzableDeals(session.events, session.seating), session.analyses)
+        },
       }),
     )!
     sessionViews.set(session, view)

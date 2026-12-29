@@ -28,6 +28,7 @@ import {
   missingFields,
 } from '../src/game/dataChecks'
 import type { GameEvent } from '../src/game/events'
+import { type AnalysisDocument, type KeptAnalysis, keptAnalyses } from '../src/game/keptAnalyses'
 import type { Seating } from '../src/game/players'
 import { withoutUndone } from '../src/game/replay'
 import { deals } from '../src/game/stats'
@@ -47,14 +48,16 @@ interface GameRead {
   target?: number
   seating: Seating | null
   events: GameEvent[]
-  analyses: { deal: number; version?: number; judged: JudgedCard[] }[]
+  analyses: KeptAnalysis[]
+  /** Documents that are not a readable analysis: their paths, so that none is left out in silence */
+  unreadable: string[]
 }
 
 /** A finished deal with its kept analysis, and what became of its contract. */
 interface MeasuredDeal {
   code: string
   deal: number
-  version: number | undefined
+  version: number
   judged: JudgedCard[]
   taker: string
   seating: Seating
@@ -63,7 +66,6 @@ interface MeasuredDeal {
 }
 
 type StoredGame = Pick<GameRead, 'phase' | 'target' | 'seating'> & { dealNumber: number }
-type StoredAnalysis = { version?: number; judged?: JudgedCard[] }
 
 /** The games dealt at least once: their analyses, and their journal when a measure needs it. */
 async function readGames(): Promise<GameRead[]> {
@@ -73,14 +75,19 @@ async function readGames(): Promise<GameRead[]> {
   const lane = async (): Promise<void> => {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
       const { id: code, data } = next
-      const analyses = (await readAll<StoredAnalysis>(`games/${code}/analyses`)).map((a) => ({
-        deal: Number(a.id),
-        version: a.data.version,
-        judged: a.data.judged ?? [],
-      }))
+      const path = `games/${code}/analyses`
+      const { analyses, unreadable } = keptAnalyses(await readAll<AnalysisDocument['data']>(path))
       const needed = data.phase === 'finished' || data.phase === 'playing' || analyses.length > 0
       const events = needed ? withoutUndone(await readEvents(code)) : []
-      read.push({ code, phase: data.phase, target: data.target, seating: data.seating, events, analyses })
+      read.push({
+        code,
+        phase: data.phase,
+        target: data.target,
+        seating: data.seating,
+        events,
+        analyses,
+        unreadable: unreadable.map((id) => `${path}/${id}`),
+      })
     }
   }
   await Promise.all(Array.from({ length: LANES }, lane))
@@ -143,14 +150,14 @@ const minutes = (count: number, seconds: number): number =>
 
 function measure(archives: Archive[], games: GameRead[], summaries: { version?: number }[]) {
   const analysed = games.flatMap(measuredDeals)
-  const versions = [...new Set(analysed.map((d) => d.version))].sort((a, b) => (a ?? 0) - (b ?? 0))
+  const versions = [...new Set(analysed.map((d) => d.version))].sort((a, b) => a - b)
   return {
     calibration: versions.map((version) => {
       const ofVersion = analysed.filter((d) => d.version === version)
       const clean = ofVersion.filter((d) => !d.beloteForgotten)
       const forgotten = ofVersion.filter((d) => d.beloteForgotten)
       return {
-        version: version ?? null,
+        version,
         deals: clean.length,
         ...calibrate(clean),
         beloteForgotten: { deals: forgotten.length, ...calibrate(forgotten) },
@@ -165,6 +172,7 @@ function measure(archives: Archive[], games: GameRead[], summaries: { version?: 
     },
     analysis: {
       analysesByVersion: countByVersion(games.flatMap((g) => g.analyses)),
+      unreadable: games.flatMap((g) => g.unreadable),
       summariesByVersion: countByVersion(summaries),
       toAnalyse: analyzableCount(
         games.flatMap(({ phase, seating, events }) =>
@@ -176,7 +184,7 @@ function measure(archives: Archive[], games: GameRead[], summaries: { version?: 
     cards: analysed.map((d) => ({
       code: d.code,
       deal: d.deal,
-      version: d.version ?? null,
+      version: d.version,
       made: d.made,
       beloteForgotten: d.beloteForgotten,
       taker: d.taker,
@@ -198,7 +206,7 @@ function report(m: ReturnType<typeof measure>): string {
   for (const c of m.calibration) {
     const first = c.byTrick.find((r) => r.trick === 1 && r.judge === 'all')
     out.push(
-      `CALIBRATION, version ${c.version ?? 'inconnue'} : ${c.deals} donnes analysées, sans belote oubliée`,
+      `CALIBRATION, version ${c.version} : ${c.deals} donnes analysées, sans belote oubliée`,
       ...(first
         ? [
             `Au premier pli : écart de ${one(first.gap)} points${first.margin === null ? '' : `, à ${one(first.margin)} près`}.`,
@@ -245,6 +253,7 @@ function report(m: ReturnType<typeof measure>): string {
     '',
     'ANALYSES',
     `  analyses gardées, une par donne : ${versions(m.analysis.analysesByVersion)}`,
+    `  documents illisibles, comptés nulle part : ${listed(m.analysis.unreadable)}`,
     `  bilans gardés, un par partie : ${versions(m.analysis.summariesByVersion)}`,
   )
   const { all, core } = m.analysis.toAnalyse
