@@ -7,6 +7,10 @@
  * stats then add those summaries up (`addTallies`), without reading the analyses deal by deal.
  * A summary also keeps the figures of each deal (`tallyDeal`), raw losses included: an
  * indicator or a threshold can change without analysing the games again.
+ *
+ * The players are compared on those figures (`measurePlay`): the odds lost per card at stake,
+ * with the band where the true value lies eight chances in ten, and ranked only as far as
+ * the bands tell them apart (`rankPlay`).
  * Pure: no Vue, no Firestore.
  */
 import type { JudgedCard, Quality } from './cardAnalysis'
@@ -160,4 +164,158 @@ export function summarizeGame(
     deals: analysed.length,
     byDeal: analysed.map((d) => ({ deal: d.deal, players: tallyDeal(d.cards) })),
   }
+}
+
+/**
+ * Cards at stake from which a player's loss is shown with its band and may be ranked: below,
+ * a few costly cards make the whole figure.
+ */
+export const STAKE_CARDS_MIN = 100
+
+/** Half the width of a band, in standard errors: the true value lies inside eight chances in ten. */
+export const BAND_Z = 1.28
+
+export interface StakeLoss {
+  /** Points of odds lost per card at stake, on average; null without such a card */
+  loss: number | null
+  /** Standard error of that loss; null with fewer than two deals */
+  se: number | null
+  /** Where the true loss lies eight chances in ten; null with fewer than two deals */
+  band: { low: number; high: number } | null
+}
+
+const total = <T>(items: readonly T[], value: (item: T) => number): number =>
+  items.reduce((sum, item) => sum + value(item), 0)
+
+/**
+ * The odds a player loses per card at stake over their deals: the sum of the losses over the
+ * sum of the cards, so that a deal weighs as many cards as it holds.
+ *
+ * Its standard error is that of a ratio of two sums over the deals: the cards of one deal
+ * share its contract and its hands, so the deal is what is drawn, not the card. Each deal
+ * leaves a residual, its loss minus what the average loss would have made of its cards; the
+ * error is the spread of those residuals. Nothing is drawn at random: the same deals always
+ * give the same band.
+ */
+export function stakeLoss(deals: readonly DealQuality[]): StakeLoss {
+  const cards = total(deals, (d) => d.atStake)
+  if (!cards) return { loss: null, se: null, band: null }
+  const loss = total(deals, (d) => d.lostAtStake) / cards
+  if (deals.length < 2) return { loss, se: null, band: null }
+  const squares = total(deals, (d) => (d.lostAtStake - loss * d.atStake) ** 2)
+  const se = Math.sqrt((deals.length / (deals.length - 1)) * squares) / cards
+  return { loss, se, band: { low: Math.max(0, loss - BAND_Z * se), high: loss + BAND_Z * se } }
+}
+
+/** How a player played the cards over the measured games. */
+export interface PlayMeasure extends StakeLoss {
+  player: PlayerId
+  /** Deals in which they had a card to judge */
+  deals: number
+  /** Their judged cards by quality, cards without stake included */
+  tally: QualityTally
+  judged: number
+  /** Judged cards on which the contract depended, and those on which it did not */
+  atStake: number
+  noStake: number
+  /** The share of best and good cards among the judged ones, in %; null without one */
+  accuracy: number | null
+  /**
+   * The share of the avoidable loss they avoided, from 0 (what a card at random loses on the
+   * same decisions) to 1 (nothing lost); negative for worse than random. It takes out how
+   * hard the decisions were. Null when there was nothing to lose.
+   */
+  avoided: number | null
+}
+
+/** The figures of several players of one deal as one player: the bots of a level. */
+function mergeDeal(a: DealQuality, b: DealQuality): DealQuality {
+  const out = { ...a }
+  for (const k of Object.keys(b) as (keyof DealQuality)[]) out[k] += b[k]
+  return out
+}
+
+/**
+ * Each player measured over the deals of the games given, one list of deals per game. `keyOf`
+ * merges ids into one player, within each deal first: a deal stays one unit however many
+ * bots of a level sat at it.
+ */
+export function measurePlay(
+  games: readonly (readonly DealSummary[])[],
+  keyOf: (p: PlayerId) => PlayerId = (p) => p,
+): PlayMeasure[] {
+  const dealsOf = new Map<PlayerId, DealQuality[]>()
+  for (const deal of games.flat()) {
+    const merged = new Map<PlayerId, DealQuality>()
+    for (const [p, figures] of Object.entries(deal.players)) {
+      const k = keyOf(p)
+      const known = merged.get(k)
+      merged.set(k, known ? mergeDeal(known, figures) : figures)
+    }
+    for (const [k, figures] of merged) dealsOf.set(k, [...(dealsOf.get(k) ?? []), figures])
+  }
+  return [...dealsOf].map(([player, deals]) => {
+    const tally = emptyTally()
+    for (const q of JUDGED_QUALITIES) tally[q] = total(deals, (d) => d[q])
+    tally.oddsLost = total(deals, (d) => d.oddsLost)
+    const judged = total(deals, (d) => d.judged)
+    const atStake = total(deals, (d) => d.atStake)
+    const toAvoid = total(deals, (d) => d.lostAtRandom)
+    return {
+      player,
+      deals: deals.length,
+      tally,
+      judged,
+      atStake,
+      noStake: judged - atStake,
+      accuracy: accuracy(tally),
+      avoided: toAvoid > 0 ? 1 - total(deals, (d) => d.lostAtStake) / toAvoid : null,
+      ...stakeLoss(deals),
+    }
+  })
+}
+
+/**
+ * Where a player stands among the others:
+ * - `ranked`: their band touches no other one, the data tell them apart from everyone;
+ * - `level`: their band overlaps another one, they are not told apart yet, and have no rank;
+ * - `short`: too few cards at stake to be compared at all.
+ */
+export type Standing = { kind: 'ranked'; rank: number } | { kind: 'level'; group: number } | { kind: 'short' }
+
+export interface RankedPlay extends PlayMeasure {
+  standing: Standing
+}
+
+type Comparable = PlayMeasure & { loss: number; band: { low: number; high: number } }
+const isComparable = (m: PlayMeasure): m is Comparable =>
+  m.atStake >= STAKE_CARDS_MIN && m.loss !== null && m.band !== null
+
+/**
+ * The players in the order of the table, each with their standing.
+ *
+ * Those with enough cards at stake come first, sorted on their loss, the smallest first. Two
+ * of them whose bands overlap or touch are not told apart, and neither are two players each
+ * level with a third one: the groups are the chains of overlapping bands. Whoever is alone
+ * in their chain gets a rank, counted over every player sorted before them; the members of
+ * a group get none. The others follow, the nearest to the threshold first.
+ */
+export function rankPlay(measures: readonly PlayMeasure[]): RankedPlay[] {
+  const compared = measures.filter(isComparable).sort((a, b) => a.band.low - b.band.low)
+  const chains: Comparable[][] = []
+  let reach = -Infinity
+  for (const m of compared) {
+    if (m.band.low <= reach) chains[chains.length - 1].push(m)
+    else chains.push([m])
+    reach = Math.max(reach, m.band.high)
+  }
+  const out: RankedPlay[] = []
+  let groups = 0
+  for (const chain of chains) {
+    const standing: Standing =
+      chain.length === 1 ? { kind: 'ranked', rank: out.length + 1 } : { kind: 'level', group: ++groups }
+    for (const m of chain.sort((a, b) => a.loss - b.loss)) out.push({ ...m, standing })
+  }
+  const short = measures.filter((m) => !isComparable(m)).sort((a, b) => b.atStake - a.atStake)
+  return [...out, ...short.map((m) => ({ ...m, standing: { kind: 'short' as const } }))]
 }

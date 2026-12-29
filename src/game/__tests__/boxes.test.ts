@@ -50,6 +50,13 @@ describe('the common axis', () => {
     })
   })
 
+  it('takes finer steps for values of a few points', () => {
+    const steps = [0.5, 1, 2, 5]
+    expect(axisScale([1, 4.57], steps)).toEqual({ min: 0, max: 5, ticks: [0, 1, 2, 3, 4, 5] })
+    expect(axisScale([1, 3.2], steps)).toEqual({ min: 0, max: 3.5, ticks: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5] })
+    expect(axisScale([1, 13], steps).ticks).toEqual([0, 2, 4, 6, 8, 10, 12, 14])
+  })
+
   it('runs from −10 to +10 with no value, or only zeros', () => {
     expect(axisScale([])).toEqual({ min: -10, max: 10, ticks: [-10, 0, 10] })
     expect(axisScale([0, 0])).toEqual({ min: -10, max: 10, ticks: [-10, 0, 10] })

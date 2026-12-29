@@ -294,6 +294,30 @@
       ]
     },
     {
+      "name": "play-quality-tooltips",
+      "start": "?stats=toutes/joueurs",
+      "anchors": [
+        "button:text-is(\"Accueil\")",
+        "button:text-is(\"Duos\")",
+        "h2:has-text(\"Qualité du jeu\")",
+        "h2:has-text(\"Ce que chacun apporte\")"
+      ],
+      "steps": [
+        {
+          "click": "[data-player=\"romain\"] .cursor-default",
+          "target": "stay"
+        },
+        {
+          "click": "[data-player=\"viv\"] .cursor-default",
+          "target": "stay"
+        },
+        {
+          "click": "[data-player=\"benel\"] .cursor-default",
+          "target": "stay"
+        }
+      ]
+    },
+    {
       "name": "box-switches",
       "start": "?stats=toutes/encheres",
       "anchors": [
