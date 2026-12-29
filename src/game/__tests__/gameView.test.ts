@@ -68,11 +68,11 @@ describe('the point of view', () => {
 })
 
 describe('the source of a finished game', () => {
-  const game = { seating: SEATING, seats: SEATS, scores: [620, 1010] as [number, number] }
+  const game = { seating: SEATING, seats: SEATS }
 
-  it('takes the seating, the scores, and the first dealer of the game', () => {
+  it('takes the seating and the first dealer of the game', () => {
     const s = finishedSource(game, [], 'u-elsewhere', null)
-    expect(s).toMatchObject({ seating: SEATING, scores: [620, 1010], dealer: 'benel', me: 'romain', us: 0 })
+    expect(s).toMatchObject({ seating: SEATING, dealer: 'benel', me: 'romain', us: 0 })
   })
 
   it('reads 1000 and a normal game when the game document says nothing else', () => {

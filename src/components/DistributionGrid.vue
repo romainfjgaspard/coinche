@@ -9,6 +9,9 @@
  *   column making 100 %), and, when the data have an outcome, all / made / failed (gold,
  *   green, red). A cell is always a share of all the row's entries, so that made + failed
  *   make all, cell by cell. Switching changes neither the bar nor the height of the grid.
+ * - The percentages written are rounded row by row (`src/game/gridShares.ts`): a row adds
+ *   up to 100, and made + failed still make all once rounded. The tint follows the exact
+ *   share.
  * - Summary columns come right after the name, in bold; count columns end the row. A gap
  *   sets both apart from the categories. A grid can reserve the room of count columns it
  *   does not have, so that its categories fall under those of the grid above it.
@@ -20,7 +23,8 @@
  * The tint itself is computed in `src/game/gridShade.ts`.
  */
 import { computed, ref } from 'vue'
-import { type ShadeHue, type ShadeScale, intensities, percentLabel, shadeOf } from '../game/gridShade'
+import { type ShadeHue, type ShadeScale, intensities, shadeOf } from '../game/gridShade'
+import { rowShares, shareLabel } from '../game/gridShares'
 import { useFloatingTip } from '../composables/useFloatingTip'
 import FloatingTip from './FloatingTip.vue'
 import GridSwitch from './GridSwitch.vue'
@@ -132,18 +136,21 @@ const rows = computed(() => {
   return props.series.map((s, r) => {
     const total = sum(s.counts)
     const shown = countsOf(s, m)
+    const shares = rowShares(s.counts, s.wins)
+    const written = m === 'all' || !s.wins ? shares.all : shares[m]
     return {
       ...s,
-      cells: percents[r].map((p, i) => {
+      cells: percents[r].map((_, i) => {
+        const text = shareLabel(written[i], shown[i])
         const tip = [
           `${s.name} · ${props.categories[i]}`,
-          `${percentLabel(p) || '0\u00a0%'} ${props.share}${m === 'all' ? '' : `, ${props.outcome!.options[MODES.indexOf(m)]}`} : ${props.countLabel(shown[i])} sur ${props.countLabel(total)}`,
+          `${text || '0\u00a0%'} ${props.share}${m === 'all' ? '' : `, ${props.outcome!.options[MODES.indexOf(m)]}`} : ${props.countLabel(shown[i])} sur ${props.countLabel(total)}`,
         ]
         if (props.outcome && s.wins && s.counts[i])
           tip.push(
             `${props.outcome.rate} : ${s.wins[i]} sur ${s.counts[i]} (${rate(s.wins[i], s.counts[i])}\u00a0%)`,
           )
-        return { key: props.categories[i], text: percentLabel(p), tip, ...shadeOf(levels[r][i], HUE[m]) }
+        return { key: props.categories[i], text, tip, ...shadeOf(levels[r][i], HUE[m]) }
       }),
     }
   })

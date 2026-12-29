@@ -1,6 +1,6 @@
 /**
  * A finished game read back, for its "Partie" view in the statistics: its journal (without
- * the bids and cards taken back on a vote), its game document (seating, target, scores, and
+ * the bids and cards taken back on a vote), its game document (seating, target, blitz, and
  * who sat where, to find the reader's team and whether this device may keep an analysis)
  * and the analyses already kept.
  *
@@ -76,7 +76,7 @@ async function load(code: string, c: Client): Promise<GameReadBack> {
       if (data.version === ANALYSIS_VERSION && Array.isArray(data.judged))
         analyses.set(Number(d.id), data.judged)
     }
-    const played = { seating: g.seating, seats: g.seats, target: g.target, blitz: g.blitz, scores: g.scores }
+    const played = { seating: g.seating, seats: g.seats, target: g.target, blitz: g.blitz }
     return { events: withoutUndone(journal), game: played, analyses, uid }
   } catch (e) {
     if (e instanceof ReadBackError) throw e

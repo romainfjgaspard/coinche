@@ -14,9 +14,10 @@ import StatsSituations from './StatsSituations.vue'
 import { computed } from 'vue'
 import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { balance, cascade, averageBid, teamTallies } from '../game/stats'
+import { balance, biggestDeal, cascade, averageBid, scoredOnFall, teamTallies } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
 import { FELT, barFill } from './barFill'
+import { biggestDealFact, coinchesFact } from './gameFacts'
 
 const game = injectGameView()
 
@@ -78,6 +79,7 @@ const curve = computed(() => {
   const every = points.length > 21 ? 2 : 1
   const axis = points.map((p, i) => ({ i, n: p.deal, x: x(i) })).filter((d) => d.i > 0 && d.i % every === 0)
   // The point of the team that scored on a fallen contract is hollow: points won in defence.
+  // The last deal has larger points, drawn apart, hollow in the same case.
   const dots = points.flatMap((p, i) =>
     i === 0 || i === last
       ? []
@@ -86,7 +88,7 @@ const curve = computed(() => {
           x: x(i),
           y: y(p.scores[t]),
           us: t === usTeam.value,
-          fell: p.fell && p.scores[t] !== points[i - 1].scores[t],
+          fell: scoredOnFall(points, i, t),
         })),
   )
   return {
@@ -96,8 +98,20 @@ const curve = computed(() => {
     grid: [0, 1, 2, 3, 4].map((k) => ({ v: k * step, y: y(k * step) })),
     us: row(usTeam.value),
     them: row(themTeam.value),
-    endUs: { x: x(last), y: yU, lx: x(last) - 66, ly: usOnTop ? yU - 10 : yU + 18 },
-    endThem: { x: x(last), y: yT, lx: x(last) - 62, ly: usOnTop ? yT + 18 : yT - 10 },
+    endUs: {
+      x: x(last),
+      y: yU,
+      lx: x(last) - 66,
+      ly: usOnTop ? yU - 10 : yU + 18,
+      fell: scoredOnFall(points, last, usTeam.value),
+    },
+    endThem: {
+      x: x(last),
+      y: yT,
+      lx: x(last) - 62,
+      ly: usOnTop ? yT + 18 : yT - 10,
+      fell: scoredOnFall(points, last, themTeam.value),
+    },
   }
 })
 
@@ -131,10 +145,20 @@ const momentum = computed(() => {
 })
 
 // --- Par équipe
+const TEAM_HEADS: { label: string; title?: string }[] = [
+  { label: 'DONNES GAGN.' },
+  { label: 'PRISES' },
+  { label: 'RÉUSSIES' },
+  { label: 'ENCH. MOY', title: 'sur les contrats chiffrés, capots et générales à part' },
+  { label: 'COINCHES', title: 'gagnées / posées, sans les coinches de désespoir ni les surcoinches' },
+  { label: '★' },
+  { label: 'SCORE' },
+]
 const teams = computed(() => {
   const t = teamTallies(game.dealSummaries.value, seating.value)
   return ([usTeam.value, themTeam.value] as const).map((team) => {
     const e = t[team]
+    const b = game.teamBidding.value[team]
     return {
       name: `${team === usTeam.value ? 'Nous' : 'Eux'} — ${teamName(team)}`,
       color: team === usTeam.value ? GOLD : BLUE,
@@ -143,7 +167,7 @@ const teams = computed(() => {
         String(e.takes),
         String(e.made),
         e.averageBid === null ? '—' : String(e.averageBid),
-        `${e.coinches} / ${e.coinchesWon}`,
+        b.coinches ? `${b.coinchesWon}/${b.coinches}` : '—',
         String(e.shameStars),
         String(game.scores.value[team]),
       ],
@@ -179,11 +203,8 @@ const playedTricks = computed(() => {
   const list = game.dealSummaries.value.filter((d) => d.status !== null)
   const shameStars = list.filter((d) => d.shameStar)
   const forgets = list.filter((d) => d.beloteForgottenBy)
-  const biggest = [...list].sort((a, b) => Math.max(...b.scores) - Math.max(...a.scores))[0]
-  const coinched = list.filter((d) => d.coinchers.length > 0)
-  const t = teamTallies(game.dealSummaries.value, seating.value)
-  const coinchesWon = t[0].coinchesWon + t[1].coinchesWon
-  const coinchesMade = t[0].coinches + t[1].coinches
+  const biggest = biggestDealFact(biggestDeal(list), teamName, name)
+  const coinches = coinchesFact(game.coinches.value, name)
   return [
     {
       title: shameStars.length > 1 ? 'Étoiles de la honte' : 'Étoile de la honte',
@@ -194,31 +215,17 @@ const playedTricks = computed(() => {
             .join(', ')
         : 'aucune',
       color: shameStars.length ? RED_INK : LIGHT,
-      detail: shameStars.map((d) => `capot à la donne ${d.dealNumber}, annoncé ${d.value}`).join(' · '),
+      details: [shameStars.map((d) => `capot à la donne ${d.dealNumber}, annoncé ${d.value}`).join(' · ')],
     },
     {
       title: forgets.length > 1 ? 'Belotes oubliées' : 'Belote oubliée',
       value: forgets.length ? forgets.map((d) => name(d.beloteForgottenBy!)).join(', ') : 'aucune',
       color: forgets.length ? RED_INK : LIGHT,
-      detail: forgets.map((d) => `20 points laissés donne ${d.dealNumber}`).join(' · '),
+      details: [forgets.map((d) => `20 points laissés donne ${d.dealNumber}`).join(' · ')],
     },
-    {
-      title: 'Plus grosse donne',
-      value: biggest ? `${Math.max(...biggest.scores)} points` : '—',
-      color: GOLD,
-      detail: biggest?.taker
-        ? `${name(biggest.taker)}, contrat${biggest.multiplier > 1 ? ' coinché' : ''} donne ${biggest.dealNumber}`
-        : '',
-    },
-    {
-      title: 'Coinches',
-      value: coinchesMade
-        ? `${coinchesMade} donnée${coinchesMade > 1 ? 's' : ''}, ${coinchesWon} gagnée${coinchesWon > 1 ? 's' : ''}`
-        : 'aucune',
-      color: LIGHT,
-      detail: coinched.map((d) => `${d.coinchers.map(name).join(' et ')} donne ${d.dealNumber}`).join(', '),
-    },
-  ]
+    { title: 'Plus grosse donne', color: GOLD, ...biggest },
+    { title: 'Coinches', color: LIGHT, ...coinches },
+  ].map((f) => ({ ...f, details: f.details.filter(Boolean) }))
 })
 
 // --- The sub-tabs: bidding, play and deals, as on a phone.
@@ -328,16 +335,16 @@ const gameTimes = game.times
             :cx="curve.endUs.x"
             :cy="curve.endUs.y"
             r="5"
-            :fill="GOLD"
-            stroke="#0a2a1f"
+            :fill="curve.endUs.fell ? FELT : GOLD"
+            :stroke="curve.endUs.fell ? GOLD : FELT"
             stroke-width="2"
           />
           <circle
             :cx="curve.endThem.x"
             :cy="curve.endThem.y"
             r="5"
-            :fill="BLUE"
-            stroke="#0a2a1f"
+            :fill="curve.endThem.fell ? FELT : BLUE"
+            :stroke="curve.endThem.fell ? BLUE : FELT"
             stroke-width="2"
           />
           <text :x="curve.endUs.lx" :y="curve.endUs.ly" font-size="13" font-weight="700" :fill="GOLD">
@@ -398,16 +405,17 @@ const gameTimes = game.times
 
       <section>
         <h2 class="mb-2.5 text-[13px] font-semibold">Par équipe</h2>
-        <table class="mb-[22px] w-full border-collapse text-[13px]">
+        <table class="w-full border-collapse text-[13px]">
           <thead>
             <tr class="text-left text-[11px] tracking-[.06em] text-sage">
               <th class="pr-[18px] pb-2 font-semibold">ÉQUIPE</th>
               <th
-                v-for="c in ['DONNES GAGN.', 'PRISES', 'RÉUSSIES', 'ENCH. MOY', 'COINCHES', '★', 'SCORE']"
-                :key="c"
+                v-for="c in TEAM_HEADS"
+                :key="c.label"
                 class="pb-2 text-right font-semibold [&:not(:last-child)]:pr-[18px]"
+                :title="c.title"
               >
-                {{ c }}
+                {{ c.label }}
               </th>
             </tr>
           </thead>
@@ -424,6 +432,10 @@ const gameTimes = game.times
             </tr>
           </tbody>
         </table>
+        <p class="mt-2.5 mb-[22px] text-[11px] leading-normal text-dusk">
+          Enchère moyenne : sur les contrats chiffrés, capots et générales à part. Coinches : gagnées /
+          posées, sans les coinches de désespoir ; les surcoinches sont dans l'onglet Enchères.
+        </p>
 
         <h2 class="mb-2.5 text-[13px] font-semibold">Par joueur, donne par donne</h2>
         <table class="w-full border-collapse text-[13px]">
@@ -498,7 +510,7 @@ const gameTimes = game.times
           >
             <p class="text-[11px] text-sage">{{ f.title }}</p>
             <p class="mt-1 text-[15px] font-semibold" :style="{ color: f.color }">{{ f.value }}</p>
-            <p v-if="f.detail" class="mt-0.5 text-xs text-mist">{{ f.detail }}</p>
+            <p v-for="d in f.details" :key="d" class="mt-0.5 text-xs text-mist">{{ d }}</p>
           </div>
         </div>
       </section>

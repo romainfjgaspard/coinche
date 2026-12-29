@@ -49,7 +49,9 @@ describe('a finished game read back', () => {
   it('brings its journal, its game and the analyses of the current method', async () => {
     const r = await readGameBack(fresh())
     expect(r.events.map((e) => e.type)).toEqual(['deal_started', 'bid'])
-    expect(r.game).toMatchObject({ seating: GAME.seating, scores: [1010, 640], target: 1000 })
+    expect(r.game).toMatchObject({ seating: GAME.seating, target: 1000 })
+    // The scores of the view come from the journal: those of the document are not passed on.
+    expect(r.game).not.toHaveProperty('scores')
     expect([...r.analyses.keys()]).toEqual([2])
     expect(r.uid).toBe('u-reader')
   })

@@ -23,7 +23,6 @@ const EMPTY: GameSource = {
   dealer: DEFAULT_SEATING[1],
   target: RULES.target,
   blitz: false,
-  scores: [0, 0],
   us: 0,
   me: DEFAULT_SEATING[0],
 }

@@ -23,7 +23,6 @@ const played = (uid: string, analyses = new Map<number, []>()): GameReadBack => 
   game: {
     seating: SEATING,
     seats: Object.fromEntries(SEATING.map((p) => [p, { uid: `u-${p}` }])),
-    scores: [1010, 640],
   },
   analyses,
   uid,
@@ -44,7 +43,6 @@ describe('a finished game opened from the statistics', () => {
     expect(readGameBack).toHaveBeenCalledWith('KDVA')
     expect(status.value).toBe('ready')
     expect(view.us.value).toBe(0)
-    expect(view.scores.value).toEqual([1010, 640])
     // The analyses already kept show; this device may add the missing ones, under a neutral name.
     expect(view.analyses.byDeal.value.has(3)).toBe(true)
     expect(view.analyses.canAnalyze.value).toBe(true)

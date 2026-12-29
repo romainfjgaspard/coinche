@@ -158,9 +158,10 @@ export interface PlayingTime {
 }
 
 /**
- * Le temps de jeu d'une partie : d'une première annonce à la suivante, puis jusqu'à la
- * fin. Une partie reprise le lendemain ne doit pas compter la nuit : un intervalle de plus
- * de 20 minutes est une pause, remplacée par une donne de durée médiane.
+ * The playing time of a game: from the dealing of its first deal to the dealing of the
+ * next one, and so on until the end of the game. A game resumed the next day must not
+ * count the night: a gap of more than 20 minutes is a pause, replaced by a deal of median
+ * length.
  */
 export function playingTime(a: Archive): PlayingTime | null {
   const log = a.dealLog

@@ -32,7 +32,7 @@ export function untalliedTensNote(n: number): string {
 
 /** How to read a distribution grid and its colour switch. */
 const GRID_READING =
-  'Toucher ou survoler une case dit sa part, son nombre et, par palier, la réussite. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : les teintes s’étalent dans chaque colonne, de sa plus petite case (la plus pâle) à sa plus grande (la plus soutenue), ce qui montre qui est au-dessus des autres dans une colonne, même quand elle ne va que de 10 à 30 %.'
+  'Les parts sont arrondies ligne par ligne, pour que la ligne écrite fasse bien 100 % : deux cases de même nombre peuvent s’écrire à un point d’écart, et l’infobulle donne le nombre. Toucher ou survoler une case dit sa part, son nombre et, par palier, la réussite. Couleur à l’échelle du tableau : plus la case est soutenue, plus la part est grande, pour comparer les lignes. Par colonne : les teintes s’étalent dans chaque colonne, de sa plus petite case (la plus pâle) à sa plus grande (la plus soutenue), ce qui montre qui est au-dessus des autres dans une colonne, même quand elle ne va que de 10 à 30 %.'
 
 /** Les colonnes des tableaux des duos et des joueurs, groupe par groupe. */
 const TABLE_CALCUL = [
@@ -134,7 +134,8 @@ export const HELP = {
     calcul: [
       'On regarde la couleur du contrat final, et le preneur seulement. À l’ouverture : il l’a annoncée sans que son partenaire l’ait dite avant lui. En soutien : son partenaire l’avait dite avant sa première annonce dans cette couleur. Les relances n’y changent rien : « A 80♠, B 90♠, A 100♠ », si A prend, c’est à l’ouverture ; si B prend, en soutien.',
       'PRISES et RÉUSSITE : ses contrats dans chaque situation, et la part réussie. Le trait clair est la réussite de tout le groupe dans la même situation.',
-      'PANACHE (toutes les parties) : le minimum est 80, ou 10 de plus que la plus haute annonce adverse ; en soutien, aussi 10 de plus que la dernière annonce du partenaire dans la couleur. On mesure ce qu’il a annoncé au-delà, et la force de sa main (+1 par atout, +3 pour le valet, +2 pour le neuf, +2 par as extérieur, +1 par atout au-delà du quatrième, +2 par chicane). Chaque prise est comparée à la médiane de ce que les autres annoncent au-delà du minimum, dans la même situation, avec une main de même force (bande de 3 points) ; le panache est la moyenne de ces écarts, et une barre demande 10 prises comparées. Capots et générales à part.',
+      'COMPARÉES (COMP. sur téléphone) : celles de ses prises qui ont servi au panache, moins nombreuses que ses prises. Une prise n’est comparée que si sa main est connue, si ce n’est ni un capot ni une générale, et si un autre joueur a pris dans la même situation avec une main de même force.',
+      'PANACHE (toutes les parties) : le minimum est 80, ou 10 de plus que la plus haute annonce adverse ; en soutien, aussi 10 de plus que la dernière annonce du partenaire dans la couleur. On mesure ce qu’il a annoncé au-delà, et la force de sa main (+1 par atout, +3 pour le valet, +2 pour le neuf, +2 par as extérieur, +1 par atout au-delà du quatrième, +2 par chicane). Chaque prise est comparée à la médiane de ce que les autres annoncent au-delà du minimum, dans la même situation, avec une main de même force (bande de 3 points) ; le panache est la moyenne de ces écarts sur ses prises comparées, et une barre en demande 10 : avec 12 prises dont 8 comparées, pas de barre. Capots et générales à part.',
       'Calculé sur le résumé des donnes : une partie qui n’en a pas est laissée de côté, et le bloc dit combien.',
     ],
     example:
@@ -169,7 +170,7 @@ export const HELP = {
   tempsDeJeu: {
     principle: 'Combien de temps dure une partie, et une donne.',
     calcul:
-      'De la première annonce de la partie à sa fin, donne par donne. Plus de 20 minutes entre deux donnes, c’est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.',
+      'De la distribution de la première donne de la partie à sa fin, donne par donne : le temps passé au salon avant la première donne n’y est pas, les enchères de la première donne y sont. Plus de 20 minutes entre deux donnes, c’est une pause (une partie reprise le lendemain) : elle compte pour une donne de durée médiane.',
   },
   soirees: {
     principle: 'Les parties enchaînées le même soir.',
@@ -184,7 +185,7 @@ export const HELP = {
   prises: {
     principle: 'Qui a pris, et avec quel succès, dans cette partie.',
     calcul:
-      'Prises, réussies et enchère moyenne de chacun. Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
+      'Prises, réussies et enchère moyenne de chacun, sur ses contrats chiffrés (capots et générales à part, comme pour son équipe). Le bilan est ce que son équipe a marqué en le laissant prendre, moins ce qu’elle a offert quand il a chuté.',
   },
   impasses: {
     principle:
@@ -192,6 +193,7 @@ export const HELP = {
     calcul: [
       'Tentée : un joueur fournit une autre carte de la couleur entamée alors qu’il tient l’as et que personne n’a coupé. L’entameur n’en fait jamais, et l’atout entamé ne compte pas.',
       'L’issue se lit au pli où l’as tombe. Passée : l’as ramène ce pli. Dont dix piqué : dans ce pli, un adversaire a joué le dix de la couleur (le dix du partenaire, ou celui d’une autre couleur, laisse l’impasse passée). Ratée : l’as est coupé, ou part en défausse.',
+      'La barre et la part des passées se lisent sur les impasses tentées. La part des dix piqués s’écrit avec sa base, « 20 % (4 sur 20) » : les impasses dont on a le compte des dix, moins nombreuses que les tentées tant que d’anciennes parties ne l’ont pas.',
     ],
     example:
       'Viv garde l’as de pique sur le roi entamé par Benel. Deux plis plus tard, elle le joue et Roux, son adversaire, fournit le dix : passée, dix piqué. Si c’était Romain, son partenaire, qui avait fourni le dix : passée seulement.',

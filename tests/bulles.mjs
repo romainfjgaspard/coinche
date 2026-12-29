@@ -110,7 +110,10 @@ for (const size of SIZES) {
     const count = await buttons.count()
     for (let i = 0; i < count; i++) {
       const button = buttons.nth(i)
-      await button.scrollIntoViewIfNeeded()
+      // The button goes to the middle of the screen: left at the bottom, it may sit under
+      // the « C'est à toi » banner fixed there when it is this player's turn, and the click
+      // would then scroll the page to reach it, which counts as a move.
+      await button.evaluate((b) => b.scrollIntoView({ block: 'center' }))
       // The pointer left where the previous button was: after the scroll it may rest on a
       // visual whose hover tooltip would open, then close at the click and count as a move.
       await page.mouse.move(1, 1)

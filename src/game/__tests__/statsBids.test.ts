@@ -3,7 +3,16 @@ import type { ArchiveDeal } from '../archive'
 import type { BiddingEntry } from '../bidding'
 import type { Suit } from '../cards'
 import { DEFAULT_SEATING } from '../players'
-import { biddingOf, contractDeclaration, situationOf, takeSituation, groupSituations } from '../statsBids'
+import {
+  biddingOf,
+  contractDeclaration,
+  groupSituations,
+  laidCoinches,
+  situationOf,
+  sumBidding,
+  takeSituation,
+  teamBidding,
+} from '../statsBids'
 
 // Default seating: Romain and Viv against Benel and Roux.
 const S = DEFAULT_SEATING
@@ -160,5 +169,35 @@ describe('coinches and surcoinches laid', () => {
 
   it('counts the surcoinches won when the contract is made', () => {
     expect(biddingOf(deals, S).get('viv')).toMatchObject({ surcoinches: 2, surcoinchesWon: 1, coinches: 0 })
+  })
+
+  it('lists every coinche and surcoinche laid, the desperate one marked', () => {
+    const numbered = deals.map((d, i) => ({ ...d, dealNumber: i + 1 }))
+    expect(laidCoinches(numbered)).toEqual([
+      { dealNumber: 1, player: 'benel', kind: 'coinche', desperate: false, won: true },
+      { dealNumber: 2, player: 'roux', kind: 'coinche', desperate: false, won: false },
+      { dealNumber: 2, player: 'viv', kind: 'surcoinche', desperate: false, won: true },
+      { dealNumber: 3, player: 'benel', kind: 'coinche', desperate: true, won: false },
+      { dealNumber: 4, player: 'roux', kind: 'coinche', desperate: false, won: true },
+      { dealNumber: 4, player: 'viv', kind: 'surcoinche', desperate: false, won: false },
+    ])
+  })
+
+  it('counts a team as its two players added up, and the table as its two teams', () => {
+    const lines = biddingOf(deals, S)
+    const [romainViv, benelRoux] = teamBidding(lines, S)
+    expect(romainViv).toMatchObject({ coinches: 0, coinchesWon: 0, surcoinches: 2, surcoinchesWon: 1 })
+    expect(benelRoux).toMatchObject({ coinches: 3, coinchesWon: 2, surcoinches: 0, surcoinchesWon: 0 })
+    // What the list of laid coinches counts is what the lines count.
+    const counted = laidCoinches(deals).filter((c) => c.kind === 'coinche' && !c.desperate)
+    expect(sumBidding([romainViv, benelRoux])).toMatchObject({
+      coinches: counted.length,
+      coinchesWon: counted.filter((c) => c.won).length,
+    })
+  })
+
+  it('gives an empty line to a team that laid nothing and took nothing', () => {
+    expect(teamBidding(new Map(), S)).toEqual([sumBidding([]), sumBidding([])])
+    expect(sumBidding([])).toMatchObject({ coinches: 0, surcoinches: 0, opening: 0 })
   })
 })

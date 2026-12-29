@@ -112,19 +112,67 @@ export function addBidding(
       line[situation] += 1
       if (made) line[`${situation}Made`] += 1
     }
-    for (const b of d.bids) {
-      if (b.kind === 'coinche' && !d.desperate) {
-        const line = lineOf(b.player)
-        line.coinches += 1
-        if (!made) line.coinchesWon += 1
-      } else if (b.kind === 'surcoinche') {
-        const line = lineOf(b.player)
-        line.surcoinches += 1
-        if (made) line.surcoinchesWon += 1
-      }
+    for (const c of laidCoinches([d])) {
+      if (c.desperate) continue
+      const line = lineOf(c.player)
+      line[`${c.kind}s`] += 1
+      if (c.won) line[`${c.kind}sWon`] += 1
     }
   }
   return into
+}
+
+/** A coinche or a surcoinche laid in a deal played to its end. */
+export interface LaidCoinche {
+  dealNumber: number
+  player: PlayerId
+  kind: 'coinche' | 'surcoinche'
+  /**
+   * A coinche laid when the taker won the game by making his contract: it cost nothing, and
+   * counts in no line. The surcoinche that answers it is never desperate.
+   */
+  desperate: boolean
+  /** A coinche is won when the contract fails, a surcoinche when it is made */
+  won: boolean
+}
+
+/**
+ * Every coinche and surcoinche of these deals, in the order they were laid: the one reading
+ * behind the counts of each player, of each team, and the list of who coinched when.
+ */
+export function laidCoinches(deals: ArchiveDeal[]): LaidCoinche[] {
+  return deals.flatMap((d) => {
+    if (!d.taker) return []
+    const made = d.status !== 'down'
+    return d.bids.flatMap((b): LaidCoinche[] =>
+      b.kind === 'coinche'
+        ? [{ dealNumber: d.dealNumber, player: b.player, kind: b.kind, desperate: d.desperate, won: !made }]
+        : b.kind === 'surcoinche'
+          ? [{ dealNumber: d.dealNumber, player: b.player, kind: b.kind, desperate: false, won: made }]
+          : [],
+    )
+  })
+}
+
+/** Several lines added up: the two players of a team, or the whole table. */
+export function sumBidding(lines: BiddingLine[]): BiddingLine {
+  const out = emptyBiddingLine()
+  for (const l of lines) for (const k of Object.keys(out) as (keyof BiddingLine)[]) out[k] += l[k]
+  return out
+}
+
+/** The bidding of each team of one game: the lines of its two players added up. */
+export const teamBidding = (
+  bidding: Map<PlayerId, BiddingLine>,
+  seating: Seating,
+): [BiddingLine, BiddingLine] => {
+  const of = (team: 0 | 1): BiddingLine =>
+    sumBidding(
+      seating
+        .filter((p) => teamOfPlayer(p, seating) === team)
+        .map((p) => bidding.get(p) ?? emptyBiddingLine()),
+    )
+  return [of(0), of(1)]
 }
 
 /** The takes and those made, in one situation. */
