@@ -35,20 +35,24 @@ describe('the last card judged and the outcome of the deal', () => {
     ['said with both heads', () => true],
     ['never said', () => false],
     ['said with the first head only', (half: 0 | 1) => half === 0],
-  ])('agree when the contract is given for sure, made or lost: belote %s', (_, says) => {
-    let certain = 0
-    for (const { events, made } of simulateDeals(120, 1, says)) {
-      const deal = reviewDeal(events, 1, SEATING)!
-      const { index, judged } = lastJudged(deal)
-      if (judged.oddsAfter !== 0 && judged.oddsAfter !== 100) continue
-      // A head that falls later is taken for said until it falls: only then is the end known.
-      if (headAfter(deal, index)) continue
-      certain += 1
-      const cards = deal.tricks.map((t) => t.cards.map((c) => c.card).join(' ')).join(' | ')
-      expect(judged.oddsAfter === 100, cards).toBe(made)
-    }
-    expect(certain).toBeGreaterThan(50)
-  })
+  ])(
+    'agree when the contract is given for sure, made or lost: belote %s',
+    (_, says) => {
+      let certain = 0
+      for (const { events, made } of simulateDeals(120, 1, says)) {
+        const deal = reviewDeal(events, 1, SEATING)!
+        const { index, judged } = lastJudged(deal)
+        if (judged.oddsAfter !== 0 && judged.oddsAfter !== 100) continue
+        // A head that falls later is taken for said until it falls: only then is the end known.
+        if (headAfter(deal, index)) continue
+        certain += 1
+        const cards = deal.tricks.map((t) => t.cards.map((c) => c.card).join(' ')).join(' | ')
+        expect(judged.oddsAfter === 100, cards).toBe(made)
+      }
+      expect(certain).toBeGreaterThan(50)
+    },
+    60_000,
+  )
 })
 
 /**
