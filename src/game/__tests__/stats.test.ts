@@ -13,6 +13,7 @@ import {
   biggestDeal,
   momentum,
   runningScores,
+  takeOutcomes,
   tallies,
   teamTallies,
 } from '../stats'
@@ -114,6 +115,23 @@ describe('momentum', () => {
       { deal: 3, team: 1, points: 110, fell: false },
       { deal: 4, team: 0, points: 120, fell: false },
     ])
+  })
+})
+
+describe('the outcome of each take', () => {
+  it('names the team that took, and whether it made its contract', () => {
+    const outcomes = takeOutcomes(deals(GAME, DEFAULT_SEATING), DEFAULT_SEATING)
+    expect([...outcomes]).toEqual([
+      [1, { team: 0, made: true }],
+      [2, { team: 1, made: false }],
+      [3, { team: 1, made: true }],
+      [4, { team: 0, made: true }],
+    ])
+  })
+
+  it('leaves out the deal in progress', () => {
+    const list = deals([...GAME, ...deal({ n: 5, taker: 'romain' })], DEFAULT_SEATING)
+    expect(takeOutcomes(list, DEFAULT_SEATING).has(5)).toBe(false)
   })
 })
 

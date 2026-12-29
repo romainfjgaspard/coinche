@@ -7,12 +7,14 @@
  *   launched the colour of the contract) or in support (his partner had said it first).
  * - Each player's own takes at the opening and in support, with the contracts made.
  * - The coinches and surcoinches each one laid, won or lost; desperate coinches aside.
+ * - The tier of a contract, and each player's takes tier by tier.
  *
  * Pure: neither Firestore nor Vue.
  */
 import type { ArchiveDeal } from './archive'
 import type { BiddingEntry, Declaration } from './bidding'
 import { type PlayerId, type Seating, teamOfPlayer } from './players'
+import { BID_LEVELS, bidCategory } from './statsBidding'
 
 /**
  * At the opening: the player launched the colour of the contract, his partner had not said
@@ -196,3 +198,40 @@ export function groupSituations(lines: BiddingLine[]): Record<Situation, Situati
 /** The bidding of each player of one game: the game in progress. */
 export const biddingOf = (deals: ArchiveDeal[], seating: Seating): Map<PlayerId, BiddingLine> =>
   addBidding(new Map(), deals, seating)
+
+/**
+ * Contracts at each tier (`BID_LEVELS` of statsBidding: 80 to 170, capot, générale),
+ * split by outcome: made and failed for a contract; won and lost for a coinche, which is
+ * won when the contract fails. Both arrays follow the order of `BID_LEVELS`.
+ */
+export interface TierCounts {
+  wins: number[]
+  losses: number[]
+}
+
+export const emptyTiers = (): TierCounts => ({
+  wins: BID_LEVELS.map(() => 0),
+  losses: BID_LEVELS.map(() => 0),
+})
+
+/** The tier of the contract of a deal, as an index of `BID_LEVELS`: its last announcement. -1 when all passed. */
+export function contractTier(d: ArchiveDeal): number {
+  const last = [...d.bids]
+    .reverse()
+    .find((b) => b.kind === 'contract' || b.kind === 'capot' || b.kind === 'generale')
+  const tier = last ? bidCategory(last) : null
+  return tier ? BID_LEVELS.indexOf(tier) : -1
+}
+
+/** The takes of each player over these deals, tier by tier: made and failed. Only those who took are in it. */
+export function takesByTier(deals: ArchiveDeal[]): Map<PlayerId, TierCounts> {
+  const tiers = new Map<PlayerId, TierCounts>()
+  for (const d of deals) {
+    const tier = contractTier(d)
+    if (!d.taker || tier < 0) continue
+    if (!tiers.has(d.taker)) tiers.set(d.taker, emptyTiers())
+    const line = tiers.get(d.taker)!
+    ;(d.status === 'down' ? line.losses : line.wins)[tier] += 1
+  }
+  return tiers
+}

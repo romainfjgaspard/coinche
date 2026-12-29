@@ -119,6 +119,25 @@ export function runningScores(list: DealSummary[]): ScorePoint[] {
   return points
 }
 
+/** What the contract of a deal became: the team that took it, and whether it made it. */
+export interface TakeOutcome {
+  team: Team
+  made: boolean
+}
+
+/**
+ * The outcome of every deal played to its end, by deal number: the score curve marks it on
+ * the line of the team that took. The deal in progress and a deal nobody took are not in it.
+ */
+export function takeOutcomes(list: DealSummary[], seating: Seating): Map<number, TakeOutcome> {
+  const outcomes = new Map<number, TakeOutcome>()
+  for (const d of list) {
+    if (d.status === null || !d.taker) continue
+    outcomes.set(d.dealNumber, { team: teamOfPlayer(d.taker, seating), made: d.status !== 'down' })
+  }
+  return outcomes
+}
+
 /**
  * One bar per deal: the team that scored, how much, and whether it scored on the taker's
  * fall (`fell`) rather than by making its own contract. The momentum.

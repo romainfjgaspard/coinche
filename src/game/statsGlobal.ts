@@ -4,13 +4,22 @@
  * Pur : on ne relit jamais le journal ici. Chaque partie terminée a déposé son
  * condensé, et c'est lui qu'on additionne.
  */
-import { type Archive, type ArchiveDeal, type PlayerArchive, type TakeDetail, endOf } from './archive'
+import { type Archive, type PlayerArchive, type TakeDetail, endOf } from './archive'
 import { RULES } from './rules'
 import { type Panache, type TakeStrength, isMeasured, panacheBySituation } from './strength'
 import { PLAYER_IDS, type PlayerId, type Seating, isBotId, levelOfBotId, teamOfPlayer } from './players'
 import { addTiming } from './stats'
 import { withDealLog } from './statsDealLog'
-import { type BiddingLine, type Situation, addBidding } from './statsBids'
+import {
+  type BiddingLine,
+  type Situation,
+  type TierCounts,
+  addBidding,
+  contractTier,
+  emptyTiers,
+} from './statsBids'
+
+export type { TierCounts }
 import {
   type Gaps,
   type BidDistribution,
@@ -18,7 +27,6 @@ import {
   type BidCategory,
   BID_LEVELS,
   addDistribution,
-  bidCategory,
   emptyGaps,
   emptyTimes,
 } from './statsBidding'
@@ -481,16 +489,6 @@ export function takesWithStrength(archives: Archive[]): TakeStrength[] {
 
 // --- "How high each one climbs" and "how high each one coinches": one grid line per duo or player.
 
-/**
- * Contracts at each tier (`BID_LEVELS` of statsBidding: 80 to 170, capot, générale),
- * split by outcome: made and failed for a contract; won and lost for a coinche, which is
- * won when the contract fails. Both arrays follow the order of `BID_LEVELS`.
- */
-export interface TierCounts {
-  wins: number[]
-  losses: number[]
-}
-
 /** A line of "how high each one climbs": its contracts by tier, and what the deal log says of them. */
 export interface ClimbLine extends TierCounts {
   /** Its contracts in the games that have a deal log: the base of the next two counts. */
@@ -511,10 +509,6 @@ export interface TierGrids {
   unlogged: number
 }
 
-const emptyTiers = (): TierCounts => ({
-  wins: BID_LEVELS.map(() => 0),
-  losses: BID_LEVELS.map(() => 0),
-})
 const emptyClimb = (): ClimbLine => ({
   ...emptyTiers(),
   loggedTakes: 0,
@@ -528,15 +522,6 @@ const emptyClimb = (): ClimbLine => ({
 function tierOfTake(d: TakeDetail): number {
   const tier: BidCategory = d.capot ? 'capot' : d.value > 170 ? 'generale' : (String(d.value) as BidCategory)
   return BID_LEVELS.indexOf(tier)
-}
-
-/** The tier of the contract of a logged deal: its last announcement. */
-function tierOfDeal(d: ArchiveDeal): number {
-  const last = [...d.bids]
-    .reverse()
-    .find((b) => b.kind === 'contract' || b.kind === 'capot' || b.kind === 'generale')
-  const tier = last ? bidCategory(last) : null
-  return tier ? BID_LEVELS.indexOf(tier) : -1
 }
 
 function count(c: TierCounts, tier: number, won: boolean): void {
@@ -601,7 +586,7 @@ export function tierGrids(archives: Archive[], kind: 'duo' | 'player'): TierGrid
       if (coinche && !d.desperate) {
         taker.coinched += 1
         if (made) taker.coinchedMade += 1
-        count(coinchesOf(keyOf(coinche.player)), tierOfDeal(d), !made)
+        count(coinchesOf(keyOf(coinche.player)), contractTier(d), !made)
       }
       for (const b of d.bids) {
         if (b.kind !== 'surcoinche') continue
