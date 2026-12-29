@@ -922,13 +922,17 @@ export const useSession = defineStore('session', () => {
   }
 
   /**
-   * Keeps the analysis of a deal for the four: nobody will have to run it again. It shows
-   * once it is kept; rejects when it could not be.
+   * Keeps the analysis of a deal for the four players of a game: nobody will have to run it
+   * again. It shows once it is kept, if this device still sits there; rejects when it could
+   * not be kept.
    */
-  async function storeAnalysis(dealNumber: number, judged: JudgedCard[]): Promise<void> {
-    const gameCode = code.value
-    if (!gameCode || !playerId.value) return
-    const kept = await saveAnalysis(gameCode, dealNumber, judged, playerId.value)
+  async function storeAnalysis(
+    gameCode: string,
+    by: PlayerId,
+    dealNumber: number,
+    judged: JudgedCard[],
+  ): Promise<void> {
+    const kept = await saveAnalysis(gameCode, dealNumber, judged, by)
     if (code.value === gameCode) analyses.value = new Map(analyses.value).set(dealNumber, kept)
   }
 

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
- * L'analyse de toute la partie, à la demande : chaque donne jouée passe à l'analyse
- * carte par carte, l'une après l'autre. On en tire la justesse de chacun sur la partie
- * et les plus gros tournants — les cartes qui ont coûté le plus de chances à leur camp.
+ * The analysis of a whole game, on demand: every deal played goes through the card-by-card
+ * analysis, one after the other. It gives how accurately each one played, and the biggest
+ * turning points: the cards that cost their side the most.
+ *
+ * It goes on when this screen is left (see `useDealAnalysis`), and shows where it is on return.
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
 import CardText from './CardText.vue'
@@ -13,27 +15,24 @@ import { QUALITY_COLOR, QUALITY_SYMBOL } from './qualityMarks'
 import { analyzableDeals } from '../game/review'
 import { nameOf } from '../stores/roster'
 import { notKeptText } from '../composables/useAnalysisSummaries'
-import { useCardAnalysis } from '../composables/useCardAnalysis'
+import { useDealAnalysis } from '../composables/useDealAnalysis'
 import { injectGameView } from '../composables/useGameView'
 
 const game = injectGameView()
-/** Only a device that sat at the game may run an analysis and keep it. */
-const canAnalyze = game.analyses.canAnalyze
-const { done, total, error, launch } = useCardAnalysis()
+const { ask, stop, taskOf, tasksOf, roundOf } = useDealAnalysis()
+/** Null on a device that may not run an analysis and keep it. */
+const keeper = game.analyses.keeper
 
-/** Les donnes qui se prêtent à l'analyse : jouées jusqu'au bout, contrat à la couleur ou capot. */
+/** The deals that can be analysed: played to the end, with a suit as trumps or a capot. */
 const deals = computed(() => analyzableDeals(game.events.value, game.seating.value))
 
-const pendingAction = ref(false)
-const dealInProgress = ref(0)
-/** Combien de donnes le calcul doit couvrir, pour la barre de progression. */
-const todoCount = ref(0)
-
-/**
- * Les donnes déjà analysées, par n'importe lequel des quatre, sont gardées en base : on
- * ne calcule que les autres, et le bilan s'affiche d'emblée quand rien ne manque.
- */
-const known = (n: number): JudgedCard[] | undefined => game.analyses.byDeal.value.get(n)
+/** The analyses kept, by any of the four: only the others are computed. */
+const known = (n: number): JudgedCard[] | null => {
+  const kept = game.analyses.byDeal.value.get(n)
+  if (kept || !keeper.value) return kept ?? null
+  const task = taskOf(keeper.value.code, n)
+  return task?.state === 'kept' ? task.judged : null
+}
 const missing = computed(() => deals.value.filter((d) => !known(d.number)))
 const outcomes = computed<{ number: number; judged: JudgedCard[] }[] | null>(() =>
   deals.value.length && !missing.value.length
@@ -41,33 +40,28 @@ const outcomes = computed<{ number: number; judged: JudgedCard[] }[] | null>(() 
     : null,
 )
 
-/** What the last run could not do: a deal not computed, or an analysis or a summary not kept. */
-const failure = ref<string | null>(null)
+/** Where the analyses of the game are, whoever asked for them on this device: a deal or all. */
+const progress = computed(() => {
+  const round = keeper.value && roundOf(keeper.value.code)
+  if (!round) return null
+  const now = tasksOf(keeper.value!.code).find((t) => t.state === 'computing' || t.state === 'keeping')
+  const share = now?.total ? now.done / now.total : 0
+  return { rank: round.over + 1, asked: round.asked, percent: (100 * (round.over + share)) / round.asked }
+})
+/** What could not be done: a deal not computed, or an analysis or a summary not kept. */
+const failure = computed(() => {
+  const failed = keeper.value
+    ? tasksOf(keeper.value.code).find((t) => t.state === 'notComputed' || t.state === 'notKept')
+    : undefined
+  if (!failed) return null
+  return failed.state === 'notKept' ? notKeptText(failed.error) : `Donne ${failed.deal} : le calcul a échoué.`
+})
 
-async function analyze(): Promise<void> {
-  pendingAction.value = true
-  failure.value = null
-  const todo = missing.value
-  todoCount.value = todo.length
-  for (const [i, d] of todo.entries()) {
-    dealInProgress.value = i + 1
-    // Un autre joueur a pu la finir entre-temps : on ne la refait pas.
-    if (known(d.number)) continue
-    const judged = await launch(d, game.seating.value)
-    if (!judged) {
-      if (error.value) failure.value = `Donne ${d.number} : le calcul a échoué.`
-      continue
-    }
-    try {
-      await game.analyses.store(d.number, judged)
-    } catch (e) {
-      // The next deals would be computed for nothing: they would not be kept either.
-      console.warn('[analyses] non gardée', d.number, e)
-      failure.value = notKeptText(e)
-      break
-    }
-  }
-  pendingAction.value = false
+function analyze(): void {
+  if (keeper.value) ask(keeper.value, game.seating.value, missing.value)
+}
+function stopIt(): void {
+  if (keeper.value) stop(keeper.value.code)
 }
 
 const ORDER: Quality[] = ['best', 'good', 'inaccuracy', 'mistake', 'blunder']
@@ -112,41 +106,59 @@ const nameColor = (p: PlayerId): string =>
         juste, et quelles cartes ont coûté le plus cher.
       </p>
       <!-- Only a device that sat at the game runs an analysis; the others see those kept -->
-      <p v-if="!canAnalyze" class="mt-2 text-[13px] lg:text-xs text-dusk">
+      <p v-if="!keeper" class="mt-2 text-[13px] lg:text-xs text-dusk">
         {{
           !deals.length
             ? 'Aucune donne à analyser.'
             : `${deals.length - missing.length} donne${deals.length - missing.length > 1 ? 's' : ''} analysée${deals.length - missing.length > 1 ? 's' : ''} sur ${deals.length}. L'analyse se lance depuis un appareil qui était à la partie.`
         }}
       </p>
-      <button
-        v-else-if="!pendingAction"
-        type="button"
-        :disabled="!deals.length"
-        class="mt-3 h-10 w-full cursor-pointer rounded-xl bg-gold text-[15px] lg:text-sm font-bold text-felt transition enabled:hover:brightness-110 disabled:opacity-40"
-        @click="analyze"
-      >
-        {{
-          !deals.length
-            ? 'Aucune donne à analyser'
-            : missing.length === deals.length
-              ? `Analyser les ${deals.length} donne${deals.length > 1 ? 's' : ''} · environ ${Math.max(1, Math.round((deals.length * DEAL_SECONDS) / 60))} min`
-              : `Analyser ${missing.length === 1 ? 'la donne restante' : `les ${missing.length} donnes restantes`} · ${deals.length - missing.length} déjà faite${deals.length - missing.length > 1 ? 's' : ''}`
-        }}
-      </button>
-      <div v-else class="mt-3">
-        <div class="h-2 overflow-hidden rounded-full bg-white/10">
-          <div
-            class="h-full rounded-full bg-gold transition-all"
-            :style="{
-              width: `${(100 * (dealInProgress - 1 + (total ? done / total : 0))) / Math.max(1, todoCount)}%`,
-            }"
-          ></div>
+      <template v-else>
+        <!-- The button and the progress take the same place: nothing moves at the click -->
+        <div v-if="progress" class="mt-3 flex h-10 items-center gap-3" role="status">
+          <div class="min-w-0 flex-1">
+            <div class="h-2 overflow-hidden rounded-full bg-white/10">
+              <div
+                class="h-full rounded-full bg-gold transition-all"
+                :style="{ width: `${progress.percent}%` }"
+              ></div>
+            </div>
+            <p class="mt-1 truncate text-[13px] lg:text-xs text-sage">
+              Donne {{ progress.rank }} sur {{ progress.asked }}…
+            </p>
+          </div>
+          <button
+            type="button"
+            class="h-10 shrink-0 cursor-pointer rounded-xl border border-white/15 px-4 text-[15px] lg:text-sm font-medium text-mist transition hover:border-white/35"
+            @click="stopIt"
+          >
+            Arrêter
+          </button>
         </div>
-        <p class="mt-1.5 text-center text-[13px] lg:text-xs text-sage">
-          Donne {{ dealInProgress }} sur {{ todoCount }}…
+        <button
+          v-else
+          type="button"
+          :disabled="!deals.length"
+          class="mt-3 block h-10 w-full cursor-pointer rounded-xl bg-gold text-sm leading-tight font-bold text-felt transition enabled:hover:brightness-110 disabled:opacity-40"
+          @click="analyze"
+        >
+          {{
+            !deals.length
+              ? 'Aucune donne à analyser'
+              : missing.length === deals.length
+                ? `Analyser les ${deals.length} donne${deals.length > 1 ? 's' : ''} · environ ${Math.max(1, Math.round((deals.length * DEAL_SECONDS) / 60))} min`
+                : `Analyser ${missing.length === 1 ? 'la donne restante' : `les ${missing.length} donnes restantes`}`
+          }}<span v-if="missing.length < deals.length" class="max-lg:hidden">
+            · {{ deals.length - missing.length }} déjà faite{{
+              deals.length - missing.length > 1 ? 's' : ''
+            }}</span
+          >
+        </button>
+        <p v-if="deals.length" class="mt-1.5 text-[13px] lg:text-xs text-dusk">
+          Tu peux quitter cet écran : l'analyse se poursuit. Fermer ou recharger la page l'arrête, et les
+          donnes déjà faites sont gardées.
         </p>
-      </div>
+      </template>
     </template>
 
     <template v-else>

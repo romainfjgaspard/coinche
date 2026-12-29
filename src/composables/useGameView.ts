@@ -23,17 +23,28 @@ import { useSession } from '../stores/session'
 import { gameColors } from './playerColors'
 import { keepSummary } from './useAnalysisSummaries'
 
-/** The card-by-card analyses of the game: those already kept, and who may add one. */
-export interface GameAnalyses {
-  /** The analyses already kept, by deal number */
-  byDeal: Readonly<Ref<ReadonlyMap<number, JudgedCard[]>>>
-  /** This device sat at the game: it may run an analysis and keep it for everyone */
-  canAnalyze: Readonly<Ref<boolean>>
+/**
+ * What keeps the analyses of one game, whatever the screen shows by the time one is computed:
+ * the player may have closed the view, or sat at another table.
+ */
+export interface AnalysisKeeper {
+  /** The game they belong to */
+  code: string
+  /** The deal already has its analysis, from this device or another one */
+  has: (dealNumber: number) => boolean
   /**
    * Keeps the analysis of a deal for everyone, and the summary of a finished game with its
    * last one. Rejects when one of them could not be kept (see `notKeptText`).
    */
-  store: (dealNumber: number, judged: JudgedCard[]) => Promise<void>
+  keep: (dealNumber: number, judged: JudgedCard[]) => Promise<void>
+}
+
+/** The card-by-card analyses of the game: those already kept, and what adds one. */
+export interface GameAnalyses {
+  /** The analyses already kept, by deal number */
+  byDeal: Readonly<Ref<ReadonlyMap<number, JudgedCard[]>>>
+  /** Null when this device may not run an analysis and keep it for everyone */
+  keeper: Readonly<Ref<AnalysisKeeper | null>>
 }
 
 export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
@@ -139,6 +150,22 @@ export function sessionSource(session: ReturnType<typeof useSession>): GameSourc
   }
 }
 
+/** Keeps the analyses of the game this device sits at, in the name of its player. */
+function sessionKeeper(session: ReturnType<typeof useSession>): AnalysisKeeper | null {
+  const { code, playerId } = session
+  if (!code || !playerId) return null
+  return {
+    code,
+    has: (n) => session.code === code && session.analyses.has(n),
+    keep: async (n, judged) => {
+      await session.storeAnalysis(code, playerId, n, judged)
+      // Still at this game, and finished: the last analysis brings its summary.
+      if (session.code === code && session.game?.phase === 'finished')
+        await keepSummary(code, analyzableDeals(session.events, session.seating), session.analyses)
+    },
+  }
+}
+
 /** One view of the game in progress per session, kept for the whole life of the app. */
 const sessionViews = new WeakMap<object, GameView>()
 
@@ -150,14 +177,7 @@ export function sessionGameView(): GameView {
     view = effectScope(true).run(() =>
       useGameView(() => sessionSource(session), {
         byDeal: computed(() => session.analyses),
-        canAnalyze: computed(() => Boolean(session.code && session.playerId)),
-        store: async (n, judged) => {
-          const code = session.code
-          await session.storeAnalysis(n, judged)
-          // Still the same game, and finished: the last analysis brings its summary.
-          if (code && session.code === code && session.game?.phase === 'finished')
-            await keepSummary(code, analyzableDeals(session.events, session.seating), session.analyses)
-        },
+        keeper: computed(() => sessionKeeper(session)),
       }),
     )!
     sessionViews.set(session, view)
@@ -168,6 +188,5 @@ export function sessionGameView(): GameView {
 /** Analyses that nobody may add to: a game read before its journal arrives. */
 export const noAnalyses = (): GameAnalyses => ({
   byDeal: ref(new Map()),
-  canAnalyze: computed(() => false),
-  store: async () => {},
+  keeper: ref(null),
 })

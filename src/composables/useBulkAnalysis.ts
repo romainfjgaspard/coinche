@@ -12,7 +12,7 @@ import { keepAnalysis, readGameBack } from '../firebase/readBack'
 import { analyzableDeals } from '../game/review'
 import type { PlayerId } from '../game/players'
 import { keepSummary, loadSummaries, summaries } from './useAnalysisSummaries'
-import { type DealRun, analyzeInWorkers } from './useCardAnalysis'
+import { type DealRun, analyzeInWorkers } from './analysisWorkers'
 
 export interface BulkProgress {
   /** Rank of the game being analysed, from 1, and how many games the run covers */

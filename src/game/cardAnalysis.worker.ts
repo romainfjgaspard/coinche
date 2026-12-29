@@ -1,6 +1,6 @@
 /**
- * Un fil de l'analyse carte par carte : il juge les cartes qu'on lui confie et dit où il
- * en est. Plusieurs fils se partagent une donne (voir `useCardAnalysis`).
+ * One worker of the card-by-card analysis: it judges the cards it is given and says how far
+ * it is. Several share a deal (see `composables/analysisWorkers.ts`).
  */
 import { analyzeCards } from './cardAnalysis'
 import type { ReviewedDeal } from './review'

@@ -48,17 +48,15 @@ vi.mock('../../game/review', async (original) => ({
   analyzableDeals: () => DEALS,
 }))
 const computed: number[] = []
-vi.mock('../../composables/useCardAnalysis', async () => {
-  const { ref } = await import('vue')
-  const judge = async (d: { number: number }) => {
+/** What a computation waits for before it ends. */
+let gate: Promise<void> = Promise.resolve()
+vi.mock('../../composables/analysisWorkers', () => ({
+  analyzeInWorkers: (d: { number: number }) => {
     computed.push(d.number)
-    return [card('viv', 'best'), card('roux', 'blunder')]
-  }
-  return {
-    useCardAnalysis: () => ({ done: ref(0), total: ref(32), error: ref(null), launch: judge }),
-    analyzeInWorkers: (d: { number: number }) => ({ result: judge(d), cancel: () => {} }),
-  }
-})
+    const result = gate.then(() => [card('viv', 'best'), card('roux', 'blunder')])
+    return { result, cancel: () => {} }
+  },
+}))
 vi.mock('../../stores/session', () => ({ useSession: () => ({ playerId: 'viv', archives: [] }) }))
 vi.mock('../../stores/roster', () => ({ nameOf: (p: string) => p[0].toUpperCase() + p.slice(1) }))
 
@@ -98,6 +96,7 @@ beforeEach(() => {
   db.summaries.clear()
   db.refuses = null
   computed.length = 0
+  gate = Promise.resolve()
 })
 
 describe('the button of "Qualité du jeu"', () => {
@@ -140,6 +139,22 @@ describe('a finished game analysed from its own view', () => {
     // The table, already on screen, takes the game without anything read again.
     expect(quality.text()).toContain('1 partie analysée sur 1 dans cette sélection')
     expect(quality.findAll('tbody tr').map((r) => r.text())).toHaveLength(2)
+  })
+
+  it('goes on when the view is left: one opened again meanwhile says where it is, then shows it', async () => {
+    let release: () => void = () => {}
+    gate = new Promise((r) => (release = r))
+    const { gameView } = await open()
+    const left = await gameView('AAAA')
+    await left.get('button').trigger('click')
+    left.unmount()
+    const back = await gameView('AAAA')
+    expect(back.get('[role="status"]').text()).toContain('Donne 1 sur 3')
+    release()
+    await flushPromises()
+    expect(computed).toEqual([1, 2, 3])
+    expect(back.text()).toContain('Les tournants de la partie')
+    expect(db.summaries.has('AAAA')).toBe(true)
   })
 
   it('says that an analysis is not kept, and computes no other one for nothing', async () => {
