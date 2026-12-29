@@ -25,14 +25,17 @@ export interface ExpertView extends BotView {
 export interface ExpertOptions {
   /** Au plus tant de répartitions imaginées */
   samples?: number
-  /** Au moins tant, même si le temps est écoulé */
+  /** With fewer than this when the time is up, he plays like the simple bot: too few to judge by */
   minimum?: number
-  /** Temps de réflexion visé, en millisecondes */
+  /** Time he has to think, in milliseconds. He stops there, whatever he has done. */
   budgetMs?: number
   seed?: number
   /** Voir `TOLERANCE` */
   tolerance?: { odds: number; points: number }
 }
+
+/** The pause every bot makes before a card lasts about as long: thinking adds nothing to it. */
+const THINKING_MS = 500
 
 /** Le bot ★ sait-il jouer ce contrat ? Sinon il joue comme le bot de base. */
 export const expertCanPlay = (view: ExpertView): boolean =>
@@ -41,7 +44,7 @@ export const expertCanPlay = (view: ExpertView): boolean =>
 export function chooseExpertCard(view: ExpertView, legal: Card[], options: ExpertOptions = {}): Card {
   if (legal.length === 1) return legal[0]
   if (!expertCanPlay(view)) return chooseCard(view, legal)
-  const { samples = 40, minimum = 8, budgetMs = 1500 } = options
+  const { samples = 40, minimum = 8, budgetMs = THINKING_MS } = options
   const trump = view.trump
   const seat = (p: PlayerId) => seatOf(p, view.seating)
   const s = seat(view.me)
@@ -79,9 +82,9 @@ export function chooseExpertCard(view: ExpertView, legal: Card[], options: Exper
   const successes = new Map<Card, number>(legal.map((c) => [c, 0]))
   const points = new Map<Card, number>(legal.map((c) => [c, 0]))
   const start = Date.now()
+  const timeUp = (): boolean => Date.now() - start >= budgetMs
   let n = 0
-  for (let k = 0; k < samples; k++) {
-    if (n >= minimum && Date.now() - start > budgetMs) break
+  for (let k = 0; k < samples && !timeUp(); k++) {
     const sample = drawDistribution(unknownCards, spots, forbidden, others, r)
     if (!sample) continue
     const hands = [0, 1, 2, 3].map((x) => (x === s ? view.hand : sample[x]))
@@ -100,7 +103,10 @@ export function chooseExpertCard(view: ExpertView, legal: Card[], options: Exper
         ? 20
         : 0
     const memo: TransTable = new Map()
+    const solved: { c: Card; made: boolean; forMyTeam: number }[] = []
     for (const c of legal) {
+      // A layout is compared on every card or not at all: one left unfinished is dropped.
+      if (timeUp()) break
       const v = solve(
         {
           hands: hands.map((m, x) => (x === s ? m.filter((y) => y !== c) : m)),
@@ -114,14 +120,18 @@ export function chooseExpertCard(view: ExpertView, legal: Card[], options: Exper
         memo,
       )
       const takerPoints = banked[taker] + v
-      if (pass(takerPoints, belote)) successes.set(c, successes.get(c)! + 1)
       const forMyTeam =
         target === 'tricks' ? 0 : myTeamIdx === taker ? takerPoints : banked[myTeamIdx] + pointsLeft - v
+      solved.push({ c, made: pass(takerPoints, belote), forMyTeam })
+    }
+    if (solved.length < legal.length) break
+    for (const { c, made, forMyTeam } of solved) {
+      if (made) successes.set(c, successes.get(c)! + 1)
       points.set(c, points.get(c)! + forMyTeam)
     }
     n += 1
   }
-  if (n === 0) return chooseCard(view, legal)
+  if (n < Math.min(minimum, samples)) return chooseCard(view, legal)
 
   const forMe = (c: Card) => {
     const odds = successes.get(c)! / n

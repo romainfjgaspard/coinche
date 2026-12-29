@@ -47,7 +47,7 @@ Son tirage est plus simple que celui de l'analyse (`docs/ANALYSE.md`) : il ne ti
 
 C'est la méthode des meilleurs programmes de bridge (« Monte-Carlo à cartes ouvertes »). Elle a un travers connu : dans chaque tirage, le bot « sait » où sont les cartes, donc tirer atout ne lui paraît jamais urgent. D'où un garde-fou : quand l'écart avec le réflexe du bot de base tient dans le bruit des tirages (5 points de chances, 4 points de cartes), il garde le réflexe.
 
-Il réfléchit **dans un fil à part** (Web Worker, `botExpert.worker.ts`) pour ne pas figer l'écran de celui qui l'héberge : jusqu'à 40 tirages, en 1,5 s environ. Si le fil ne répond pas en 8 s, le bot de base joue à sa place. Il joue aussi comme le bot de base dans les contrats que le solveur ne sait pas compter : générale, sans-atout, tout-atout.
+Il réfléchit **dans un fil à part** (Web Worker, `botExpert.worker.ts`) pour ne pas figer l'écran de celui qui l'héberge : jusqu'à 40 tirages, en une demi-seconde au plus. C'est la durée de la pause que fait tout bot avant de poser sa carte, et il réfléchit pendant cette pause : il joue donc au même rythme que le bot de base. Aux deux premiers plis, résoudre une seule répartition peut prendre plus longtemps que ça ; s'il n'en a pas fini huit à temps, il joue comme le bot de base. Si le fil ne répond pas en 2,5 s, le bot de base joue à sa place et le fil est relancé. Il joue aussi comme le bot de base dans les contrats que le solveur ne sait pas compter : générale, sans-atout, tout-atout.
 
 ## Mesurer plutôt que supposer : le tournoi
 
@@ -58,7 +58,7 @@ Mesures du 25/09/2026 :
 | Match | Donnes (jouées deux fois) | Écart par donne |
 |---|---|---|
 | Bot de base contre l'ancien bot | 3 000 | +21,8 (± 2,4) |
-| Bot ★ contre bot de base | 150 | +20,5 (± 9,4) |
+| Bot ★ contre bot de base, sans limite de temps | 150 | +20,5 (± 9,4) |
 | Bot de base qui coinche, contre des joueurs qui surenchérissent | 3 000 | +8,4 (± 1,5) |
 
 Les seuils d'ouverture (45) et de coinche (60) sont ceux qui ont gagné ces tournois. Le bot ★ est lent (environ 12 s par donne jouée deux fois) : 150 donnes prennent une demi-heure.
