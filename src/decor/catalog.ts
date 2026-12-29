@@ -23,8 +23,6 @@ export type FeltId =
   | 'bar-burgundy'
   | 'bar-blue'
   | 'bar-black'
-  | 'glucksmann'
-  | 'melenchon'
   | 'antifascisti'
   | 'antifa-poster'
 export type BackId =
@@ -33,8 +31,6 @@ export type BackId =
   | 'blue-lattice'
   | 'art-deco'
   | 'table-name'
-  | 'glucksmann'
-  | 'melenchon'
   | 'antifascisti'
   | 'marianne'
   | 'canopee'
@@ -201,8 +197,6 @@ export const FELTS: readonly Felt[] = [
   { id: 'bar-burgundy', label: 'Bar bordeaux', fun: false },
   { id: 'bar-blue', label: 'Bar bleu', fun: false },
   { id: 'bar-black', label: 'Bar noir', fun: false },
-  { id: 'glucksmann', label: 'Glucksmann', fun: true },
-  { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
   { id: 'antifa-poster', label: 'Affiche antifasciste', fun: true },
 ]
@@ -226,8 +220,6 @@ export const BACKS: readonly Back[] = [
   { id: 'blue-lattice', label: 'Treillis bleu', fun: false },
   { id: 'art-deco', label: 'Rosace art déco', fun: false },
   { id: 'table-name', label: 'Au nom de la table', fun: true },
-  { id: 'glucksmann', label: 'Glucksmann', fun: true },
-  { id: 'melenchon', label: 'Mélenchon', fun: true },
   { id: 'antifascisti', label: 'Siamo tutti antifascisti', fun: true },
   { id: 'marianne', label: 'Marianne', fun: true },
   { id: 'canopee', label: 'Canopée', fun: true },

@@ -15,13 +15,13 @@ import {
 const ID = /^[a-z0-9-]{1,24}$/
 
 describe('decor catalogue', () => {
-  it('lists eight ambiances, twelve felts, six edges, four decks and ten backs, each id short and unique', () => {
+  it('lists eight ambiances, ten felts, six edges, four decks and eight backs, each id short and unique', () => {
     for (const [list, count] of [
       [AMBIANCES, 8],
-      [FELTS, 12],
+      [FELTS, 10],
       [EDGES, 6],
       [DECKS, 4],
-      [BACKS, 10],
+      [BACKS, 8],
     ] as const) {
       expect(list).toHaveLength(count)
       const ids = list.map((x) => x.id)
@@ -41,17 +41,10 @@ describe('decor catalogue', () => {
       'bar-burgundy',
       'bar-blue',
       'bar-black',
-      'glucksmann',
-      'melenchon',
       'antifascisti',
       'antifa-poster',
     ])
-    expect(FELTS.filter((f) => f.fun).map((f) => f.id)).toEqual([
-      'glucksmann',
-      'melenchon',
-      'antifascisti',
-      'antifa-poster',
-    ])
+    expect(FELTS.filter((f) => f.fun).map((f) => f.id)).toEqual(['antifascisti', 'antifa-poster'])
   })
 
   it('lists the backs, the fun ones last, the pictures among them', () => {
@@ -59,8 +52,6 @@ describe('decor catalogue', () => {
     expect(BACKS.map((b) => b.id)).not.toContain('tartan')
     expect(BACKS.filter((b) => b.fun).map((b) => b.id)).toEqual([
       'table-name',
-      'glucksmann',
-      'melenchon',
       'antifascisti',
       'marianne',
       'canopee',
@@ -161,11 +152,19 @@ describe('resolveDecor', () => {
     })
   })
 
-  it('reads a felt taken out of the catalogue (the football pitch, the leopard, the starry sky) as the green', () => {
+  it('reads a felt taken out of the catalogue as the green', () => {
     for (const felt of ['football', 'leopard', 'starry']) {
       const shown = resolveDecor({ ambiance: 'poker', felt, edge: 'oak' })
       expect(shown.felt).toBe('green')
       expect(shown.choice.felt).toBe('green')
+    }
+  })
+
+  it('reads a back taken out of the catalogue as the one matching the ambiance', () => {
+    for (const back of ['moustache', 'tartan']) {
+      const shown = resolveDecor({ ambiance: 'poker', back })
+      expect(shown.choice.back).toBe('matching')
+      expect(shown.back).toBe('casino')
     }
   })
 

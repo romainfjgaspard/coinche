@@ -131,8 +131,8 @@ describe('decor pictures', () => {
     expect(ambiancePictures('neon')).toEqual([STRIKE_FIST_PIXEL])
   })
 
-  it('loads nothing for a piece still drawn: a portrait felt, no edge, the Marianne back', () => {
-    const shown = resolveDecor({ felt: 'glucksmann', edge: 'none', deck: 'presidentiel' })
+  it('loads nothing for a piece still drawn: the slogan felt, no edge, the Marianne back', () => {
+    const shown = resolveDecor({ felt: 'antifascisti', edge: 'none', deck: 'presidentiel' })
     expect(picturesOf(shown)).toEqual([])
   })
 })

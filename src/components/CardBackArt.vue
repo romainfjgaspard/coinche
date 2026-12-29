@@ -2,8 +2,8 @@
 /**
  * The backs of the catalogue that are a picture (docs/DECOR.md): the backs made with
  * ChatGPT, `public/decor/backs/` (`pictures.ts`), already cut to the card, the table's name
- * written in the cartouche of its own; and four whole pictures (two portraits, a poster
- * and the Présidentiel deck's Marianne, `public/portraits/`), cut to the card; the Arcade's
+ * written in the cartouche of its own; and two whole pictures (a poster and the
+ * Présidentiel deck's Marianne, `public/portraits/`), cut to the card; the Arcade's
  * neon back, drawn by the app in its pixels (`arcadeArt.ts`), inline and crisp: a picture
  * scaled down would blur them. Laid on a 100 × 144 card, scaled to the size of the back. In another player's hand, turned its top
  * towards the centre: a quarter at a side seat, half a turn at my partner's.
@@ -29,8 +29,6 @@ const ARCADE_PIXELS = arcadeBackRects()
 /** Each other back's picture: a retouched back, or a whole picture cut to the card. */
 const PICTURES: Readonly<Record<Exclude<Art, 'arcade'>, string>> = {
   ...BACK_PICTURES,
-  glucksmann: 'portraits/glucksmann-card.webp',
-  melenchon: 'portraits/melenchon-card.webp',
   antifascisti: 'portraits/antifascisti-card.webp',
   marianne: 'portraits/marianne-card.webp',
 }
