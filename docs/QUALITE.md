@@ -73,10 +73,10 @@ Traité : le ménage de la racine, le code mort, la CI, les docs ; les règles F
 | Mineur | La carte, la belote annoncée avec elle et la fin de pli s'écrivent en plusieurs fois : un téléphone qui se ferme pile entre deux perd la belote, ou un pli dans la revue de la donne. Une donne jamais décomptée, une fin de partie jamais écrite (`recoverDeal`) et une archive jamais écrite (`recoverArchive`) sont rattrapées par les autres joueurs (`docs/MODELE-DONNEES.md`, « Quand le téléphone qui clôt la partie disparaît ») | Une seule transaction, comme l'enculette. À ne faire que si un vrai cas se présente : c'est le chemin de chaque carte, et les règles Firestore n'acceptent qu'un événement par écriture |
 | Important | Aucun test pour le store (`session.ts`), `botRunner.ts`, ni les composables | Tests avec minuteries simulées |
 | Mineur | Un joueur assis peut encore fausser la partie en cours depuis la console (limite sans serveur, voir `docs/SECURITE.md`) | Une Cloud Function qui valide chaque coup |
-| Mineur | La belote non annoncée du preneur compte dans l'analyse et pour le bot ★ | Ne compter que la belote annoncée |
+| Mineur | La belote non annoncée du preneur compte pour le bot ★ | Ne compter que la belote annoncée |
 | Mineur | Écoutes Firestore sans rappel d'erreur : « Connexion à la partie… » peut rester sans issue | Rappel d'erreur, bouton « Quitter » |
 | Mineur | Deux clics simultanés sur « Rejouer » créent deux parties | Réserver la suivante dans la transaction |
 | Mineur | Le typage de `tests/` et `scripts/` n'est vérifié nulle part | Les inclure dans un tsconfig |
 | Mineur | Duplication téléphone / PC : ~100 lignes entre `StatsScreen` et `StatsGamePc`, ~125 entre `StatsGlobalView` et `StatsGlobalPc` | Composables `useGameStats`, `useGlobalStats` |
-| Mineur | Boucle de Monte-Carlo presque identique entre `cardAnalysis.ts` et `botExpert.ts` | Une fonction commune |
+| Mineur | Boucle de Monte-Carlo proche entre `cardAnalysis.ts` et `botExpert.ts` (le tirage des mains et le compte de la belote diffèrent) | Une fonction commune |
 | Mineur | Lectures Firestore typées par `as` sans validation | `withConverter` typé |

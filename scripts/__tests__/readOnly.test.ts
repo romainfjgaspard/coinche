@@ -1,6 +1,7 @@
 /**
- * The script that measures the real database must not be able to write there. It is read
- * here with every module it imports, and no write of firebase-admin may be named in it.
+ * The scripts that measure the real database, or bring its deals out, must not be able to
+ * write there. Each is read here with every module it imports, and no write of
+ * firebase-admin may be named in it.
  *
  * Only one module may talk to the database, and what it hands out is plain data; the pure
  * modules of the app it leans on import no Firebase at all.
@@ -11,7 +12,7 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(import.meta.dirname, '../..')
-const SCRIPT = 'scripts/prod.measure.ts'
+const SCRIPTS = ['scripts/prod.measure.ts', 'scripts/journals.export.ts']
 const READER = 'scripts/firestoreReads.ts'
 
 /** Every name firebase-admin gives to a write, or to what groups or schedules writes. */
@@ -82,12 +83,12 @@ function closure(entry: string): Source[] {
   return [...seen.values()]
 }
 
-const sources = closure(SCRIPT)
-const scripts = sources.filter((s) => s.file.startsWith('scripts/'))
+describe.each(SCRIPTS)('%s only reads the real database', (script) => {
+  const sources = closure(script)
+  const scripts = sources.filter((s) => s.file.startsWith('scripts/'))
 
-describe('the measures of the real database only read it', () => {
   it('names no write of firebase-admin, in the script or in the module that reads for it', () => {
-    expect(scripts.map((s) => s.file).sort()).toEqual([READER, SCRIPT])
+    expect(scripts.map((s) => s.file).sort()).toEqual([READER, script].sort())
     for (const s of scripts) expect(s.writes, s.file).toEqual([])
   })
 
@@ -108,7 +109,9 @@ describe('the measures of the real database only read it', () => {
     expect(others.length).toBeGreaterThan(0)
     expect(others.filter((f) => !f.startsWith('src/game/'))).toEqual([])
   })
+})
 
+describe('the reading of a script', () => {
   it('would see a write: the script that rebuilds the archives has one', () => {
     expect(read('scripts/archives.rebuild.ts').writes).toContain('set')
   })

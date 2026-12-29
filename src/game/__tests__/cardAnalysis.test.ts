@@ -112,42 +112,35 @@ describe('ce que chacun sait des autres', () => {
   })
 })
 
+/** Few layouts per card: what is checked here does not depend on how many are drawn. */
+const FEW = 2
+
 describe('chaque carte jugée', () => {
-  it("juge toutes les cartes d'une donne, et mesure le temps", () => {
-    const d = randomDeal(11)
-    for (const n of [8, 20]) {
-      const start = Date.now()
-      const judged = analyzeCards(d, DEFAULT_SEATING, { samples: n, seed: 5 })
-      console.log(
-        `${n} tirages par carte : ${Date.now() - start} ms ; ` +
-          judged
-            .map((j) => `${j.card}:${j.quality}${j.oddsLoss ? `(-${j.oddsLoss.toFixed(0)}%)` : ''}`)
-            .join(' '),
-      )
-      expect(judged).toHaveLength(32)
-      for (const j of judged) {
-        expect(j.oddsLoss).toBeGreaterThanOrEqual(0)
-        expect(j.pointsLoss).toBeGreaterThanOrEqual(0)
-        if (j.quality === 'forced') expect(j.options).toEqual([])
-        else {
-          expect(j.oddsAfter).toBeGreaterThanOrEqual(0)
-          expect(j.oddsAfter).toBeLessThanOrEqual(100)
-          expect(j.options.map((o) => o.card)).toContain(j.card)
-        }
+  it("juge toutes les cartes d'une donne", () => {
+    const judged = analyzeCards(randomDeal(11), DEFAULT_SEATING, { samples: FEW, seed: 5 })
+    expect(judged).toHaveLength(32)
+    for (const j of judged) {
+      expect(j.oddsLoss).toBeGreaterThanOrEqual(0)
+      expect(j.pointsLoss).toBeGreaterThanOrEqual(0)
+      if (j.quality === 'forced') expect(j.options).toEqual([])
+      else {
+        expect(j.oddsAfter).toBeGreaterThanOrEqual(0)
+        expect(j.oddsAfter).toBeLessThanOrEqual(100)
+        expect(j.options.map((o) => o.card)).toContain(j.card)
       }
     }
-  }, 600_000)
+  }, 60_000)
 
   it('découpé en morceaux (un par fil de calcul), le résultat est identique', () => {
     const d = randomDeal(23)
-    const whole = analyzeCards(d, DEFAULT_SEATING, { samples: 4, seed: 9 })
+    const whole = analyzeCards(d, DEFAULT_SEATING, { samples: FEW, seed: 9 })
     const pairs = analyzeCards(d, DEFAULT_SEATING, {
-      samples: 4,
+      samples: FEW,
       seed: 9,
       only: [...Array(32).keys()].filter((i) => i % 2 === 0),
     })
     const odds = analyzeCards(d, DEFAULT_SEATING, {
-      samples: 4,
+      samples: FEW,
       seed: 9,
       only: [...Array(32).keys()].filter((i) => i % 2 === 1),
     })

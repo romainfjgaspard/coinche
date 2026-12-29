@@ -1,31 +1,34 @@
 /**
- * L'analyse d'une donne carte par carte, avec l'information du joueur — comme les
- * sites d'échecs, mais pour un jeu où l'on ne voit pas les cartes des autres.
+ * The analysis of a deal card by card, with what the player knew: as chess sites do, but for
+ * a game where nobody sees the cards of the others.
  *
- * Juger à cartes ouvertes serait injuste : une carte excellente vu ce qu'on savait peut
- * être mauvaise une fois tout dévoilé. Pour chaque carte jouée, on tire donc au hasard
- * des répartitions des cartes cachées **compatibles avec ce que le joueur savait** (sa
- * main, les cartes tombées, les couleurs où chacun a montré qu'il n'avait plus rien),
- * on résout chacune à cartes ouvertes, et on fait la moyenne.
+ * Judging with every hand open would be unfair: a card that was excellent given what was
+ * known may turn out bad once everything is shown. So for each card played, layouts of the
+ * hidden cards are drawn that **fit what the player knew** (his hand, the cards fallen, the
+ * suits where someone showed he had none left, the belote said), the likelier given the
+ * auction the more often (`auctionLikelihood.ts`); each is solved with every hand open, and
+ * the results are averaged.
  *
- * Le critère est celui qui décide du score : **les chances que le contrat passe**. En
- * coinche on ne marque que le contrat ; perdre dix points quand il est déjà assuré ne
- * coûte rien, en perdre deux au mauvais moment le fait chuter. La meilleure carte est
- * celle qui donne le plus de chances à son camp (au preneur de le réussir, à la défense
- * de le faire chuter) ; les points de cartes départagent les ex æquo.
+ * What counts is what decides the score: **the odds of the contract**. In coinche only the
+ * contract is scored; losing ten points when it is safe costs nothing, losing two at the
+ * wrong time brings it down. The best card is the one that gives its side the best odds (for
+ * the taker to make it, for the defence to bring it down); card points break the ties.
  */
-import { type TrumpMode, type Card, DECK, isTrump, strength, suitOf } from './cards'
+import { type TrumpMode, type Card, DECK, isTrump, rankOf, strength, suitOf } from './cards'
+import { auctionLikelihood } from './auctionLikelihood'
+import { layoutSampler, likelyLayouts } from './hiddenHands'
 import type { ReviewedDeal } from './review'
 import { type PlayerId, type Seating, seatOf } from './players'
+import { BELOTE_POINTS } from './scoring'
 import { type PlayedCard, playableCards } from './trick'
 import { type TransTable, solve } from './solver'
 
 export type Quality = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'forced'
 
-/** Une carte permise, et ce qu'elle promettait en moyenne sur les tirages. */
+/** A legal card, and what it promised on average over the layouts drawn. */
 export interface Option {
   card: Card
-  /** Chances que le contrat passe si on joue cette carte, de 0 à 100 */
+  /** Odds that the contract is made if this card is played, from 0 to 100 */
   odds: number
   /** Points de cartes espérés par l'équipe du joueur, dix de der compris */
   points: number
@@ -42,7 +45,11 @@ export interface JudgedCard {
   pointsLoss: number
   /** La meilleure carte, si ce n'est pas celle jouée */
   bestOption: Card | null
-  /** Chances du contrat après la carte jouée : la courbe de la donne */
+  /**
+   * Odds of the contract once the card is on the table: the curve of the deal. A king or a
+   * queen of trumps laid without its « belote » loses the twenty points here, and not in
+   * `options`: forgetting to say it is not a choice of card.
+   */
   oddsAfter: number
   /** Chaque carte permise, de la meilleure à la moins bonne pour le joueur */
   options: Option[]
@@ -136,8 +143,9 @@ export function random(seed: number): () => number {
 }
 
 /**
- * Une répartition des cartes inconnues entre les trois autres, qui respecte le nombre de
- * cartes de chacun et ce qu'on sait qu'ils n'ont pas. Nulle si le tirage échoue.
+ * The draw of the expert bot: the unknown cards dealt one by one to the three others, within
+ * the number of cards of each and what they cannot hold. Null when it fails. Quick, but
+ * lopsided layouts come out too often: the analysis draws with `layoutSampler`.
  */
 export function drawDistribution(
   unknownCards: Card[],
@@ -170,7 +178,7 @@ export function drawDistribution(
 }
 
 export interface AnalysisOptions {
-  /** Répartitions tirées par carte jouée : plus il y en a, plus le jugement est sûr */
+  /** Layouts of the hidden cards per card played: the more there are, the surer the judgement */
   samples: number
   seed?: number
   /** Seulement ces cartes (index dans la donne, de 0 à 31) : pour répartir le calcul */
@@ -199,6 +207,15 @@ export function analyzeCards(deal: ReviewedDeal, seating: Seating, options: Anal
   let leader = seat(deal.tricks[0].cards[0].player)
   // Ce que chaque camp a déjà ramassé : points (dix de der compris) ou plis.
   const banked: [number, number] = [0, 0]
+  // BEL-2, BEL-6: the belote is worth its twenty points only when both heads are said. It is
+  // taken for said as long as no head has fallen without a word, then it is lost for good.
+  const isHead = (c: Card): boolean => isTrump(c, trump) && (rankOf(c) === 'K' || rankOf(c) === 'Q')
+  const fallsSilent = (c: Card): boolean => isHead(c) && !deal.beloteSaid.includes(c)
+  let beloteLost = false
+  /** Who said « belote »: everyone knows that he holds, or has laid, the other head */
+  let beloteSeat: number | null = null
+  /** King and queen of trumps already laid, by seat */
+  const headsLaid = new Map<number, number>()
 
   /** Le contrat passe-t-il, si le preneur finit avec ce total et cette belote ? */
   const pass = (takerPoints: number, belote: number): boolean =>
@@ -228,7 +245,7 @@ export function analyzeCards(deal: ReviewedDeal, seating: Seating, options: Anal
           options: [],
         })
       } else if (toJudge) {
-        // Ce que le joueur sait : sa main, les cartes tombées, et les cartes impossibles.
+        // What the player knows: his hand, the cards fallen, and who cannot hold what.
         const forbidden = impossibleCards([...playedTricks, trick], trump)
         const knownCards = new Set<Card>([
           ...remainingHands[s],
@@ -238,35 +255,31 @@ export function analyzeCards(deal: ReviewedDeal, seating: Seating, options: Anal
         const unknownCards = DECK.filter((c) => !knownCards.has(c))
         const others = [0, 1, 2, 3].filter((x) => x !== s)
         const spots = remainingHands.map((m) => m.length)
+        if (beloteSeat !== null)
+          for (const x of others)
+            if (x !== beloteSeat) for (const c of unknownCards.filter(isHead)) forbidden[x].add(c)
         const r = random((options.seed ?? 1) * 1000 + index)
+        const said = auctionLikelihood(deal.auction, seating, s)
+        const laid = [0, 1, 2, 3].map((x) =>
+          [...playedTricks.flat(), ...trick].flatMap((c) => (c.seat === x ? [c.card] : [])),
+        )
+        /** A layout only holds the cards still in hand: the auction was about the eight dealt */
+        const heard = said && ((hands: Card[][]) => said(hands.map((hand, x) => [...laid[x], ...hand])))
+        const draw = layoutSampler({ cards: unknownCards, spots, forbidden, seats: others })
         const successes = new Map<Card, number>(legal.map((c) => [c, 0]))
+        /** Successes of the card played, the belote being lost if it falls without its word */
+        let madeAfter = 0
         const points = new Map<Card, number>(legal.map((c) => [c, 0]))
         const pointsLeft = 162 - banked[0] - banked[1]
         let n = 0
-        for (let k = 0; k < options.samples; k++) {
-          const sample = drawDistribution(unknownCards, spots, forbidden, others, r)
-          if (!sample) continue
+        for (const { hands: sample, times } of draw ? likelyLayouts(draw, options.samples, heard, r) : []) {
           const hands = [0, 1, 2, 3].map((x) => (x === s ? remainingHands[s] : sample[x]))
-          // La belote du preneur, si son camp tient Roi et Dame d'atout dans une même main.
+          // The belote of the taker's side: both heads in one hand, laid or still held.
           const belote =
             !contract.capot &&
-            trump !== null &&
-            trump !== 'ta' &&
-            [0, 1, 2, 3].some(
-              (x) =>
-                (x & 1) === taker &&
-                (hands[x].includes(`K${trump}` as Card) ||
-                  playedTricks
-                    .flat()
-                    .concat(trick)
-                    .some((y) => y.seat === x && y.card === `K${trump}`)) &&
-                (hands[x].includes(`Q${trump}` as Card) ||
-                  playedTricks
-                    .flat()
-                    .concat(trick)
-                    .some((y) => y.seat === x && y.card === `Q${trump}`)),
-            )
-              ? 20
+            !beloteLost &&
+            [taker, taker + 2].some((x) => hands[x].filter(isHead).length + (headsLaid.get(x) ?? 0) === 2)
+              ? BELOTE_POINTS
               : 0
           // Mêmes mains, même camp : les positions calculées pour une carte servent aux autres.
           const memo: TransTable = new Map()
@@ -284,13 +297,14 @@ export function analyzeCards(deal: ReviewedDeal, seating: Seating, options: Anal
               memo,
             )
             const takerPoints = banked[taker] + v
-            if (pass(takerPoints, belote)) successes.set(c, successes.get(c)! + 1)
+            if (pass(takerPoints, belote)) successes.set(c, successes.get(c)! + times)
+            if (c === card && pass(takerPoints, fallsSilent(c) ? 0 : belote)) madeAfter += times
             if (target === 'points') {
               const forMyTeam = myTeamIdx === taker ? takerPoints : banked[myTeamIdx] + pointsLeft - v
-              points.set(c, points.get(c)! + forMyTeam)
+              points.set(c, points.get(c)! + times * forMyTeam)
             }
           }
-          n += 1
+          n += times
         }
         const sortedOptions: Option[] = legal.map((c) => ({
           card: c,
@@ -317,12 +331,17 @@ export function analyzeCards(deal: ReviewedDeal, seating: Seating, options: Anal
           pointsLoss,
           // Une carte jugée « meilleure » n'a pas de meilleure à proposer.
           bestOption: quality === 'best' ? null : bestOption.card,
-          oddsAfter: playedCard.odds,
+          oddsAfter: n ? (100 * madeAfter) / n : 0,
           options: sortedOptions,
         })
       }
       remainingHands[s] = remainingHands[s].filter((c) => c !== card)
       trick.push({ seat: s, card: card })
+      if (isHead(card)) {
+        headsLaid.set(s, (headsLaid.get(s) ?? 0) + 1)
+        if (fallsSilent(card)) beloteLost = true
+        else beloteSeat = s
+      }
       index += 1
       if (toJudge) {
         done += 1

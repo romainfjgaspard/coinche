@@ -37,11 +37,13 @@ Ce ne sont pas les règles Firestore qui le garantissent : les bots tournent dan
 
 ## Le bot ★ (`src/game/botExpert.ts`)
 
-À chaque carte, il fait ce que fait l'analyse de fin de partie :
+À chaque carte, il raisonne comme l'analyse de fin de partie :
 
 1. il imagine des répartitions des cartes cachées **compatibles avec ce qu'il sait** (sa main, les cartes tombées, les couleurs où chacun a montré qu'il n'avait plus rien) ;
 2. il résout chacune à cartes ouvertes avec le solveur (`src/game/solver.ts`), pour chaque carte qu'il peut jouer ;
 3. il joue la carte qui donne en moyenne le plus de chances à son camp — réussir le contrat, ou le faire chuter — puis le plus de points.
+
+Son tirage est plus simple que celui de l'analyse (`docs/ANALYSE.md`) : il ne tient pas compte des enchères, et il distribue les cartes une par une, ce qui sort un peu trop souvent des mains déséquilibrées.
 
 C'est la méthode des meilleurs programmes de bridge (« Monte-Carlo à cartes ouvertes »). Elle a un travers connu : dans chaque tirage, le bot « sait » où sont les cartes, donc tirer atout ne lui paraît jamais urgent. D'où un garde-fou : quand l'écart avec le réflexe du bot de base tient dans le bruit des tirages (5 points de chances, 4 points de cartes), il garde le réflexe.
 

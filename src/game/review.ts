@@ -8,7 +8,7 @@
  */
 import { type TrumpMode, type Card, sortHand } from './cards'
 import type { GameEvent } from './events'
-import type { Declaration } from './bidding'
+import type { BiddingEntry, Declaration } from './bidding'
 import { type PlayerId, type Seating, teamOfPlayer } from './players'
 import { LAST_TRICK_BONUS } from './scoring'
 
@@ -32,6 +32,13 @@ export interface ReviewedDeal {
     capot: boolean
     generale: boolean
   } | null
+  /** Everything said before the first card, in order: public, so every player knew it */
+  auction: BiddingEntry[]
+  /**
+   * The king and the queen of trumps that fell with their « belote » or « rebelote » said. The
+   * belote only counts once said with both: a head missing here fell without a word.
+   */
+  beloteSaid: Card[]
   tricks: ReviewedTrick[]
   /** Chaque main telle que distribuée, triée ; seulement si la donne est allée au bout. */
   hands: Record<PlayerId, Card[]> | null
@@ -47,6 +54,22 @@ export function dealEventsOf(events: GameEvent[], number: number): GameEvent[] {
   if (start === -1) return []
   const end = events.findIndex((e, i) => i > start && e.type === 'deal_started')
   return events.slice(start, end === -1 ? undefined : end)
+}
+
+/**
+ * The heads of trumps said out loud. The words follow the card in the journal, but another
+ * player's card may slip in between: each is given to the last head its own player had laid.
+ */
+function saidHeads(events: GameEvent[], trump: Declaration | null): Card[] {
+  const said: Card[] = []
+  const lastHead = new Map<PlayerId, Card>()
+  for (const e of events) {
+    if (e.type === 'card_played' && (e.card === `K${trump}` || e.card === `Q${trump}`))
+      lastHead.set(e.player, e.card)
+    const head = e.type === 'belote_declared' ? lastHead.get(e.player) : undefined
+    if (head && !said.includes(head)) said.push(head)
+  }
+  return said
 }
 
 export function reviewDeal(events: GameEvent[], number: number, seating: Seating): ReviewedDeal | null {
@@ -115,6 +138,14 @@ export function reviewDeal(events: GameEvent[], number: number, seating: Seating
     number,
     dealer: start.dealer,
     contract,
+    auction: evts.flatMap((e): BiddingEntry[] =>
+      e.type === 'bid'
+        ? [e.entry]
+        : e.type === 'coinche' || e.type === 'surcoinche'
+          ? [{ kind: e.type, player: e.player }]
+          : [],
+    ),
+    beloteSaid: saidHeads(evts, contract?.declaration ?? null),
     tricks,
     hands,
     lastTrickTeam: complete ? tricks[7].team : null,

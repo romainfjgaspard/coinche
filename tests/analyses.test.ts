@@ -137,7 +137,7 @@ describe('an analysis of another version', () => {
 describe('a finished game read back', () => {
   it('takes an analysis in its cache once it is kept, and not when it is refused', async () => {
     const code = await finishedGame()
-    await keepUnderBareId(code, 1, judged(60))
+    await saveAnalysis(code, 1, judged(60), 'viv')
     const read = await readGameBack(code)
     expect(oddsIn(read.analyses)).toEqual({ 1: 60 })
 

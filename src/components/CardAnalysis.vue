@@ -9,9 +9,10 @@ import type { ReviewedDeal } from '../game/review'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
 import type { Card } from '../game/cards'
+import { oddsCurve } from '../game/oddsCurve'
 import CardText from './CardText.vue'
 import { nameOf } from '../stores/roster'
-import { SAMPLES } from '../game/analysisMethod'
+import { DEAL_SECONDS, SAMPLES } from '../game/analysisMethod'
 import { notKeptText } from '../composables/useAnalysisSummaries'
 import { useCardAnalysis } from '../composables/useCardAnalysis'
 import { injectGameView } from '../composables/useGameView'
@@ -80,16 +81,13 @@ const balance = computed(() => {
   })
 })
 
-/** La courbe : les chances du contrat avant la première carte, puis après chacune. */
+/** The curve: the odds of the contract before the first card, then after each one. */
 const W = 360
 const H = 120
 const curve = computed(() => {
   const j = judged.value
   if (!j) return null
-  const first = j.find((x) => x.options.length > 0)
-  const start = first ? Math.max(...first.options.map((o) => o.odds)) : 50
-  const values: number[] = [start]
-  for (const x of j) values.push(x.oddsAfter >= 0 ? x.oddsAfter : values[values.length - 1])
+  const values = oddsCurve(j)
   const X = (i: number) => 26 + (i / (values.length - 1)) * (W - 34)
   const Y = (v: number) => 8 + (1 - v / 100) * (H - 24)
   return {
@@ -116,8 +114,8 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
   <section class="mt-5 border-t border-white/10 pt-4">
     <h3 class="text-[15px] font-semibold">Carte par carte</h3>
     <p class="mt-1 text-xs leading-relaxed text-sage">
-      Chaque carte jugée avec ce que le joueur savait : sa main et les cartes tombées, pas celles des autres.
-      Le critère, c'est ce qui compte au score — les chances que le contrat passe.
+      Chaque carte jugée avec ce que le joueur savait : sa main, les enchères et les cartes tombées, pas les
+      mains des autres. Le critère, c'est ce qui compte au score — les chances que le contrat passe.
     </p>
 
     <p v-if="!judged && !canAnalyze" class="mt-3 text-xs text-dusk">
@@ -129,7 +127,7 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
       class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-sm font-bold text-felt transition hover:brightness-110"
       @click="analyze"
     >
-      Analyser chaque carte · une dizaine de secondes
+      Analyser chaque carte · environ {{ DEAL_SECONDS }} s
     </button>
 
     <div v-else-if="pendingAction" class="mt-3">
@@ -274,8 +272,9 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
         </div>
       </div>
       <p class="mt-3 text-xs text-dusk">
-        Estimé en essayant {{ SAMPLES }} répartitions des cartes cachées compatibles avec ce que le joueur
-        savait : une indication fiable à quelques points près, pas une vérité absolue.
+        Estimé en essayant {{ SAMPLES }} répartitions des cartes cachées, choisies selon ce que le joueur
+        savait : les cartes tombées et les enchères. Quand le contrat est à 50 %, compter 5 points d'erreur en
+        plus ou en moins : une indication, pas une vérité absolue.
       </p>
     </template>
   </section>
