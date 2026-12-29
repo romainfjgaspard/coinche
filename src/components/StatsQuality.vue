@@ -119,10 +119,7 @@ function analyse(): void {
       title="Qualité du jeu"
       help="qualite"
     />
-    <p
-      class="leading-relaxed text-sage"
-      :class="phone ? 'mb-2 text-[13px]' : 'mb-2.5 max-w-[1100px] text-xs'"
-    >
+    <p class="leading-relaxed text-sage" :class="phone ? 'mb-2 text-[13px]' : 'mb-2.5 text-xs'">
       Chaque carte jugée avec ce que le joueur savait, comme aux échecs. Le point : ce qu'il perd en chances
       de contrat par carte à enjeu, mieux à gauche. La bande : sa marge d'erreur ; deux bandes qui se
       recouvrent, deux joueurs pas encore départagés.
@@ -138,13 +135,7 @@ function analyse(): void {
       Chargement…
     </p>
     <template v-else>
-      <div
-        v-if="rows.length"
-        ref="box"
-        class="relative"
-        :class="phone ? '' : 'max-w-[1100px]'"
-        @keydown.esc="hide"
-      >
+      <div v-if="rows.length" ref="box" class="relative" @keydown.esc="hide">
         <!-- The loss of each player on one axis; on a computer, the other figures on the same row -->
         <div
           class="grid items-center tabular-nums"
@@ -333,7 +324,7 @@ function analyse(): void {
       <p
         v-if="rows.length"
         class="mt-1 leading-relaxed text-dusk"
-        :class="phone ? 'text-[12px]' : 'max-w-[1100px] text-[11px]'"
+        :class="phone ? 'text-[12px]' : 'text-[11px]'"
       >
         Perte : points de chances de contrat perdus par carte à enjeu, une carte où il y avait un choix à
         faire. Évitée : la part évitée de ce qu'aurait perdu une carte posée au hasard. ! meilleure · ✓ bonne
