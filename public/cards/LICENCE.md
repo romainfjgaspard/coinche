@@ -5,7 +5,7 @@ de **David Bellot** — Berkeley, CA, USA, récupérées depuis Wikimedia Common
 
 - Portrait français (portrait de Paris), celui des vrais jeux de belote
 - Licence : **GNU LGPL, version 2.1 ou ultérieure**
-- Attribution obligatoire, conservée ici et dans le pied de page de l'app
+- Attribution obligatoire, conservée ici et dans le `README.md`
 
 Les autres rangs (7, 8, 9, 10, as) ne sont pas des images : ils sont dessinés
 en CSS à partir de la disposition classique des pointes. C'est d'ailleurs ainsi
