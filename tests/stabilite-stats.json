@@ -98,19 +98,19 @@
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Jusqu'où chaque duo peut monter : principe et calcul\"]",
+          "click": "button[aria-label=\"Les contrats, palier par palier : principe et calcul\"]",
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Jusqu'où chaque duo peut monter : principe et calcul\"]",
+          "click": "button[aria-label=\"Les contrats, palier par palier : principe et calcul\"]",
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]",
+          "click": "button[aria-label=\"Les coinches, palier par palier : principe et calcul\"]",
           "grows": true
         },
         {
-          "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]",
+          "click": "button[aria-label=\"Les coinches, palier par palier : principe et calcul\"]",
           "grows": true
         }
       ]
@@ -139,6 +139,22 @@
         {
           "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
           "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Les contrats, palier par palier : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Les contrats, palier par palier : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Les coinches, palier par palier : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Les coinches, palier par palier : principe et calcul\"]",
+          "grows": true
         }
       ]
     },
@@ -146,22 +162,6 @@
       "name": "bidding-and-times-bubbles",
       "start": "?stats=toutes/encheres",
       "steps": [
-        {
-          "click": "button[aria-label=\"Jusqu'où chacun peut monter : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Jusqu'où chacun peut monter : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Jusqu'où on coinche : principe et calcul\"]",
-          "grows": true
-        },
         {
           "click": "button[aria-label=\"Ouverture ou soutien : principe et calcul\"]",
           "grows": true
@@ -246,9 +246,9 @@
       "anchors": [
         "button:text-is(\"Accueil\")",
         "button:text-is(\"Duos\")",
-        "section:has(> div > div > h2:has-text(\"chaque duo peut monter\")) [data-tier-bars]",
-        "section:has(> div > div > h2:has-text(\"on coinche\")) h2",
-        "section:has(> div > div > h2:has-text(\"on coinche\")) [data-tier-bars]"
+        "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) [data-tier-bars]",
+        "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) h2",
+        "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) [data-tier-bars]"
       ],
       "steps": [
         {
@@ -260,31 +260,31 @@
           "target": "stay"
         },
         {
-          "click": "section:has(> div > div > h2:has-text(\"on coinche\")) div[aria-label^=\"Roux & Benel · 130\"]",
+          "click": "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) div[aria-label^=\"Roux & Benel · 130\"]",
           "target": "stay"
         }
       ]
     },
     {
       "name": "climb-switch",
-      "start": "?stats=toutes/encheres",
+      "start": "?stats=toutes/joueurs",
       "anchors": [
         "button:text-is(\"Accueil\")",
         "button:text-is(\"Duos\")",
-        "section:has(> div > div > h2:has-text(\"chacun peut monter\")) h2",
-        "section:has(> div > div > h2:has-text(\"chacun peut monter\")) [role=group] >> nth=0",
-        "section:has(> div > div > h2:has-text(\"chacun peut monter\")) [data-tier-bars]",
-        "section:has(> div > div > h2:has-text(\"on coinche\")) h2",
-        "section:has(> div > div > h2:has-text(\"on coinche\")) [data-tier-bars]",
-        "h2:has-text(\"Ouverture ou soutien\")"
+        "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) h2",
+        "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) [role=group] >> nth=0",
+        "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) [data-tier-bars]",
+        "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) h2",
+        "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) [data-tier-bars]",
+        "h2:has-text(\"Ce que chacun apporte\")"
       ],
       "steps": [
         {
-          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"avec les annonces\")",
+          "click": "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) button:text-is(\"avec les annonces\")",
           "target": "stay"
         },
         {
-          "click": "section:has(> div > div > h2:has-text(\"chacun peut monter\")) button:text-is(\"contrats seuls\")",
+          "click": "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) button:text-is(\"contrats seuls\")",
           "target": "stay"
         },
         {
@@ -341,11 +341,11 @@
           "target": "stay"
         },
         {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"les décisions\")",
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"ses enchères\")",
           "target": "stay"
         },
         {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"le temps passé\")",
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"son temps de réflexion\")",
           "target": "stay"
         },
         {
@@ -357,11 +357,11 @@
           "target": "stay"
         },
         {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"les décisions\")",
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"ses cartes\")",
           "target": "stay"
         },
         {
-          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"le temps passé\")",
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour jouer\")) button:text-is(\"son temps de réflexion\")",
           "target": "stay"
         }
       ]
@@ -410,7 +410,23 @@
           "target": "stay"
         },
         {
+          "click": "button:text-is(\"contrats seuls\")",
+          "target": "stay"
+        },
+        {
+          "click": "button:text-is(\"avec les annonces\")",
+          "target": "stay"
+        },
+        {
           "click": "button:text-is(\"Jeu\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"ses enchères\")",
+          "target": "stay"
+        },
+        {
+          "click": "section:has(> div > div > h2:has-text(\"Temps pour annoncer\")) button:text-is(\"son temps de réflexion\")",
           "target": "stay"
         },
         {

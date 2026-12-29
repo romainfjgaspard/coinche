@@ -13,9 +13,9 @@ import { dealLogOf } from '../game/archive'
 import type { JudgedCard } from '../game/cardAnalysis'
 import { finesseTallies, finessesOfGame } from '../game/finesses'
 import { type GameSource, tableOrder } from '../game/gameView'
-import { deals, momentum, runningScores, tallies, thinkTimes } from '../game/stats'
+import { deals, momentum, runningScores, takeOutcomes, tallies, thinkTimes } from '../game/stats'
 import { bidDistribution, bidGaps, timesByPlayer } from '../game/statsBidding'
-import { biddingOf, laidCoinches, teamBidding as teamBiddingOf } from '../game/statsBids'
+import { biddingOf, laidCoinches, takesByTier, teamBidding as teamBiddingOf } from '../game/statsBids'
 import { DEFAULT_SEATING, type PlayerId, teamOfPlayer } from '../game/players'
 import { analyzableDeals } from '../game/review'
 import { RULES } from '../game/rules'
@@ -69,6 +69,15 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
    */
   const scores = computed<[number, number]>(() => scoreCurve.value[scoreCurve.value.length - 1].scores)
   const momentumBars = computed(() => momentum(dealSummaries.value))
+  const outcomes = computed(() => takeOutcomes(dealSummaries.value, seating.value))
+  /**
+   * What the point of a team says on the score curve after a deal: the contract made or
+   * failed, on the line of the team that took it. Null on the other team's line.
+   */
+  const takeMark = (deal: number, team: 0 | 1): 'made' | 'down' | null => {
+    const outcome = outcomes.value.get(deal)
+    return outcome?.team === team ? (outcome.made ? 'made' : 'down') : null
+  }
   const playerTallies = computed(() => tallies(dealSummaries.value, seating.value))
   const thinkTimesByPlayer = computed(() => thinkTimes(events.value))
   /** Finesses show trick after trick: final at the end of each deal. */
@@ -82,6 +91,8 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
   /** The deals played so far, summed up as the archive keeps them: coinches and roles read them. */
   const dealLog = computed(() => dealLogOf(events.value, seating.value, target.value))
   const bidding = computed(() => biddingOf(dealLog.value, seating.value))
+  /** The contracts each one took, tier by tier: the bars of the bidding tab. */
+  const tierTakes = computed(() => takesByTier(dealLog.value))
   /** The same lines added up by team, and every coinche laid: the team table and the card. */
   const teamBidding = computed(() => teamBiddingOf(bidding.value, seating.value))
   const coinches = computed(() => laidCoinches(dealLog.value))
@@ -105,6 +116,7 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
     dealsPlayed,
     scoreCurve,
     momentumBars,
+    takeMark,
     playerTallies,
     thinkTimes: thinkTimesByPlayer,
     finesseCounts,
@@ -113,6 +125,7 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
     calls,
     dealLog,
     bidding,
+    tierTakes,
     teamBidding,
     coinches,
     gaps,

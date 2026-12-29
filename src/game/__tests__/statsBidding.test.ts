@@ -12,6 +12,7 @@ import {
   bidDistribution,
   timeSpread,
   timesByPlayer,
+  topBand,
 } from '../statsBidding'
 
 // Placement par défaut : Romain et Viv contre Benel et Roux.
@@ -159,5 +160,17 @@ describe('time spent or decisions, band by band', () => {
 
   it('gives empty bands for no measure', () => {
     expect(timeSpread([], 'time')).toEqual([0, 0, 0, 0, 0, 0])
+  })
+})
+
+describe('the band a row weighs most in', () => {
+  it('is the one with the largest share, written as a whole percentage of the row', () => {
+    expect(topBand([4, 0, 0, 0, 120, 0])).toEqual({ band: 4, share: 97 })
+    expect(topBand([4, 0, 0, 0, 4, 0])).toEqual({ band: 0, share: 50 })
+  })
+
+  it('is none for a row without any measure', () => {
+    expect(topBand([0, 0, 0])).toBeNull()
+    expect(topBand([])).toBeNull()
   })
 })

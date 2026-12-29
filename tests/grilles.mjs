@@ -1,7 +1,7 @@
 /**
  * The switches of the distribution grids, of the box plots (every `[data-grid]`) and of the
  * bars of the tiers (`[data-tier-bars]`), flipped one by one with real clicks, on a phone and
- * on a PC: the game in progress and all games, in Enchères and Jeu.
+ * on a PC: the game in progress in Enchères and Jeu, all games in Joueurs, Enchères and Jeu.
  *
  * The table opens on a phone, and one round of bidding is played (an 80, then three passes)
  * so that the game in progress has bids and thinking times to show. The same page is then
@@ -22,11 +22,13 @@ import { SIZES, closeTable, openTable } from './table.mjs'
 
 const OUT = process.env.OUT_DIR ?? 'captures/grilles'
 mkdirSync(OUT, { recursive: true })
-// The two tabs with switches: the bars of the duos have none, Joueurs and Parties neither.
-const VIEWS = [
+// The tabs with switches. Over all games, the bars of the players are in Joueurs; those of
+// the duos have no switch, and Parties has none either.
+const GAME_VIEWS = [
   ['bidding', 'Enchères'],
   ['playing', 'Jeu'],
 ]
+const GLOBAL_VIEWS = [['players', 'Joueurs'], ...GAME_VIEWS]
 /** A visual with switches: a grid, box plots, or the bars that can hide the announcements. */
 const GRID = '[data-grid], [data-tier-bars]'
 const TOLERANCE_PX = 2
@@ -130,7 +132,7 @@ async function checkView(page, prefix, label, sizeName) {
       const line = `${moved || !pressed ? 'FAIL' : 'ok  '} ${prefix} ${sizeName} grid ${g} « ${name} »: moved ${moved}${pressed ? '' : ', not pressed'}`
       console.log(line)
       if (moved || !pressed) failures.push(line)
-      if (['Contrats', 'Voir', 'Compter', 'Couleur : par'].some((k) => name.startsWith(k))) {
+      if (['Contrats', 'Voir', 'Part de', 'Couleur : par'].some((k) => name.startsWith(k))) {
         await grid.evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await page.waitForTimeout(150)
         const file = `${prefix}-${sizeName}-${g}-${(await button.innerText()).trim().replace(/\W+/g, '_')}.png`
@@ -156,10 +158,10 @@ for (const size of SIZES) {
     .first()
     .click()
   await page.waitForTimeout(800)
-  for (const [id, label] of VIEWS) await checkView(page, `game-${id}`, label, size.name)
+  for (const [id, label] of GAME_VIEWS) await checkView(page, `game-${id}`, label, size.name)
   await page.getByRole('button', { name: 'Toutes les parties' }).click()
   await page.waitForTimeout(1200)
-  for (const [id, label] of VIEWS) await checkView(page, `global-${id}`, label, size.name)
+  for (const [id, label] of GLOBAL_VIEWS) await checkView(page, `global-${id}`, label, size.name)
   // Back to the table, for the next size.
   await page.getByRole('button', { name: 'Table', exact: true }).first().click()
   await page.waitForTimeout(800)

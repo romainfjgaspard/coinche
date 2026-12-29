@@ -9,8 +9,8 @@
  *   column making 100 %). Switching changes neither the bar nor the height of the grid.
  * - The percentages written are rounded row by row (`src/game/gridShares.ts`): a row adds
  *   up to 100. The tint follows the exact share.
- * - Summary columns come right after the name, in bold; count columns end the row. A gap
- *   sets both apart from the categories.
+ * - Summary columns come right after the name, in bold. A gap sets them apart from the
+ *   categories.
  * - Hovering a cell (or tapping it, on a phone) opens a tooltip over the grid: its value and
  *   its count.
  * - On a phone the grid slides sideways, the name and the summary columns staying fixed on
@@ -25,12 +25,10 @@ import { useFloatingTip } from '../composables/useFloatingTip'
 import FloatingTip from './FloatingTip.vue'
 import GridSwitch from './GridSwitch.vue'
 
-/** A summary or count cell: its text, and what its tooltip says. */
+/** A summary cell: its text, and what its tooltip says. */
 export interface GridText {
   text: string
   tip?: string
-  /** A text colour that stands out (the stars) */
-  ink?: string
 }
 
 export interface GridSeries {
@@ -41,7 +39,6 @@ export interface GridSeries {
   /** Entries per category; every cell is a share of their sum. */
   counts: number[]
   summary?: GridText[]
-  trailing?: GridText[]
 }
 
 export interface GridHead {
@@ -50,8 +47,8 @@ export interface GridHead {
 }
 
 /**
- * The words of the measure switch, « Compter : les décisions | le temps passé »: the parent
- * holds the chosen measure (`v-model:measure`) and gives the counts it calls for.
+ * The words of the measure switch, « Part de : ses enchères | son temps de réflexion »: the
+ * parent holds the chosen measure (`v-model:measure`) and gives the counts it calls for.
  */
 export interface GridMeasure {
   label: string
@@ -69,7 +66,6 @@ const props = withDefaults(
     /** How a count reads in the tooltip: « 3 », or « 1 min 30 s » for time spent */
     countLabel?: (n: number) => string
     summaryHeads?: GridHead[]
-    trailingHeads?: GridHead[]
     /** The least width of a category column, when its labels are longer than a bid tier's */
     categoryWidth?: string
     empty?: string
@@ -79,7 +75,6 @@ const props = withDefaults(
     categoryWidth: undefined,
     countLabel: (n: number) => String(n),
     summaryHeads: () => [],
-    trailingHeads: () => [],
     empty: 'Pas encore assez de données.',
   },
 )
@@ -119,12 +114,11 @@ const rows = computed(() => {
 /** The least width of the table: below it, the grid slides sideways. */
 const minWidth = computed(
   () =>
-    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + var(--gap) + ${props.categories.length} * var(--cat) + ${props.trailingHeads.length ? `var(--gap) + ${props.trailingHeads.length} * var(--trail)` : '0px'})`,
+    `calc(var(--name) + ${props.summaryHeads.length} * var(--sum) + var(--gap) + ${props.categories.length} * var(--cat))`,
 )
 /** The last column before the categories (the name when there is no summary) carries the gap. */
 const lastSummary = computed(() => props.summaryHeads.length - 1)
 const GAP_AFTER = { paddingRight: 'calc(var(--gap) + 1px)' }
-const GAP_BEFORE = { paddingLeft: 'calc(var(--gap) + 1px)' }
 const stickyLeft = (i: number): string => `calc(var(--name) + ${i} * var(--sum))`
 
 // --- The tooltip: over the grid, never in the flow, so that opening it moves nothing.
@@ -142,7 +136,7 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
 
     <div class="-mx-5 overflow-x-auto max-[380px]:-mx-4 lg:mx-0" @scroll.passive="hide">
       <table
-        class="w-full table-fixed border-collapse text-[13px] tabular-nums [--cat:2.75rem] [--gap:.5rem] [--name:7.25rem] [--sum:3.25rem] [--trail:3.6rem] max-[380px]:[--name:7rem] lg:text-xs lg:[--cat:3rem] lg:[--gap:1rem] lg:[--name:11rem] lg:[--sum:5rem] lg:[--trail:5.5rem]"
+        class="w-full table-fixed border-collapse text-[13px] tabular-nums [--cat:2.75rem] [--gap:.5rem] [--name:7.25rem] [--sum:3.25rem] max-[380px]:[--name:7rem] lg:text-xs lg:[--cat:3rem] lg:[--gap:1rem] lg:[--name:11rem] lg:[--sum:5rem]"
         :style="{ minWidth, ...(categoryWidth ? { '--cat': categoryWidth } : {}) }"
       >
         <colgroup>
@@ -153,11 +147,6 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
             :style="{ width: i === lastSummary ? 'calc(var(--sum) + var(--gap))' : 'var(--sum)' }"
           />
           <col v-for="c in categories" :key="c" />
-          <col
-            v-for="(h, i) in trailingHeads"
-            :key="h.label"
-            :style="{ width: i === 0 ? 'calc(var(--trail) + var(--gap))' : 'var(--trail)' }"
-          />
         </colgroup>
         <thead>
           <tr class="text-[11px] tracking-[.04em] text-sage lg:text-[10px]">
@@ -177,15 +166,6 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
               class="px-0 pb-1 text-center font-semibold whitespace-nowrap"
             >
               {{ c }}
-            </th>
-            <th
-              v-for="(h, i) in trailingHeads"
-              :key="h.label"
-              class="px-0.5 pb-1 text-center font-semibold"
-              :style="i === 0 ? GAP_BEFORE : undefined"
-              :title="h.title"
-            >
-              {{ h.label }}
             </th>
           </tr>
         </thead>
@@ -231,23 +211,6 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
                 @click="show(`${r.id}·${c.key}`, c.tip, $event)"
               >
                 {{ c.text }}
-              </div>
-            </td>
-            <td
-              v-for="(t, i) in r.trailing ?? []"
-              :key="`t${i}`"
-              class="p-[1px]"
-              :style="i === 0 ? GAP_BEFORE : undefined"
-            >
-              <div
-                class="flex h-9 items-center justify-center whitespace-nowrap text-mist lg:h-8"
-                :style="t.ink ? { color: t.ink } : undefined"
-                :aria-label="t.tip"
-                @pointerenter="onHover(`${r.id}t${i}`, t.tip ? [r.name, t.tip] : undefined, $event)"
-                @pointerleave="onLeave"
-                @click="show(`${r.id}t${i}`, t.tip ? [r.name, t.tip] : undefined, $event)"
-              >
-                {{ t.text }}
               </div>
             </td>
           </tr>

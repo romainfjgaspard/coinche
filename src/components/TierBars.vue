@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
- * How high each one goes, tier by tier (80 to 170, capot, générale), read in one look: a row
- * per player or duo, a bar per tier, green for what was won and red for what was lost. Under
- * each bar, the share won there. On demand, a pale bar behind says how often he spoke at that
- * tier: what is played is part of it.
+ * How high each one goes, tier by tier (80 to 170, capot, générale), read in one look: a
+ * card per player or duo, a bar per tier, green for what was won and red for what was lost.
+ * Above each bar, the share won there; under it, its tier, in bold where something was
+ * played. On demand, a pale bar behind says how often he spoke at that tier: what is played
+ * is part of it.
  *
  * - Heights are shares of the row's own entries (`src/game/tierBars.ts`): players compare
  *   whatever the number of games each one played. The counts are in the tooltip.
- * - A row carries figures: two before the tiers and some after them on a computer; on a
- *   phone, a line beside the name and one under it. The twelve tiers fit a phone: nothing
- *   slides sideways.
- * - With announcements, one switch shows them; the bars open on what was played alone. It
- *   moves nothing: the bars keep their place and their full height.
+ * - The head of a card says how much was played and the share won, then the figures of the
+ *   row. Cards stand side by side on a computer and one under the other on a phone; the
+ *   twelve tiers fit a phone: nothing slides sideways.
+ * - With announcements, one switch shows them. It moves nothing: the bars keep their place
+ *   and their height.
  */
 import { computed, ref } from 'vue'
 import { useFloatingTip } from '../composables/useFloatingTip'
@@ -21,48 +22,49 @@ import { type TierEntries, tierBars } from '../game/tierBars'
 import FloatingTip from './FloatingTip.vue'
 import GridSwitch from './GridSwitch.vue'
 
-/** A figure of the row, and what its tooltip says. */
+/** A figure in the head of a card: its name, its value, and what its tooltip says. */
 export interface TierFigure {
+  label: string
   text: string
   tip?: string
-}
-export interface TierHead {
-  label: string
-  title?: string
-  /** Its name in the line of a phone, before the figure */
-  phone?: string
 }
 export interface TierBarsRow extends TierEntries {
   id: string
   name: string
   /** A dot before the name, in the player's colour */
   color?: string
-  before: TierFigure[]
-  after: TierFigure[]
+  figures: TierFigure[]
 }
 
 const props = withDefaults(
   defineProps<{
     rows: TierBarsRow[]
-    beforeHeads: TierHead[]
-    afterHeads: TierHead[]
-    /** What the bars count, and how its two outcomes are called: « contrats », « réussis », « chutés » */
-    words: { played: string; won: string; lost: string }
+    /**
+     * What the bars count and how its two outcomes are called: « contrats », « contrat »,
+     * « aucun contrat », « réussis », « chutés »
+     */
+    words: { played: string; one: string; none: string; won: string; lost: string }
     phone?: boolean
-    /** Lower bars, for the blocks that count few entries */
-    low?: boolean
+    /** The announcements are shown from the start: for the few contracts of one game */
+    openWithSaid?: boolean
     empty: string
   }>(),
-  { phone: false, low: false },
+  { phone: false, openWithSaid: false },
 )
 
 const VIEWS = [
   { id: 'played', label: 'contrats seuls' },
   { id: 'all', label: 'avec les annonces' },
 ]
-const view = ref('played')
+const view = ref(props.openWithSaid ? 'all' : 'played')
 const hasSaid = computed(() => props.rows.some((r) => r.said))
 const withSaid = computed(() => hasSaid.value && view.value === 'all')
+
+/** The room kept above the bars for the share won, in px: the highest bar stops under it. */
+const rateRoom = computed(() => (props.phone ? 15 : 18))
+const height = (fraction: number): string => `calc((100% - ${rateRoom.value}px) * ${fraction})`
+/** Two stacked parts share out their bar by these weights. */
+const weight = (fraction: number): string => `${Math.round(1000 * fraction)} 0 0`
 
 const sum = (l: number[]): number => l.reduce((s, v) => s + v, 0)
 const share = (a: number, b: number): string => `${Math.round((100 * a) / b)}\u00a0%`
@@ -71,26 +73,30 @@ const lines = computed(() => {
   const bars = tierBars(props.rows, withSaid.value)
   return props.rows.map((r, k) => {
     const played = r.won.map((w, i) => w + r.lost[i])
+    const total = sum(played)
     return {
       ...r,
+      total,
+      rate: total ? share(sum(r.won), total) : '',
+      figures: r.figures.map((f, i) => ({
+        ...f,
+        id: `${r.id}·figure-${i}`,
+        tip: f.tip ? [r.name, f.tip] : undefined,
+      })),
       tiers: bars[k].map((bar, i) => {
         const tip = [`${r.name} · ${BID_LABEL[BID_LEVELS[i]]}`]
         if (r.said?.[i])
           tip.push(`${share(r.said[i], sum(r.said))} de ses annonces : ${r.said[i]} sur ${sum(r.said)}`)
         if (played[i]) {
-          tip.push(
-            `${share(played[i], sum(played))} de ses ${props.words.played} : ${played[i]} sur ${sum(played)}`,
-          )
+          tip.push(`${share(played[i], total)} de ses ${props.words.played} : ${played[i]} sur ${total}`)
           tip.push(`${r.won[i]} ${props.words.won}, ${r.lost[i]} ${props.words.lost}`)
         }
         return {
           id: `${r.id}·${BID_LEVELS[i]}`,
-          label: BID_LABEL[BID_LEVELS[i]],
+          label: props.phone && BID_LEVELS[i] === 'capot' ? 'Cap.' : BID_LABEL[BID_LEVELS[i]],
           tip: tip.length > 1 ? tip : undefined,
           rate: bar.rate === null ? '' : `${bar.rate}${props.phone ? '' : '\u00a0'}%`,
-          said: `${100 * bar.said}%`,
-          won: `${100 * bar.won}%`,
-          lost: `${100 * bar.lost}%`,
+          bar,
         }
       }),
     }
@@ -99,7 +105,6 @@ const lines = computed(() => {
 
 const box = ref<HTMLElement | null>(null)
 const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
-const figureTip = (name: string, f: TierFigure): string[] | undefined => (f.tip ? [name, f.tip] : undefined)
 </script>
 
 <template>
@@ -109,106 +114,101 @@ const figureTip = (name: string, f: TierFigure): string[] | undefined => (f.tip 
       <GridSwitch v-model="view" label="Voir" :options="VIEWS" />
     </div>
 
-    <div v-if="!phone" class="flex items-end gap-4 pb-1 text-[10px] font-semibold tracking-[.04em] text-sage">
-      <span class="w-44 shrink-0"></span>
-      <span v-for="h in beforeHeads" :key="h.label" class="w-16 shrink-0 text-center" :title="h.title">
-        {{ h.label }}
-      </span>
-      <div class="grid grow grid-cols-12 gap-1 text-center">
-        <span v-for="c in BID_LEVELS" :key="c">{{ BID_LABEL[c] }}</span>
-      </div>
-      <span v-for="h in afterHeads" :key="h.label" class="w-24 shrink-0 text-center" :title="h.title">
-        {{ h.label }}
-      </span>
-    </div>
+    <!-- A card per row: three in a line for the duos, two for the four players of a table -->
+    <div class="grid" :class="phone ? 'gap-2.5' : ['gap-4', rows.length > 4 ? 'grid-cols-3' : 'grid-cols-2']">
+      <div
+        v-for="l in lines"
+        :key="l.id"
+        class="rounded-lg border border-white/8 bg-white/[.035]"
+        :class="phone ? 'px-3 pt-2.5 pb-2' : 'px-5 pt-3.5 pb-3'"
+      >
+        <div class="flex items-baseline">
+          <span
+            v-if="l.color"
+            class="mr-1.5 size-2 shrink-0 self-center rounded-full"
+            :style="{ background: l.color }"
+          ></span>
+          <span class="truncate text-[15px] font-semibold">{{ l.name }}</span>
+          <span class="ml-auto pl-2 text-[13px] whitespace-nowrap text-sage">
+            <template v-if="l.total">
+              <b class="font-semibold text-ivory">{{ l.rate }}</b> {{ words.won }} sur {{ l.total }}
+              {{ l.total > 1 ? words.played : words.one }}
+            </template>
+            <template v-else>{{ words.none }}</template>
+          </span>
+        </div>
+        <p v-if="l.figures.length" class="text-right text-sage" :class="phone ? 'text-[12.5px]' : 'text-xs'">
+          <!-- The dot stays with the figure before it: a line never starts with one -->
+          <template v-for="(f, i) in l.figures" :key="f.id">
+            <span
+              class="whitespace-nowrap"
+              @pointerenter="onHover(f.id, f.tip, $event)"
+              @pointerleave="onLeave"
+              @click="show(f.id, f.tip, $event)"
+              >{{ f.label }} <span class="text-mist">{{ f.text }}</span
+              >{{ i < l.figures.length - 1 ? ' ·' : '' }}</span
+            >{{ ' ' }}
+          </template>
+        </p>
 
-    <div
-      v-for="l in lines"
-      :key="l.id"
-      class="border-t border-white/8 py-2"
-      :class="{ 'flex items-end gap-4': !phone }"
-    >
-      <div class="flex items-baseline" :class="{ 'w-44 shrink-0 pb-px': !phone }">
-        <span
-          v-if="l.color"
-          class="mr-1.5 size-2 shrink-0 self-center rounded-full"
-          :style="{ background: l.color }"
-        ></span>
-        <span class="font-semibold" :class="phone ? 'text-[15px]' : 'text-[13px]'">{{ l.name }}</span>
-        <span v-if="phone" class="ml-auto pl-2 text-[13px] whitespace-nowrap text-sage">
-          <b class="font-semibold text-ivory">{{ l.before[1].text }}</b> de {{ l.before[0].text }}
-          {{ words.played }}
-        </span>
-      </div>
-      <p v-if="phone" class="text-right text-[12.5px] text-sage">
-        <template v-for="(f, i) in l.after" :key="i">
-          <template v-if="i"> · </template>{{ afterHeads[i].phone }}
-          <span class="text-mist">{{ f.text }}</span>
-        </template>
-      </p>
-      <template v-else>
-        <span
-          v-for="(f, i) in l.before"
-          :key="i"
-          class="w-16 shrink-0 text-center text-[13px] font-bold text-ivory tabular-nums"
-          :aria-label="f.tip"
-          @pointerenter="onHover(`${l.id}b${i}`, figureTip(l.name, f), $event)"
-          @pointerleave="onLeave"
-          @click="show(`${l.id}b${i}`, figureTip(l.name, f), $event)"
-          >{{ f.text }}</span
-        >
-      </template>
-
-      <div class="grid grow grid-cols-12" :class="phone ? 'mt-1 gap-0.5' : 'gap-1'">
+        <!-- One baseline for the twelve tiers; the share won sits on top of each bar -->
         <div
-          v-for="t in l.tiers"
-          :key="t.id"
-          class="text-center tabular-nums"
-          :aria-label="t.tip?.join('. ')"
-          @pointerenter="onHover(t.id, t.tip, $event)"
-          @pointerleave="onLeave"
-          @click="show(t.id, t.tip, $event)"
+          class="relative grid grid-cols-12 border-b border-white/30"
+          :class="phone ? 'mt-1.5 h-[84px]' : 'mt-2 h-[116px]'"
         >
-          <div class="relative border-b border-white/25" :class="low ? 'h-11' : 'h-[72px]'">
+          <div
+            v-for="t in l.tiers"
+            :key="t.id"
+            class="relative"
+            :aria-label="t.tip?.join('. ')"
+            @pointerenter="onHover(t.id, t.tip, $event)"
+            @pointerleave="onLeave"
+            @click="show(t.id, t.tip, $event)"
+          >
             <div
-              class="absolute inset-x-0 bottom-0 mx-auto max-w-14 rounded-t-[3px] bg-white/14"
-              :style="{ height: t.said }"
+              class="absolute inset-x-0 bottom-0 mx-auto rounded-t-[4px] bg-white/14"
+              :class="phone ? 'w-[92%]' : 'w-[86%] max-w-[72px]'"
+              :style="{ height: height(t.bar.said) }"
             ></div>
-            <div class="absolute inset-0 mx-auto flex w-[62%] max-w-9 flex-col justify-end">
+            <div class="absolute inset-0 flex flex-col items-center justify-end">
+              <span
+                class="shrink-0 whitespace-nowrap text-mist tabular-nums"
+                :class="phone ? 'h-[15px] text-[10px] tracking-[-.04em]' : 'h-[18px] text-[11.5px]'"
+                >{{ t.rate }}</span
+              >
+              <!-- What was lost above what was won, a gap between the two -->
               <div
-                class="shrink-0 rounded-t-[2px] border-felt-dark"
-                :class="{ 'border-b-[1.5px]': t.won !== '0%' && t.lost !== '0%' }"
-                :style="{ height: t.lost, background: SHADE_HUES.red }"
-              ></div>
-              <div
-                class="shrink-0"
-                :class="{ 'rounded-t-[2px]': t.lost === '0%' }"
-                :style="{ height: t.won, background: SHADE_HUES.green }"
-              ></div>
+                class="flex shrink-0 flex-col gap-0.5"
+                :class="phone ? 'w-[72%]' : 'w-[70%] max-w-[52px]'"
+                :style="{ height: height(t.bar.won + t.bar.lost) }"
+              >
+                <div
+                  v-if="t.bar.lost"
+                  class="rounded-t-[4px]"
+                  :style="{ flex: weight(t.bar.lost), background: SHADE_HUES.red }"
+                ></div>
+                <div
+                  v-if="t.bar.won"
+                  :class="{ 'rounded-t-[4px]': !t.bar.lost }"
+                  :style="{ flex: weight(t.bar.won), background: SHADE_HUES.green }"
+                ></div>
+              </div>
             </div>
           </div>
+        </div>
+        <div class="grid grid-cols-12 pt-1 text-center tabular-nums">
           <div
-            class="flex h-[18px] items-center justify-center font-semibold whitespace-nowrap"
-            :class="phone ? 'text-[10px] tracking-[-.04em]' : 'text-xs'"
+            v-for="t in l.tiers"
+            :key="t.id"
+            :class="[
+              phone ? 'text-[11px]' : 'text-[13px]',
+              t.rate ? 'font-bold text-ivory' : 'font-normal text-dusk',
+            ]"
           >
-            {{ t.rate }}
+            {{ t.label }}
           </div>
-          <div v-if="phone" class="text-[10px] text-sage">{{ t.label.replace('Capot', 'Cap.') }}</div>
         </div>
       </div>
-
-      <template v-if="!phone">
-        <span
-          v-for="(f, i) in l.after"
-          :key="i"
-          class="w-24 shrink-0 text-center text-[13px] text-mist tabular-nums"
-          :aria-label="f.tip"
-          @pointerenter="onHover(`${l.id}a${i}`, figureTip(l.name, f), $event)"
-          @pointerleave="onLeave"
-          @click="show(`${l.id}a${i}`, figureTip(l.name, f), $event)"
-          >{{ f.text }}</span
-        >
-      </template>
     </div>
 
     <FloatingTip :tip="tip" />

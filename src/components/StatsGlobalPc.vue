@@ -95,11 +95,13 @@ const playerRows = computed(() =>
       </p>
       <StatsLines :rows="playerRows" kind="player" />
       <StatsQuality :archives="archives" />
-      <!-- Out of sight until the block above has its figures: they would push it down -->
-      <StatsLevel :archives="archives" :class="{ invisible: !summaries }" />
+      <!-- Out of sight until the block above has its figures: they would push these down -->
+      <div :class="{ invisible: !summaries }">
+        <StatsLevel :archives="archives" />
+        <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
+      </div>
     </template>
     <div v-else-if="view === 'bidding'" class="mt-4">
-      <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
       <StatsSituations
         :players="thePlayers"
         :colors="playerColors"

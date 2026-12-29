@@ -34,7 +34,7 @@ export function untalliedTensNote(n: number): string {
 
 /** How to read the bars of the tiers. */
 const TIER_READING =
-  'Lis de gauche à droite : tant que le vert domine, ça passe ; là où le rouge prend le dessus, le palier est trop haut. Une petite barre ne compte que quelques donnes : son pourcentage ne dit pas grand-chose. Toucher ou survoler un palier donne les nombres. La hauteur est une part des siens, jamais un nombre : celui qui a joué dix parties se compare à celui qui en a joué cent.'
+  'Lis de gauche à droite : tant que le vert domine, ça passe ; là où le rouge prend le dessus, le palier est trop haut. Une petite barre ne compte que quelques donnes : le pourcentage écrit au-dessus ne dit pas grand-chose. Un palier écrit en gras a été joué, un palier pâle jamais. Toucher ou survoler un palier donne les nombres. La hauteur est une part des siens, jamais un nombre : celui qui a joué dix parties se compare à celui qui en a joué cent.'
 
 /** How to read a distribution grid and its colour switch. */
 const GRID_READING =
@@ -47,7 +47,7 @@ const TABLE_CALCUL = [
   'Donnes gagnées : son contrat tenu, ou celui de l’adversaire chuté. Prises et réussies : ses contrats.',
   'Bilan : valeur des contrats réussis moins celle des contrats chutés (offerte à la défense), divisée par les donnes jouées.',
   'Enchère moyenne : sur les contrats chiffrés pris (capots et générales à part).',
-  'Coinches gagnées / tentées : les coinches posées sur un contrat adverse, gagnées quand il chute. Les surcoinches n’y sont pas (elles sont dans « Jusqu’où on coinche »), ni les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
+  'Coinches gagnées / tentées : les coinches posées sur un contrat adverse, gagnées quand il chute. Les surcoinches n’y sont pas (elles sont dans « Les coinches, palier par palier »), ni les coinches de désespoir, posées quand le preneur gagnait la partie en faisant son contrat. Capots et générales : réussis / annoncés.',
   'Étoiles (★) : capots faits sans les avoir annoncés. Une étoile va aux deux joueurs de l’équipe : un joueur compte les siennes, un duo une seule par capot de l’équipe.',
   'Plis par donne : plis ramassés, ramenés à une donne de 8 plis (2 en moyenne pour un joueur, 4 pour un duo).',
   'Soutien : sur les donnes où son partenaire avait annoncé une couleur avant qu’il parle, la part de celles où il a annoncé cette même couleur à son tour (une couleur qu’il avait ouverte lui-même ne compte pas). Ce qui se dit après une coinche, laisser jouer ou surcoincher, n’est pas une occasion : plus personne ne peut annoncer.',
@@ -89,11 +89,11 @@ export const HELP = {
     principle: 'Jusqu’où chaque duo ose monter, et à partir d’où ça chute.',
     calcul: [
       'Chaque contrat pris par l’un des deux joueurs du duo est rangé à son palier : 80 à 170, capot, générale. La hauteur de la barre est la part de tous les contrats du duo pris à ce palier ; en vert les réussis, en rouge les chutés.',
-      'Sous la barre : la part des contrats de ce palier qui ont été réussis. Rien quand il n’y en a eu aucun.',
-      'PRIS : le nombre de contrats du duo ; RÉUSSIS : la part réussie, tous paliers réunis.',
+      'Au-dessus de la barre : la part des contrats de ce palier qui ont été réussis. Rien quand il n’y en a eu aucun.',
+      'En tête de la carte : la part réussie, tous paliers réunis, et le nombre de contrats du duo.',
     ],
     example:
-      'Sous 110, une barre aux trois quarts verte et « 75 % » : trois contrats à 110 sur quatre ont été faits.',
+      'À 110, une barre aux trois quarts verte sous « 75 % » : trois contrats à 110 sur quatre ont été faits.',
     reading: TIER_READING,
   },
   tiersPlayer: {
@@ -101,34 +101,36 @@ export const HELP = {
     calcul: [
       'Chaque contrat qu’il a pris est rangé à son palier : 80 à 170, capot, générale. La hauteur de la barre est la part de ses contrats pris à ce palier ; en vert les réussis, en rouge les chutés.',
       '« Avec les annonces » ajoute en gris toutes ses prises de parole chiffrées, pas seulement la dernière : la hauteur devient la part de ses annonces faites à ce palier, et le vert et le rouge, dedans, celles qui sont devenues son contrat.',
-      'Sous la barre : la part des contrats de ce palier qui ont été réussis. Rien quand il n’en a pris aucun.',
-      'PRIS : le nombre de ses contrats ; RÉUSSIS : la part réussie, tous paliers réunis ; ANNONCE MOY. : la moyenne de ses annonces entre 80 et 170 ; PASSE : la part de ses prises de parole où il a passé. « Laisser jouer » après une coinche n’est pas une passe : les enchères sont closes.',
+      'Au-dessus de la barre : la part des contrats de ce palier qui ont été réussis. Rien quand il n’en a pris aucun.',
+      'En tête de la carte : la part réussie, tous paliers réunis, et le nombre de ses contrats ; dessous, son annonce moyenne (entre 80 et 170) et la passe, la part de ses prises de parole où il a passé. « Laisser jouer » après une coinche n’est pas une passe : les enchères sont closes.',
     ],
     example:
-      'Sous 120, une barre verte pour un tiers et « 33 % » : un de ses contrats à 120 sur trois a été fait. Avec les annonces, une grande barre grise autour : il annonce souvent 120, il y joue rarement.',
+      'À 120, une barre verte pour un tiers sous « 33 % » : un de ses contrats à 120 sur trois a été fait. Avec les annonces, une grande barre grise autour : il annonce souvent 120, il y joue rarement.',
     reading: TIER_READING,
   },
   tiersCoinche: {
     principle: 'À quelle hauteur on ose coincher l’adversaire, et avec quel succès.',
     calcul: [
-      'Chaque coinche est rangée au palier du contrat adverse qu’elle double : 80 à 170, capot, générale. La hauteur est la part de toutes les coinches de la ligne (un duo réunit celles de ses deux joueurs) ; en vert les gagnées, quand le contrat chute, en rouge les perdues. Dessous, la part gagnée à ce palier.',
-      'POSÉES : le nombre de coinches ; GAGNÉES : la part gagnée, tous paliers réunis. Les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas : elles ne coûtaient rien.',
-      'SURCOINCHES : gagnées / posées, en retour d’une coinche adverse ; une surcoinche est gagnée quand le contrat tient. SE FAIT COINCHER : la part de ses propres contrats que l’adversaire a coinchés ; l’infobulle dit combien ont été réussis quand même.',
+      'Chaque coinche est rangée au palier du contrat adverse qu’elle double : 80 à 170, capot, générale. La hauteur est la part de toutes les coinches de la ligne (un duo réunit celles de ses deux joueurs) ; en vert les gagnées, quand le contrat chute, en rouge les perdues. Au-dessus, la part gagnée à ce palier.',
+      'En tête de la carte : la part gagnée, tous paliers réunis, et le nombre de coinches. Les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas : elles ne coûtaient rien.',
+      'Surcoinches gagnées : gagnées / posées, en retour d’une coinche adverse ; une surcoinche est gagnée quand le contrat tient. Se fait coincher : la part de ses propres contrats que l’adversaire a coinchés ; l’infobulle dit combien ont été réussis quand même.',
       'Tout se lit dans le résumé des donnes : une partie qui n’en a pas est laissée de côté, et le bloc dit combien.',
     ],
     reading: TIER_READING,
   },
   repartition: {
     principle:
-      'À quelle hauteur chacun parle quand il annonce : pas seulement l’annonce finale, toutes les prises de parole.',
+      'Dans cette partie, à quelle hauteur chacun parle et prend : ses contrats, réussis ou chutés, dans tout ce qu’il a annoncé.',
     calcul: [
-      'Chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier ; une case est la part de ses annonces chiffrées faites à ce palier : la ligne fait 100 %.',
-      'En tête de ligne : PASSE, la part de ses prises de parole où il a passé ; MOY., son annonce moyenne entre 80 et 170. « Laisser jouer » après une coinche n’est pas une passe : les enchères sont closes, ce n’est plus un choix d’annonce.',
-      'En bout de ligne : COINCHES et SURCOINCHES, gagnées / posées. Une coinche est gagnée quand le contrat chute, une surcoinche quand il tient ; les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas. Elles se lisent dans le résumé des donnes : une partie qui n’en a pas est laissée de côté.',
+      'Chaque annonce chiffrée (80 à 170, capot, générale) est comptée à son palier, pas seulement la dernière : la barre grise est la part de ses annonces faites à ce palier. Dedans, à la même échelle, celles qui sont devenues son contrat : en vert les contrats réussis, en rouge les chutés, et au-dessus la part réussie à ce palier.',
+      '« Contrats seuls » retire le gris : la hauteur devient la part de ses contrats pris à ce palier.',
+      'En tête de la carte : la part de ses contrats réussis et leur nombre ; dessous, son annonce moyenne entre 80 et 170, et la passe, la part de ses prises de parole où il a passé. « Laisser jouer » après une coinche n’est pas une passe : les enchères sont closes, ce n’est plus un choix d’annonce.',
+      'Coinches et surcoinches : gagnées / posées. Une coinche est gagnée quand le contrat chute, une surcoinche quand il tient ; les coinches de désespoir (posées quand le preneur gagnait la partie en faisant son contrat) n’y sont pas.',
     ],
     example:
-      'Une case à 25 % sous 100 : une annonce chiffrée sur quatre de ce joueur était à 100. COINCHES 3/5 : sur cinq coinches posées, trois contrats ont chuté.',
-    reading: GRID_READING,
+      'À 120, une barre grise haute et dedans une petite barre verte sous « 100 % » : il a souvent dit 120, il n’y a joué qu’une fois, et l’a fait. Coinches 1/2 : sur deux coinches posées, un contrat a chuté.',
+    reading:
+      'Une partie compte peu de contrats : un pourcentage au-dessus d’une barre repose souvent sur un ou deux. Un palier écrit en gras a été joué. Toucher ou survoler un palier donne les nombres.',
   },
   situations: {
     principle:
@@ -162,11 +164,11 @@ export const HELP = {
     principle: 'Le rythme de chacun : vite ou longtemps, pour annoncer et pour jouer une carte.',
     calcul: [
       'Mesuré sur l’écran de chacun, de l’instant où c’est à lui jusqu’à sa décision ; une pause n’y compte pas, la dernière carte (jouée d’office) non plus, la coinche (hors tour) non plus, ni « laisser jouer » après une coinche. Chaque décision est rangée dans sa tranche de temps.',
-      'Compter le temps passé (à l’ouverture) : une case est la part de tout son temps de réflexion passée dans cette tranche, si bien que quatre réflexions de 30 s pèsent ce qu’elles coûtent. Compter les décisions : une case est la part de ses décisions prises dans ce temps-là. Dans les deux cas, la ligne fait 100 %.',
+      'Part de son temps de réflexion (à l’ouverture) : une case est la part de tout son temps de réflexion passée dans cette tranche, si bien que quatre réflexions de 30 s pèsent ce qu’elles coûtent. Part de ses enchères, ou de ses cartes : une case est la part de ses décisions prises dans ce temps-là. Dans les deux cas, la ligne fait 100 %, et la phrase au-dessus de la grille donne l’exemple de la première ligne.',
       'MOY. : le temps moyen d’une décision. ',
     ],
     example:
-      'Huit décisions : quatre d’une seconde, quatre de 30 s. En décisions, moitié moins de 2 s, moitié entre 20 et 40 s ; en temps passé, 3 % moins de 2 s et 97 % entre 20 et 40 s : c’est là que passe son temps.',
+      'Huit décisions : quatre d’une seconde, quatre de 30 s. En part de ses décisions, moitié moins de 2 s, moitié entre 20 et 40 s ; en part de son temps, 3 % moins de 2 s et 97 % entre 20 et 40 s : c’est là que passe son temps.',
     reading: GRID_READING,
   },
   partiesEnChiffres: {
@@ -183,7 +185,7 @@ export const HELP = {
   momentum: {
     principle: 'Qui a pris l’ascendant, et quand.',
     calcul:
-      'Une barre par donne, de la hauteur des points marqués, qui part de la fin de la précédente : vers le haut pour nous, vers le bas pour eux. La dernière barre arrive à l’écart actuel. Verte, avec ✓ sous son numéro : le contrat est réussi, l’équipe qui a pris marque. Rouge, avec ✗ : il est chuté, l’autre équipe marque.',
+      'Une barre par donne, de la hauteur des points marqués, qui part de la fin de la précédente : vers le haut pour nous, vers le bas pour eux. Un trait fin relie la fin d’une barre au début de la suivante, et la dernière arrive à l’écart actuel. Verte : le contrat est réussi, l’équipe qui a pris marque. Rouge : il est chuté, l’autre équipe marque.',
   },
   prises: {
     principle: 'Qui a pris, et avec quel succès, dans cette partie.',

@@ -11,8 +11,10 @@ import {
   situationOf,
   sumBidding,
   takeSituation,
+  takesByTier,
   teamBidding,
 } from '../statsBids'
+import { BID_LEVELS } from '../statsBidding'
 
 // Default seating: Romain and Viv against Benel and Roux.
 const S = DEFAULT_SEATING
@@ -199,5 +201,34 @@ describe('coinches and surcoinches laid', () => {
   it('gives an empty line to a team that laid nothing and took nothing', () => {
     expect(teamBidding(new Map(), S)).toEqual([sumBidding([]), sumBidding([])])
     expect(sumBidding([])).toMatchObject({ coinches: 0, surcoinches: 0, opening: 0 })
+  })
+})
+
+describe('the takes of a game, tier by tier', () => {
+  const at = (tier: string): number => BID_LEVELS.indexOf(tier as (typeof BID_LEVELS)[number])
+
+  it('count each contract at the tier of its last announcement, for its taker, made or failed', () => {
+    const tiers = takesByTier([
+      dealOf([bid('romain', 80, 's'), bid('benel', 90, 'h'), bid('romain', 100, 's')]),
+      dealOf([bid('romain', 100, 'c')], 'down'),
+      dealOf([bid('benel', 130, 'h')]),
+    ])
+    const romain = tiers.get('romain')!
+    expect(romain.wins[at('100')]).toBe(1)
+    expect(romain.losses[at('100')]).toBe(1)
+    expect(romain.wins[at('80')]).toBe(0)
+    expect(tiers.get('benel')!.wins[at('130')]).toBe(1)
+    expect(tiers.has('viv')).toBe(false)
+  })
+
+  it('put a capot and a générale at their own tier, and leave out a deal nobody took', () => {
+    const tiers = takesByTier([
+      dealOf([{ kind: 'capot', player: 'viv', declaration: 's' }], 'capot'),
+      dealOf([{ kind: 'generale', player: 'viv', declaration: 'h' }], 'down'),
+      dealOf([pass('romain'), pass('benel'), pass('viv'), pass('roux')]),
+    ])
+    expect([...tiers.keys()]).toEqual(['viv'])
+    expect(tiers.get('viv')!.wins[at('capot')]).toBe(1)
+    expect(tiers.get('viv')!.losses[at('generale')]).toBe(1)
   })
 })

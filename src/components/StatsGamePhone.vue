@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
 import { teamOfPlayer } from '../game/players'
-import { SHADE_HUES } from '../game/gridShade'
+import { GRID_SURFACE, SHADE_HUES } from '../game/gridShade'
 import { nameOf } from '../stores/roster'
 import { balance, biggestDeal, cascade, averageBid } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
@@ -45,6 +45,7 @@ const gamePlayers = game.players
 const gamePlayerColors = game.playerColors
 const gameCalls = game.calls
 const gameBidding = game.bidding
+const gameTakes = game.tierTakes
 const gameGaps = game.gaps
 const gameTimes = game.times
 
@@ -59,6 +60,18 @@ const us = computed(() => scores.value[myTeam.value])
 const them = computed(() => scores.value[myTeam.value === 0 ? 1 : 0])
 
 /**
+ * The points of the score curve that tell a contract: green when it was made, red when it
+ * failed, on the line of the team that took. The lines keep the colours of the teams.
+ */
+const MARK_HUE = { made: SHADE_HUES.green, down: SHADE_HUES.red }
+const MARK_WORDS = { made: 'contrat réussi', down: 'contrat chuté' }
+function markOf(deal: number, team: 0 | 1) {
+  const mark = game.takeMark(deal, team)
+  const side = isMyTeam(team) ? 'nous' : 'eux'
+  return mark && { fill: MARK_HUE[mark], title: `Donne ${deal} : ${MARK_WORDS[mark]} par ${side}` }
+}
+
+/**
  * The score curve: two polylines in a 360 × 170 frame. Each deal has its point and its
  * number, and the final score is written at the end of each curve, so that nothing has
  * to be guessed.
@@ -70,7 +83,8 @@ const curve = computed(() => {
   const x = (i: number): number => 34 + (i / n) * 262
   const y = (v: number): number => 140 - (v / max) * 126
   const them = myTeam.value === 0 ? 1 : 0
-  const seriesOf = (team: 0 | 1) => points.map((p, i) => ({ x: x(i), y: y(p.scores[team]) }))
+  const seriesOf = (team: 0 | 1) =>
+    points.map((p, i) => ({ x: x(i), y: y(p.scores[team]), mark: markOf(p.deal, team) }))
   const row = (team: 0 | 1): string =>
     seriesOf(team)
       .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
@@ -149,6 +163,7 @@ const momentum = computed(() => {
         fell: b.fell,
         points: b.points,
         top: top,
+        end: y(b.after),
         height: Math.max(2, y(Math.min(b.before, b.after)) - top),
       }
     }),
@@ -259,7 +274,11 @@ const playedTricks = computed(() => {
     <template v-else>
       <section v-if="gameView === 'score'">
         <h2 class="mt-6 text-[15px] font-semibold">Évolution du score</h2>
-        <p class="text-[13px] text-sage">Cumul après chaque donne.</p>
+        <p class="text-[13px] text-sage">
+          Cumul après chaque donne. Sur la ligne du camp qui a pris, point
+          <b class="font-semibold text-[#7cc4a4]">vert</b> : contrat réussi ;
+          <b class="font-semibold text-[#f0a293]">rouge</b> : contrat chuté.
+        </p>
         <!-- A single point is not a curve: wait for the first deal -->
         <p v-if="scoreCurve.length < 2" class="mt-2 text-[15px] text-sage">Aucune donne terminée.</p>
         <template v-else>
@@ -311,22 +330,27 @@ const playedTricks = computed(() => {
               stroke-width="2"
               stroke-linejoin="round"
             />
-            <circle
-              v-for="(p, i) in curve.pointsUs"
-              :key="`pn${i}`"
-              :cx="p.x"
-              :cy="p.y"
-              r="2.2"
-              :fill="GOLD"
-            />
-            <circle
-              v-for="(p, i) in curve.pointsThem"
-              :key="`pe${i}`"
-              :cx="p.x"
-              :cy="p.y"
-              r="2.2"
-              :fill="BLUE"
-            />
+            <!-- A point that tells a contract is larger, ringed so that it stands out of its line -->
+            <template
+              v-for="l in [
+                { points: curve.pointsUs, team: GOLD },
+                { points: curve.pointsThem, team: BLUE },
+              ]"
+              :key="l.team"
+            >
+              <circle
+                v-for="(p, i) in l.points"
+                :key="i"
+                :cx="p.x"
+                :cy="p.y"
+                :r="p.mark ? 3.6 : 2.2"
+                :fill="p.mark?.fill ?? l.team"
+                :stroke="p.mark ? GRID_SURFACE : 'none'"
+                stroke-width="1.2"
+              >
+                <title v-if="p.mark">{{ p.mark.title }}</title>
+              </circle>
+            </template>
             <text
               v-for="l in curve.labels"
               :key="l.key"
@@ -365,9 +389,9 @@ const playedTricks = computed(() => {
         <StatsTitle class="mt-6 text-[15px] font-semibold" title="Momentum" help="momentum" />
         <p class="mb-2 text-[13px] text-sage">
           Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente, vers le haut
-          pour nous, vers le bas pour eux. <b class="font-semibold text-[#7cc4a4]">Verte ✓</b> : contrat
-          réussi ; <b class="font-semibold text-[#f0a293]">rouge ✗</b> : contrat chuté, les points vont à
-          l'autre équipe.
+          pour nous, vers le bas pour eux. <b class="font-semibold text-[#7cc4a4]">Verte</b> : contrat réussi
+          ; <b class="font-semibold text-[#f0a293]">rouge</b> : contrat chuté, les points vont à l'autre
+          équipe.
         </p>
         <!-- Each bar carries its points, so that nothing has to be guessed -->
         <div v-if="momentum.barItems.length">
@@ -375,7 +399,7 @@ const playedTricks = computed(() => {
             <div class="absolute inset-x-0 h-px bg-white/20" :style="{ top: `${momentum.zeroY}px` }"></div>
             <div class="absolute inset-0 flex gap-1">
               <div
-                v-for="b in momentum.barItems"
+                v-for="(b, i) in momentum.barItems"
                 :key="b.deal"
                 class="relative max-w-12 grow"
                 :title="`Donne ${b.deal} : ${b.points} points pour ${b.us ? 'nous' : 'eux'}, ${
@@ -389,6 +413,12 @@ const playedTricks = computed(() => {
                     height: `${b.height}px`,
                     background: b.fell ? SHADE_HUES.red : SHADE_HUES.green,
                   }"
+                ></div>
+                <!-- A thin line from the end of the bar to the start of the next one, across the gap -->
+                <div
+                  v-if="i < momentum.barItems.length - 1"
+                  class="absolute left-[87.5%] h-px w-[calc(25%+4px)] bg-white/50"
+                  :style="{ top: `${b.end}px` }"
                 ></div>
                 <span
                   class="absolute inset-x-0 text-center text-[12px] font-semibold tabular-nums"
@@ -406,16 +436,6 @@ const playedTricks = computed(() => {
               :key="b.deal"
               class="max-w-12 grow text-center text-[12px] tabular-nums text-sage"
               >{{ b.shown ? b.deal : '' }}</span
-            >
-          </div>
-          <!-- The same in signs, so that the colour never carries it alone -->
-          <div class="flex gap-1">
-            <span
-              v-for="b in momentum.barItems"
-              :key="b.deal"
-              class="max-w-12 grow text-center text-[12px] font-bold"
-              :class="b.fell ? 'text-[#f0a293]' : 'text-[#7cc4a4]'"
-              >{{ b.fell ? '✗' : '✓' }}</span
             >
           </div>
           <p class="mt-0.5 text-center text-[11px] text-dusk">donne</p>
@@ -464,7 +484,9 @@ const playedTricks = computed(() => {
           :players="gamePlayers"
           :colors="gamePlayerColors"
           :calls="gameCalls"
+          :takes="gameTakes"
           :bidding="gameBidding"
+          phone
         />
         <StatsSituations :players="gamePlayers" :colors="gamePlayerColors" :bidding="gameBidding" phone />
         <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />

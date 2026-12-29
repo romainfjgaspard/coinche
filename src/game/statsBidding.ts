@@ -180,6 +180,17 @@ export function timeSpread(values: number[], measure: TimeMeasure): number[] {
   })
 }
 
+/**
+ * The band a row of a spread weighs most in, and its share of the row as a whole percentage:
+ * the worked example written above a grid. Null for a row without any measure.
+ */
+export function topBand(spread: number[]): { band: number; share: number } | null {
+  const total = spread.reduce((s, v) => s + v, 0)
+  if (!total) return null
+  const band = spread.indexOf(Math.max(...spread))
+  return { band, share: Math.round((100 * spread[band]) / total) }
+}
+
 /** Les tranches des écarts à l'annonce, de 10 en 10. */
 export const GAP_BOUNDS = [-Infinity, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50]
 export const gapLabel = (a: number, b: number | null): string =>
