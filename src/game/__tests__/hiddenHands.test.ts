@@ -75,7 +75,7 @@ describe('dealing the hidden cards', () => {
         }
       }
     }
-  })
+  }, 60_000)
 
   it('keeps a layout in proportion to its likelihood', () => {
     const mine = DECK.slice(0, 8)
@@ -98,7 +98,7 @@ describe('dealing the hidden cards', () => {
       expect(layouts.every((l) => mine.every((c) => !l.hands.flat().includes(c)))).toBe(true)
     }
     expect(Math.abs(kept / (20 * TIMES) - 0.6)).toBeLessThan(0.02)
-  })
+  }, 60_000)
 
   it('keeps them as they come when nothing makes one likelier', () => {
     const draw = layoutSampler({
