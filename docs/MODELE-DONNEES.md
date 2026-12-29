@@ -209,6 +209,8 @@ La marge se compte sur les donnes, pas sur les cartes : toutes les cartes d'une 
 
 **Les analyses** : combien d'analyses et de bilans sont gardés pour chaque version, quels documents d'analyse sont illisibles (identifiant inconnu, version différente de celle de l'identifiant, cartes jugées absentes), et combien de donnes l'analyse peut juger dans les parties finies, avec le temps d'un recalcul complet à 100 tirages sur un seul appareil.
 
+**Les donnes elles-mêmes** : `npm run journals:export` (`scripts/journals.export.ts`) se lance de la même façon et sort, dans `prod-journals-<date>.json` (ignoré par git), les enchères, les cartes et le décompte de chaque donne commencée, sans la discussion ni les temps de réflexion. C'est ce qu'il faut pour régler ou vérifier l'analyse sur de vrais joueurs, dont les mains se retrouvent par les cartes jouées. Il passe par le même module de lecture, et le même test vérifie qu'il ne peut rien écrire.
+
 Les **parties non finies** (commencées, jamais terminées) ne sont pas archivées. Les statistiques les listent à part, en lisant seulement leur document de partie.
 
 ### Quand le téléphone qui clôt la partie disparaît

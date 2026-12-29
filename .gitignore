@@ -16,8 +16,9 @@ firebase-export-*/
 # Copies des archives prises par le recalcul (npm run archives:recalcul) : données réelles
 archives-sauvegarde-*.json
 
-# Measures of the database (npm run measure:prod): real games
+# What comes out of the database (npm run measure:prod, npm run journals:export): real games
 prod-measures-*.json
+prod-journals-*.json
 
 # Captures des scripts Playwright
 captures/

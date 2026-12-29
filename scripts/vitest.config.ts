@@ -7,12 +7,13 @@
  * - `npm run tournoi`: bots against bots, without Firebase.
  * - `npm run archives:recalcul`: rebuilds the archives from the journals (simulation by default).
  * - `npm run measure:prod`: measures over the whole database, read only.
+ * - `npm run journals:export`: the deals played, brought out of the database, read only.
  */
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig(({ mode }) => ({
   test: {
-    include: ['scripts/**/*.{seed,bench,rebuild,measure}.ts'],
+    include: ['scripts/**/*.{seed,bench,rebuild,measure,export}.ts'],
     env: mode === 'semis-prod' ? {} : { VITE_USE_EMULATORS: '1' },
   },
 }))
