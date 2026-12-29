@@ -16,6 +16,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
+import { DEAL_SECONDS, SAMPLES } from '../src/game/analysisMethod'
 import type { Archive } from '../src/game/archive'
 import { type Calibration, type CalibrationRow, EARLY_TRICKS, calibrate } from '../src/game/calibration'
 import type { JudgedCard } from '../src/game/cardAnalysis'
@@ -37,10 +38,8 @@ import { EMULATOR, PROJECT, readAll, readEvents } from './firestoreReads'
 /** Games read at the same time: more would only pile up requests that Cloud Shell drops. */
 const LANES = 4
 
-/** Seconds to analyse one deal on one device at 40 samples: a ten-deal game takes one to two minutes. */
-const DEAL_SECONDS = [6, 12]
-const SAMPLES_NOW = 40
-const SAMPLES_NEXT = 100
+/** How many times longer than on a computer a device may take: from a computer to a phone */
+const DEVICES = [1, 2]
 
 interface GameRead {
   code: string
@@ -145,8 +144,8 @@ const oddsTable = (c: Calibration): string =>
 
 const listed = (codes: string[]): string => (codes.length ? `${codes.length} (${codes.join(', ')})` : '0')
 const when = (ms: number): string => new Date(ms).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })
-const minutes = (count: number, seconds: number): number =>
-  Math.round((count * seconds * SAMPLES_NEXT) / SAMPLES_NOW / 60)
+const minutes = (count: number): string =>
+  DEVICES.map((slower) => Math.round((count * slower * DEAL_SECONDS) / 60)).join(' à ')
 
 function measure(archives: Archive[], games: GameRead[], summaries: { version?: number }[]) {
   const analysed = games.flatMap(measuredDeals)
@@ -263,7 +262,7 @@ function report(m: ReturnType<typeof measure>): string {
   ] as const)
     out.push(
       `  donnes analysables, ${who} : ${w.deals} en ${w.games} parties, ` +
-        `soit ${minutes(w.deals, DEAL_SECONDS[0])} à ${minutes(w.deals, DEAL_SECONDS[1])} min à ${SAMPLES_NEXT} tirages`,
+        `soit ${minutes(w.deals)} min à ${SAMPLES} tirages`,
     )
   return out.join('\n')
 }

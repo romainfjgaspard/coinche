@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
 import CardText from './CardText.vue'
+import { DEAL_SECONDS } from '../game/analysisMethod'
 import { QUALITY_COLOR, QUALITY_SYMBOL } from './qualityMarks'
 import { analyzableDeals } from '../game/review'
 import { nameOf } from '../stores/roster'
@@ -129,7 +130,7 @@ const nameColor = (p: PlayerId): string =>
           !deals.length
             ? 'Aucune donne à analyser'
             : missing.length === deals.length
-              ? `Analyser les ${deals.length} donne${deals.length > 1 ? 's' : ''} · environ ${Math.max(1, Math.round((deals.length * 15) / 60))} min`
+              ? `Analyser les ${deals.length} donne${deals.length > 1 ? 's' : ''} · environ ${Math.max(1, Math.round((deals.length * DEAL_SECONDS) / 60))} min`
               : `Analyser ${missing.length === 1 ? 'la donne restante' : `les ${missing.length} donnes restantes`} · ${deals.length - missing.length} déjà faite${deals.length - missing.length > 1 ? 's' : ''}`
         }}
       </button>

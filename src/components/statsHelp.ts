@@ -3,6 +3,8 @@
  * calculation (how it is obtained), sometimes an example and a reading key. The technical
  * detail lives in docs/STATISTIQUES.md; here, enough to understand without reading it.
  */
+import { DEAL_SECONDS, SAMPLES } from '../game/analysisMethod'
+
 export interface Help {
   principle: string
   /** Un paragraphe, ou une liste quand il y a plusieurs choses à définir */
@@ -76,10 +78,8 @@ export const HELP = {
   qualite: {
     principle:
       'La justesse de chacun aux cartes, sur les parties analysées : chaque carte est jugée avec ce que le joueur savait au moment de la jouer, pas à cartes ouvertes.',
-    calcul:
-      'Pour chaque carte jouée, on tire 40 répartitions des cartes cachées compatibles avec ce que le joueur savait (sa main, les cartes tombées, les couleurs où chacun a montré qu’il n’avait plus rien), on les résout à cartes ouvertes et on compare les chances que le contrat passe avec chaque carte permise. La carte jouée est meilleure (!), bonne (✓), imprécise (?!), une erreur (?) ou une gaffe (??) selon les chances qu’elle a coûtées à son camp par rapport à la meilleure. Justes : la part des meilleures et des bonnes. Perte : les points de chances perdus par carte, en moyenne. Une carte forcée (la seule permise) ne compte pas.',
-    reading:
-      'Le bouton analyse, une à une, les parties de la sélection qui ne le sont pas encore (une à deux minutes par partie). Une partie dont toutes les donnes sont analysées depuis sa propre vue entre seule dans le tableau. Le tableau et le bouton suivent les interrupteurs du haut, comme les autres sections.',
+    calcul: `Pour chaque carte jouée, on tire ${SAMPLES} répartitions des cartes cachées compatibles avec ce que le joueur savait (sa main, les cartes tombées, les couleurs où chacun a montré qu’il n’avait plus rien), plus souvent celles qui collent aux enchères, on les résout à cartes ouvertes et on compare les chances que le contrat passe avec chaque carte permise. La carte jouée est meilleure (!), bonne (✓), imprécise (?!), une erreur (?) ou une gaffe (??) selon les chances qu’elle a coûtées à son camp par rapport à la meilleure. Justes : la part des meilleures et des bonnes. Perte : les points de chances perdus par carte, en moyenne. Une carte forcée (la seule permise) ne compte pas.`,
+    reading: `Le bouton analyse, une à une, les parties de la sélection qui ne le sont pas encore (environ ${Math.round((10 * DEAL_SECONDS) / 60)} minutes pour dix donnes). Une partie dont toutes les donnes sont analysées depuis sa propre vue entre seule dans le tableau. Le tableau et le bouton suivent les interrupteurs du haut, comme les autres sections.`,
   },
   details: {
     principle:

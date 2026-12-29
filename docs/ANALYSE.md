@@ -21,7 +21,7 @@ C'est un plafond, qui suppose de tout savoir : une indication, pas un reproche. 
 
 Juger à cartes ouvertes serait injuste : une carte excellente vu ce qu'on savait peut être mauvaise une fois tout dévoilé. Pour chaque carte jouée, on se met donc **à la place du joueur** :
 
-1. on tire au hasard 40 répartitions des cartes cachées **compatibles avec ce qu'il savait** : sa main, les cartes tombées, et les couleurs où chacun a montré qu'il n'avait plus rien (ne pas fournir, ne pas couper, ne pas monter) ;
+1. on tire au hasard 100 répartitions des cartes cachées **compatibles avec ce qu'il savait** : sa main, les cartes tombées, les couleurs où chacun a montré qu'il n'avait plus rien (ne pas fournir, ne pas couper, ne pas monter), la belote annoncée ; celles qui collent aux enchères reviennent plus souvent (voir « Le tirage des mains cachées ») ;
 2. pour chaque carte qu'il pouvait jouer, on résout chaque répartition avec le solveur ;
 3. on compare sa carte à la meilleure, sur le critère qui décide du score : **les chances que le contrat passe** (pour le preneur, qu'il passe ; pour la défense, qu'il chute), puis les points de cartes pour départager.
 
@@ -38,6 +38,28 @@ Chaque carte reçoit une qualité, selon les chances perdues par rapport à la m
 
 Un tirage est déterministe (graine fixe) : la même donne donne toujours la même analyse.
 
+**Le tirage des mains cachées** (`src/game/hiddenHands.ts`) se fait en deux temps :
+
+- **D'abord au hasard, sans préférence.** Toutes les répartitions compatibles avec les cartes connues ont exactement la même chance de sortir. Distribuer les cartes une par une ne le ferait pas : dès qu'un joueur a montré une coupe, les mains déséquilibrées sortiraient trop souvent. Les répartitions sont donc comptées, puis tirées en proportion.
+- **Puis selon les enchères** (`src/game/auctionLikelihood.ts`). Pour chaque répartition gardée, cent sont tirées ; celles où chacun a la main de ce qu'il a dit sont gardées plus souvent. Un barème dit jusqu'où une main serait allée dans chaque couleur : d'elle-même (le valet, le neuf, la longueur, la belote, les as à côté), ou en soutien de l'enchère du partenaire. Plus la parole est proche de ce que la main permettait, plus la répartition est vraisemblable : au moins l'enchère faite, moins que la suivante pour qui passe. Les paroles du joueur lui-même ne comptent pas, puisqu'il voit sa main. Ce qui suit une coinche ne compte pas non plus : ce n'est plus une enchère. Une petite part est laissée aux paroles qui ne suivent aucune règle, pour qu'une annonce bizarre n'écarte jamais une main.
+
+Le barème ne dit pas comment bien annoncer : il décrit comment on annonce à cette table. Il est réglé sur 1 731 paroles de vrais joueurs, en 267 donnes. Essayé sur des parties qui n'ont pas servi à le régler, il rend les vraies mains environ quinze fois plus vraisemblables que le hasard.
+
+**La belote** vaut 20 points seulement si le roi et la dame d'atout sont tous les deux annoncés. Quand une même main du camp du preneur les a tous les deux, l'analyse compte ces points tant qu'aucun des deux n'est tombé en silence ; dès que l'un tombe sans son annonce, elle est perdue pour toute la suite. L'oubli se voit sur la courbe, à cette carte-là, et n'est pas reproché à la carte : ce n'est pas un choix de jeu.
+
+**La courbe d'une donne** (`src/game/oddsCurve.ts`) part des chances qu'avait le contrat avec la meilleure entame du premier joueur, puis donne les chances après chaque carte. Une bonne entame laisse donc la courbe plate, qui que ce soit qui entame.
+
+**Ce que l'analyse voit juste, et à combien près.**
+
+- **Le hasard du tirage.** À 100 répartitions, des chances proches de 50 % sont justes à 5 points près environ (un écart-type) ; près de 0 ou de 100 %, l'erreur est bien plus petite. D'un tirage à l'autre, 82 % des cartes gardent leur catégorie, et 96 % restent du même côté, juste ou pas (`npm run analysis:noise`, 480 cartes de 24 donnes). Une perte de 4 ou de 6 points, de part et d'autre d'une limite, ne veut donc pas dire grand-chose. Un test court (`src/game/__tests__/analysisNoise.test.ts`) échoue si les jugements deviennent plus instables.
+- **Les chances affichées contre les contrats passés.** Sur 256 donnes de vraies parties, avec un barème réglé sur les autres parties, les chances après une carte du premier pli valent 78 % en moyenne et 76 % des contrats passent : un écart de +1,7 point, à 4,9 près. Avec la version 1, qui n'écoutait pas les enchères, il était de −25,9 points sur les mêmes donnes. L'écart qui reste ne se distingue pas du hasard.
+
+**Ce qu'elle ne sait pas.**
+
+- **Après la carte jugée, tout le monde voit tout.** Le solveur joue chaque répartition à cartes ouvertes, des deux côtés. La vraie défense se trompe parfois, le vrai preneur aussi ; et une carte qui sert à découvrir où sont les autres ne vaut rien pour lui, puisqu'il le sait déjà.
+- **Seules les enchères parlent des mains.** Ce que dit une carte jouée (une défausse, un appel, un atout gardé) ne sert qu'à exclure ce que les règles rendent impossible.
+- **Le barème est celui des joueurs de cette table.** Un joueur qui annonce tout autrement est moins bien deviné : sur des parties enchéries par des bots, les chances du premier pli sont trop hautes d'une douzaine de points.
+
 **À l'écran** :
 
 - dans la revue d'une donne (`CardAnalysis.vue`) : un bilan par joueur, la courbe des chances du contrat au fil des cartes, puis le détail pli par pli, avec pour chaque carte la meilleure option ;
@@ -49,11 +71,11 @@ Un tirage est déterministe (graine fixe) : la même donne donne toujours la mê
 
 **Les versions de la méthode** (`src/game/analysisMethod.ts`). Chaque analyse et chaque bilan portent la version de la méthode qui les a calculés (`ANALYSIS_VERSION`), et seuls ceux de la version en cours sont lus. Une nouvelle version s'écrit à côté de l'ancienne, qui reste en base : les parties se réanalysent à la demande. La version 1 se lit aussi sous l'ancien identifiant, le numéro de la donne seul (`src/game/keptAnalyses.ts`).
 
-Un test (`src/game/__tests__/analysisMethod.test.ts`) empêche de changer la méthode sans changer sa version : il analyse quatre donnes fixes et compare l'empreinte de ce qui en sort, réglages compris (tirages, graine, seuils), à celle qui est gardée à côté du numéro. S'il échoue :
+Un test (`src/game/__tests__/analysisMethod.test.ts`) empêche de changer la méthode sans changer sa version : il analyse cinq donnes fixes et compare l'empreinte de ce qui en sort, réglages compris (tirages, graine, seuils), à celle qui est gardée à côté du numéro. S'il échoue :
 
 - **le changement est voulu** : ajouter 1 à `ANALYSIS_VERSION` et une ligne à `FINGERPRINTS` avec l'empreinte que donne le test, sans toucher aux lignes des versions d'avant ;
 - **il ne l'est pas** : le code vient de changer des jugements sans le dire, c'est lui qu'il faut reprendre.
 
-**Le calcul** est réparti entre plusieurs fils (Web Workers, `useCardAnalysis`) : un par cœur du processeur moins un, au plus six. Une partie de dix donnes prend une à deux minutes.
+**Le calcul** est réparti entre plusieurs fils (Web Workers, `useCardAnalysis`) : un par cœur du processeur moins un, au plus six. Sur un PC récent, une donne prend 40 secondes en moyenne (de 10 secondes à plus d'une minute), donc une partie de dix donnes six à sept minutes ; un téléphone est plus lent.
 
-Le bot ★ utilise exactement la même méthode pour choisir ses cartes pendant la partie (voir `docs/BOTS.md`).
+Le bot ★ choisit ses cartes de la même façon pendant la partie, avec un tirage plus simple qui ne tient pas compte des enchères (voir `docs/BOTS.md`).

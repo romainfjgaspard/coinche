@@ -28,6 +28,7 @@
     "archives:recalcul": "vitest run -c scripts/vitest.config.ts rebuild --mode semis-prod --silent=false",
     "measure:prod": "vitest run -c scripts/vitest.config.ts measure --mode semis-prod --silent=false",
     "journals:export": "vitest run -c scripts/vitest.config.ts journals --mode semis-prod --silent=false",
+    "analysis:noise": "vitest run -c scripts/vitest.config.ts noise --silent=false",
     "tournoi": "vitest run -c scripts/vitest.config.ts tournament --reporter=verbose",
     "seed:stats:prod": "vitest run -c scripts/vitest.config.ts history --mode semis-prod",
     "lint": "eslint .",

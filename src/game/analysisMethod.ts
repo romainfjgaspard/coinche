@@ -9,10 +9,13 @@
  */
 
 /** Version of the method. The analyses of another one are ignored, and computed again on demand. */
-export const ANALYSIS_VERSION: number = 1
+export const ANALYSIS_VERSION: number = 2
 
-/** Layouts of the hidden cards tried for each card: enough for the judgement not to be noise. */
-export const SAMPLES = 40
+/** Layouts of the hidden cards tried for each card: odds near 50 % are then right to about five points. */
+export const SAMPLES = 100
+
+/** Seconds one deal takes with these samples on a recent computer, in the browser: what the screens announce. */
+export const DEAL_SECONDS = 40
 
 /** Fixed, so that the same deal always gets the same analysis, whoever computes it. */
 export const SEED = 1
@@ -23,4 +26,5 @@ export const SEED = 1
  */
 export const FINGERPRINTS: Readonly<Record<number, string>> = {
   1: '6683c7bbc1dd1976',
+  2: 'a54151d2b2a434cd',
 }

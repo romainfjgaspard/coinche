@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { ANALYSIS_VERSION, FINGERPRINTS, SAMPLES, SEED } from '../analysisMethod'
 import { POINTS_THRESHOLD, THRESHOLDS, analyzeCards } from '../cardAnalysis'
+import type { BiddingEntry } from '../bidding'
 import type { Card, Suit } from '../cards'
 import { applyPlayed, currentPlayer, newPlay } from '../play'
 import { DEFAULT_SEATING as SEATING, type PlayerId, teamOfPlayer } from '../players'
@@ -21,6 +22,10 @@ interface FixedDeal {
   capot?: boolean
   /** The first card judged: the first trick of a deal can take most of its time */
   from: number
+  /** Before the first card: `viv 80s`, `benel -` for a pass */
+  auction: string
+  /** The king and the queen of trumps played with their « belote » said */
+  said?: Card[]
   /** The 32 cards in the order they were played */
   cards: string
 }
@@ -31,29 +36,35 @@ const SPADES: FixedDeal = {
   trump: 's',
   value: 100,
   from: 0,
+  auction: 'viv 80h, roux -, romain 90h, benel 100s, viv -, roux -, romain -',
   cards:
     '8c Ac 7c 10c 9s 7s 8s Qs Js Ks Ad 10s Ah 9h Kh 7h 8d Jd 7d 10d 10h Jh Qh 8h Kd Qd 9c 9d Kc Qc As Jc',
 }
+const NINETY: FixedDeal = {
+  leader: 'romain',
+  taker: 'viv',
+  trump: 'c',
+  value: 90,
+  from: 0,
+  auction: 'romain 80c, benel -, viv 90c, roux -, romain -, benel -',
+  said: ['Kc', 'Qc'],
+  cards:
+    'Jc 8c Ac 10c As 9c Ks 10s 7h Jh Ah 8h Ad 7d 10d 8d 7s 9s 9h Jd 10h Kh Kc Qh 7c 8s Kd 9d Qc Js Qs Qd',
+}
 const DEALS: FixedDeal[] = [
   SPADES,
-  { ...SPADES, capot: true, value: 250 },
+  { ...SPADES, capot: true, value: 250, auction: 'viv -, roux -, romain -, benel capot' },
   // 89 points of cards for a contract of 90, king and queen of trumps in the taker's hand:
-  // whether the belote counts decides the contract.
-  {
-    leader: 'romain',
-    taker: 'viv',
-    trump: 'c',
-    value: 90,
-    from: 0,
-    cards:
-      'Jc 8c Ac 10c As 9c Ks 10s 7h Jh Ah 8h Ad 7d 10d 8d 7s 9s 9h Jd 10h Kh Kc Qh 7c 8s Kd 9d Qc Js Qs Qd',
-  },
+  // whether the belote counts decides the contract. Said with both heads, then forgotten.
+  NINETY,
+  { ...NINETY, said: [], from: 20 },
   {
     leader: 'viv',
     taker: 'romain',
     trump: 'h',
     value: 130,
     from: 4,
+    auction: 'viv 80d, roux 90h, benel -, romain 130h, viv -, roux -, benel -',
     cards:
       'Jh Kh Qh 7s 7h 9h 7d 10s 8s Ks Js Ac As Qs Ad 9s 10d 8d 9d Jd Kd 8c 10c Qd 7c Kc 8h Jc Ah 10h Qc 9c',
   },
@@ -61,6 +72,13 @@ const DEALS: FixedDeal[] = [
 
 /** Enough layouts for the drawing to show, few enough for the test to stay short. */
 const FEW = 2
+
+const entry = (words: string): BiddingEntry => {
+  const [player, said] = words.split(' ')
+  if (said === '-') return { kind: 'pass', player }
+  if (said === 'capot') return { kind: 'capot', player, declaration: 's' }
+  return { kind: 'contract', player, value: Number(said.slice(0, -1)), suit: said.slice(-1) as Suit }
+}
 
 function reviewed(d: FixedDeal): ReviewedDeal {
   let state = newPlay(d.trump, d.leader, SEATING)
@@ -83,6 +101,8 @@ function reviewed(d: FixedDeal): ReviewedDeal {
       capot: d.capot ?? false,
       generale: false,
     },
+    auction: d.auction.split(', ').map(entry),
+    beloteSaid: d.said ?? [],
     tricks,
     hands: Object.fromEntries(
       SEATING.map((p) => [p, played.filter((c) => c.player === p).map((c) => c.card)]),
