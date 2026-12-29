@@ -9,7 +9,9 @@
  *   contract fails, with everything else about coinches: the surcoinches laid, and how many
  *   of its own contracts the opponents coinched.
  *
- * Rows follow the order of the ranking table. Phone and computer.
+ * Rows follow the order of the ranking table, and both blocks draw the same cards: whoever
+ * is among the contracts is among the coinches too, with or without a coinche, so that each
+ * one is found at the same place in both. Phone and computer.
  */
 import { computed } from 'vue'
 import type { Archive } from '../game/archive'
@@ -74,6 +76,9 @@ const climb = computed<TierBarsRow[]>(() =>
   }),
 )
 
+/** Whoever has a card among the contracts has one among the coinches, even without any. */
+const drawn = computed(() => new Set(climb.value.map((r) => r.id)))
+
 const coinches = computed<TierBarsRow[]>(() =>
   props.rows.flatMap((r) => {
     const t = grids.value.coinches.get(r.key)
@@ -81,7 +86,7 @@ const coinches = computed<TierBarsRow[]>(() =>
     const won = t?.wins ?? NONE
     const lost = t?.losses ?? NONE
     const n = sum(won) + sum(lost)
-    if (!n && !c?.coinched && !c?.surcoinches) return []
+    if (!n && !drawn.value.has(r.key)) return []
     return [
       {
         id: r.key,
