@@ -202,6 +202,11 @@ export async function startBot(code: string, player: PlayerId, options: BotOptio
       // Entamer juste après un pli : on laisse d'abord le pli complet sur le tapis.
       const state = what === 'play' ? playFromEvents(events, game!.dealer, tableOf(game!)) : null
       const lead = state !== null && state.current.length === 0 && state.completed.length > 0
+      // He thinks during the pause, not after it: the expert bot then plays at the pace of the simple one.
+      const handThen = hand
+      const thought = what === 'play' ? chooseFor(player, game!, events, handThen, level) : null
+      // Dropped if the table moves meanwhile: its failure then concerns nobody.
+      thought?.catch(() => {})
       // Le pli reste affiché `trickPause` : on entame juste après, sans y ajouter la réflexion.
       await wait(lead ? Math.max(delayMs, trickPause + Math.round(delayMs / 4)) : delayMs)
       const after = nextAction(game!)?.key
@@ -233,7 +238,14 @@ export async function startBot(code: string, player: PlayerId, options: BotOptio
         acted =
           what === 'bid'
             ? await speak(code, player, game, events, hand, c, Date.now() - seenAt)
-            : await placeCard(code, player, game, events, hand, level, c, Date.now() - seenAt)
+            : await placeCard(
+                code,
+                player,
+                // The hand may have come, or changed, during the pause: what was thought no longer holds.
+                await (hand === handThen && thought ? thought : chooseFor(player, game, events, hand, level)),
+                c,
+                Date.now() - seenAt,
+              )
       }
       // On ne marque un état comme traité **que si on a réellement joué**. Le tour
       // peut avoir bougé pendant la lecture de la main : marquer quand même
@@ -343,22 +355,25 @@ async function speak(
   return true
 }
 
-/** La carte. Rend `false` si le tour a bougé entre-temps : rien n'a été écrit. */
-async function placeCard(
-  code: string,
+/** A card, and whether its « belote » is said with it. */
+interface ChosenCard {
+  card: Card
+  belote: boolean
+}
+
+/** What the bot plays from there; null when it is not his turn, or when he has nothing to play. */
+async function chooseFor(
   player: PlayerId,
   game: GameDoc,
   events: GameEvent[],
   hand: Card[],
   level: BotLevel,
-  c: Client,
-  thinkMs?: number,
-): Promise<boolean> {
+): Promise<ChosenCard | null> {
   const state = playFromEvents(events, game.dealer, tableOf(game))
-  if (!state || currentPlayer(state) !== player) return false
+  if (!state || currentPlayer(state) !== player) return null
 
   const playable = playableFor(state, player, hand)
-  if (playable.length === 0) return false
+  if (playable.length === 0) return null
 
   // Le contrat de la donne en cours : `find` sur tout le journal renvoyait celui de la
   // première donne, et le bot jouait ensuite avec un faux preneur.
@@ -389,7 +404,19 @@ async function placeCard(
       : chooseCard(view, playable)
 
   // BEL-2 — un bot n'oublie jamais sa belote.
-  const bid = canDeclareBelote(state, player, card, hand, state.trump, (calls.get(player) ?? 0) > 0)
-  await playCard(code, player, card, bid, c, thinkMs)
+  const belote = canDeclareBelote(state, player, card, hand, state.trump, (calls.get(player) ?? 0) > 0)
+  return { card, belote }
+}
+
+/** Plays it. False when there was nothing to play: nothing was written. */
+async function placeCard(
+  code: string,
+  player: PlayerId,
+  chosen: ChosenCard | null,
+  c: Client,
+  thinkMs?: number,
+): Promise<boolean> {
+  if (!chosen) return false
+  await playCard(code, player, chosen.card, chosen.belote, c, thinkMs)
   return true
 }
