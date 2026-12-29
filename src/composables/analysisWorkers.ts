@@ -1,13 +1,11 @@
 /**
- * L'analyse carte par carte d'une donne, répartie entre plusieurs fils : un par cœur du
- * processeur (un de laissé libre pour la page), dans la limite de six. Les cartes sont
- * distribuées une sur N, pour que chaque fil ait sa part des premières, les plus longues.
+ * The card-by-card analysis of one deal, shared between several workers: one per core of the
+ * processor (one core is left to the page), six at most. The cards are dealt out one in N, so
+ * that each worker gets its share of the first ones, the longest.
  *
- * `analyzeInWorkers` runs one deal outside any component (the analysis of all the games
- * outlives the page that started it); `useCardAnalysis` wraps it for a component, which
- * stops its analysis when it goes away.
+ * It belongs to no screen: `useDealAnalysis` (the deals asked for one by one, or a game) and
+ * `useBulkAnalysis` (many games) decide what runs, and when it stops.
  */
-import { onBeforeUnmount, ref } from 'vue'
 import { SAMPLES, SEED } from '../game/analysisMethod'
 import type { JudgedCard } from '../game/cardAnalysis'
 import type { ReviewedDeal } from '../game/review'
@@ -42,7 +40,7 @@ export function analyzeInWorkers(
     const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))
     const outcomes: JudgedCard[][] = []
     const advancement = new Array<number>(n).fill(0)
-    // Des objets simples : un fil ne reçoit pas les proxys réactifs de Vue.
+    // Plain objects: a worker does not take Vue's reactive proxies.
     const raw = JSON.parse(JSON.stringify({ deal, seating })) as { deal: ReviewedDeal; seating: Seating }
     for (let i = 0; i < n; i++) {
       const only = [...Array(cardCount).keys()].filter((k) => k % n === i)
@@ -62,7 +60,7 @@ export function analyzeInWorkers(
         outcomes.push(e.data.judged)
         f.terminate()
         if (outcomes.length === n) {
-          // Remises dans l'ordre de la donne : pli, puis ordre de pose.
+          // Back in the order of the deal: trick after trick, card after card.
           const order = deal.tricks.flatMap((p) => p.cards.map((c) => c.card))
           settle(outcomes.flat().sort((a, b) => order.indexOf(a.card) - order.indexOf(b.card)))
         }
@@ -72,39 +70,4 @@ export function analyzeInWorkers(
     }
   })
   return { result, cancel: () => settle(null) }
-}
-
-export function useCardAnalysis() {
-  const judged = ref<JudgedCard[] | null>(null)
-  const pendingAction = ref(false)
-  const done = ref(0)
-  const total = ref(0)
-  const error = ref<string | null>(null)
-  let current: DealRun | null = null
-  /** Gone with its component: no new analysis starts, the one under way stops. */
-  let unmounted = false
-
-  onBeforeUnmount(() => {
-    unmounted = true
-    current?.cancel()
-  })
-
-  async function launch(deal: ReviewedDeal, seating: Seating): Promise<JudgedCard[] | null> {
-    if (pendingAction.value || unmounted) return null
-    pendingAction.value = true
-    error.value = null
-    judged.value = null
-    current = analyzeInWorkers(deal, seating, (d, t) => {
-      done.value = d
-      total.value = t
-    })
-    const outcome = await current.result
-    current = null
-    pendingAction.value = false
-    if (outcome) judged.value = outcome
-    else error.value = 'L’analyse a échoué.'
-    return outcome
-  }
-
-  return { judged, pendingAction, done, total, error, launch }
 }

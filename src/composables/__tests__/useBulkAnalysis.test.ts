@@ -26,7 +26,7 @@ vi.mock('../../firebase/readBack', () => ({
   },
 }))
 vi.mock('../../game/review', () => ({ analyzableDeals: () => [{ number: 1 }, { number: 2 }] }))
-vi.mock('../useCardAnalysis', () => ({
+vi.mock('../analysisWorkers', () => ({
   analyzeInWorkers: (d: { number: number }) => {
     computed.push(String(d.number))
     return { result: Promise.resolve([card('viv')]), cancel: () => {} }

@@ -69,16 +69,20 @@ export function useFinishedGame(code: () => string) {
   )
   const view = useGameView(() => source.value, {
     byDeal: analyses,
-    canAnalyze: computed(() => writer.value !== null),
-    store: async (dealNumber, judged) => {
-      const game = read.value
-      if (!game || !writer.value) return
-      const analysed = code()
-      await keepAnalysis(analysed, dealNumber, judged, writer.value)
-      // What was read now holds the analysis that is kept. The view may have moved to another game.
-      if (read.value === game) analyses.value = new Map(game.analyses)
-      await keepSummary(analysed, analyzableDeals(game.events, game.game.seating), game.analyses)
-    },
+    keeper: computed(() => {
+      const [game, by, analysed] = [read.value, writer.value, code()]
+      if (!game || !by) return null
+      return {
+        code: analysed,
+        has: (n) => game.analyses.has(n),
+        keep: async (n, judged) => {
+          await keepAnalysis(analysed, n, judged, by)
+          // What was read now holds the analysis that is kept. The view may show another game.
+          if (read.value === game) analyses.value = new Map(game.analyses)
+          await keepSummary(analysed, analyzableDeals(game.events, game.game.seating), game.analyses)
+        },
+      }
+    }),
   })
 
   return { status, view, retry: load }

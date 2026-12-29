@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
- * L'analyse carte par carte, lancée à la demande : chaque carte jugée du point de vue de
- * celui qui l'a jouée, avec ce qu'il savait (voir `cardAnalysis.ts`). Un bilan par
- * joueur, la courbe des chances du contrat au fil des cartes, puis le détail pli par pli.
+ * The card-by-card analysis of a deal, on demand: each card judged from the seat of the one
+ * who played it, with what they knew (see `cardAnalysis.ts`). A line per player, the odds of
+ * the contract card after card, then the detail trick by trick.
+ *
+ * It goes on when this screen is left (see `useDealAnalysis`), and shows where it is on return.
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { ReviewedDeal } from '../game/review'
 import type { JudgedCard, Quality } from '../game/cardAnalysis'
 import { type PlayerId, teamOfPlayer } from '../game/players'
@@ -14,42 +16,33 @@ import CardText from './CardText.vue'
 import { nameOf } from '../stores/roster'
 import { DEAL_SECONDS, SAMPLES } from '../game/analysisMethod'
 import { notKeptText } from '../composables/useAnalysisSummaries'
-import { useCardAnalysis } from '../composables/useCardAnalysis'
+import { useDealAnalysis } from '../composables/useDealAnalysis'
 import { injectGameView } from '../composables/useGameView'
 
 const props = defineProps<{ deal: ReviewedDeal }>()
-const { judged: computedHere, pendingAction, done, total, error, launch } = useCardAnalysis()
 const game = injectGameView()
-/** Only a device that sat at the game may run an analysis and keep it. */
-const canAnalyze = game.analyses.canAnalyze
-const kept = computed(() => game.analyses.byDeal.value.has(props.deal.number))
+const { ask, stop, taskOf, underWay } = useDealAnalysis()
+/** Null on a device that may not run an analysis and keep it. */
+const keeper = game.analyses.keeper
+const task = computed(() => (keeper.value ? taskOf(keeper.value.code, props.deal.number) : null))
+const pending = computed(() => underWay(task.value ?? undefined))
+const kept = computed(() => game.analyses.byDeal.value.has(props.deal.number) || task.value?.state === 'kept')
 
-/**
- * L'analyse de cette donne : celle gardée en base si quelqu'un l'a déjà faite — moi ou
- * un autre —, sinon celle qu'on vient de calculer ici.
- */
+/** The analysis of this deal: the one kept, by anyone, or else what was just computed here. */
 const judged = computed<JudgedCard[] | null>(
-  () => game.analyses.byDeal.value.get(props.deal.number) ?? computedHere.value,
+  () => game.analyses.byDeal.value.get(props.deal.number) ?? task.value?.judged ?? null,
 )
-/** Why what was just computed is not kept; it shows all the same, on this screen only. */
-const notKept = ref<string | null>(null)
-const keeping = ref(false)
-/** Keeps what was just computed. The message stays until the answer: nothing moves at the click. */
-async function keep(result: JudgedCard[]): Promise<void> {
-  keeping.value = true
-  try {
-    await game.analyses.store(props.deal.number, result)
-    notKept.value = null
-  } catch (e) {
-    console.warn('[analyses] non gardée', props.deal.number, e)
-    notKept.value = notKeptText(e)
-  } finally {
-    keeping.value = false
-  }
+/**
+ * Why what was computed is not kept; it shows all the same, on this device only. The message
+ * stays while it is tried again: nothing moves at the click.
+ */
+const notKept = computed(() => (task.value?.error ? notKeptText(task.value.error) : null))
+
+function analyze(): void {
+  if (keeper.value) ask(keeper.value, game.seating.value, [props.deal])
 }
-async function analyze(): Promise<void> {
-  const result = await launch(props.deal, game.seating.value)
-  if (result) await keep(result)
+function stopIt(): void {
+  if (keeper.value) stop(keeper.value.code, props.deal.number)
 }
 
 const QUALITIES: Record<Quality, { label: string; color: string; symbol: string }> = {
@@ -118,30 +111,50 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
       mains des autres. Le critère, c'est ce qui compte au score — les chances que le contrat passe.
     </p>
 
-    <p v-if="!judged && !canAnalyze" class="mt-3 text-xs text-dusk">
+    <p v-if="!judged && !keeper" class="mt-3 text-xs text-dusk">
       Pas encore analysée. L'analyse se lance depuis un appareil qui était à la partie.
     </p>
-    <button
-      v-else-if="!judged && !pendingAction"
-      type="button"
-      class="mt-3 h-11 w-full cursor-pointer rounded-xl bg-gold text-sm font-bold text-felt transition hover:brightness-110"
-      @click="analyze"
-    >
-      Analyser chaque carte · environ {{ DEAL_SECONDS }} s
-    </button>
-
-    <div v-else-if="pendingAction" class="mt-3">
-      <div class="h-2 overflow-hidden rounded-full bg-white/10">
-        <div
-          class="h-full rounded-full bg-gold transition-all"
-          :style="{ width: `${total ? (100 * done) / total : 0}%` }"
-        ></div>
+    <template v-else-if="!judged">
+      <!-- The button and the progress take the same place: nothing moves at the click -->
+      <div v-if="pending && task" class="mt-3 flex h-11 items-center gap-3" role="status">
+        <div class="min-w-0 flex-1">
+          <div class="h-2 overflow-hidden rounded-full bg-white/10">
+            <div
+              class="h-full rounded-full bg-gold transition-all"
+              :style="{ width: `${task.total ? (100 * task.done) / task.total : 0}%` }"
+            ></div>
+          </div>
+          <p class="mt-1.5 truncate text-xs text-sage">
+            {{
+              task.state === 'waiting'
+                ? 'En attente d’une autre donne'
+                : `${task.done} / ${task.total} cartes · ${SAMPLES} tirages`
+            }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="h-11 shrink-0 cursor-pointer rounded-xl border border-white/15 px-4 text-sm font-medium text-mist transition hover:border-white/35"
+          @click="stopIt"
+        >
+          Arrêter
+        </button>
       </div>
-      <p class="mt-1.5 text-center text-xs text-sage">
-        {{ done }} / {{ total }} cartes · {{ SAMPLES }} répartitions essayées pour chacune
+      <button
+        v-else
+        type="button"
+        class="mt-3 block h-11 w-full cursor-pointer rounded-xl bg-gold text-sm font-bold text-felt transition hover:brightness-110"
+        @click="analyze"
+      >
+        Analyser chaque carte · environ {{ DEAL_SECONDS }} s
+      </button>
+      <p class="mt-1.5 text-xs text-dusk">
+        Tu peux quitter cet écran : l'analyse se poursuit. Fermer ou recharger la page l'arrête.
       </p>
-    </div>
-    <p v-if="error" class="mt-3 text-sm text-red-card">{{ error }}</p>
+      <p v-if="task?.state === 'notComputed'" class="mt-2 text-sm text-red-card" role="alert">
+        L'analyse a échoué.
+      </p>
+    </template>
 
     <template v-if="judged">
       <p v-if="kept" class="mt-2 text-[11px] text-sage">
@@ -150,13 +163,12 @@ const oddsOf = (j: JudgedCard, c: Card): number => Math.round(j.options.find((o)
       <div v-if="notKept" class="mt-2 text-sm text-[#f0a293]" role="alert">
         <p>{{ notKept }}</p>
         <button
-          v-if="computedHere"
           type="button"
           class="mt-2 h-10 w-full cursor-pointer rounded-xl border border-[#f0a293]/50 font-semibold transition enabled:hover:bg-white/5 disabled:opacity-50"
-          :disabled="keeping"
-          @click="keep(computedHere)"
+          :disabled="pending"
+          @click="analyze"
         >
-          {{ keeping ? 'Nouvel essai…' : 'Réessayer sans refaire le calcul' }}
+          {{ pending ? 'Nouvel essai…' : 'Réessayer sans refaire le calcul' }}
         </button>
       </div>
       <!-- Le bilan de chacun -->

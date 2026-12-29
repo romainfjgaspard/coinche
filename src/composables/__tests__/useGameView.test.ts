@@ -162,13 +162,10 @@ describe('the "Partie" view of a game', () => {
 
   it('passes on the analyses and who may add one', () => {
     const byDeal = ref(new Map([[1, []]]))
-    const view = useGameView(() => source([]), {
-      byDeal,
-      canAnalyze: computed(() => true),
-      store: async () => {},
-    })
+    const keeper = { code: 'KDVA', has: () => false, keep: async () => {} }
+    const view = useGameView(() => source([]), { byDeal, keeper: computed(() => keeper) })
     expect(view.analyses.byDeal.value.has(1)).toBe(true)
-    expect(view.analyses.canAnalyze.value).toBe(true)
+    expect(view.analyses.keeper.value).toBe(keeper)
   })
 })
 
