@@ -4,10 +4,24 @@
  */
 export const URL = 'http://localhost:5173/coinche/'
 
+/** Phone and computer. SIZE=tel or SIZE=pc keeps one, so that two runs can go side by side. */
 export const SIZES = [
   { name: 'tel', width: 390, height: 844 },
   { name: 'pc', width: 1920, height: 1080 },
-]
+].filter((s) => !process.env.SIZE || s.name === process.env.SIZE)
+
+/** The buttons that run past the sides of the screen, or of the bar that holds them. */
+export const buttonsOutside = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('button')]
+      .filter((b) => {
+        const r = b.getBoundingClientRect()
+        const bar = b.parentElement
+        const cut = bar.scrollWidth > bar.clientWidth + 1 && r.right > bar.getBoundingClientRect().right + 0.5
+        return r.width > 0 && (cut || r.left < -0.5 || r.right > window.innerWidth + 0.5)
+      })
+      .map((b) => b.innerText.trim() || b.getAttribute('aria-label')),
+  )
 
 /** A new browser context at this size, on the home page; its errors go to `errors`. */
 export async function openPage(browser, name, size, errors, path = '') {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { globalBidding, globalCalls, globalGaps, globalTimes } from '../game/statsGlobal'
+import { globalBidding, globalGaps, globalTimes } from '../game/statsGlobal'
+import { summaries } from '../composables/useAnalysisSummaries'
 import { colorsOf } from '../composables/playerColors'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
-import StatsBidding from './StatsBidding.vue'
 import StatsTitle from './StatsTitle.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
@@ -12,7 +12,6 @@ import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 import StatsClimb from './StatsClimb.vue'
-import StatsDetails from './StatsDetails.vue'
 import StatsQuality from './StatsQuality.vue'
 import StatsSituations from './StatsSituations.vue'
 import StatsAllFinesses from './StatsAllFinesses.vue'
@@ -31,10 +30,9 @@ const props = defineProps<{ archives: Archive[]; view: string; cameFrom?: string
 /** A game opened from the Parties sub-tab. */
 const emit = defineEmits<{ open: [code: string] }>()
 
-// --- Bidding and play: the same sections as on a phone, full width; the games on two columns.
+// --- Bidding, play and games: the same sections as on a phone, full width.
 const thePlayers = computed(() => playersOf(props.archives))
 const playerColors = computed(() => colorsOf(thePlayers.value))
-const calls = computed(() => globalCalls(props.archives))
 const bidding = computed(() => globalBidding(props.archives))
 const gaps = computed(() => globalGaps(props.archives))
 const times = computed(() => globalTimes(props.archives))
@@ -96,20 +94,12 @@ const playerRows = computed(() =>
         Les colonnes se trient d'un clic.
       </p>
       <StatsLines :rows="playerRows" kind="player" />
-      <StatsLevel :archives="archives" />
-      <StatsDetails :players="players" />
       <StatsQuality :archives="archives" />
+      <!-- Out of sight until the block above has its figures: they would push it down -->
+      <StatsLevel :archives="archives" :class="{ invisible: !summaries }" />
     </template>
     <div v-else-if="view === 'bidding'" class="mt-4">
       <StatsClimb :archives="archives" :rows="playerRows" kind="player" />
-      <StatsBidding
-        :players="thePlayers"
-        :colors="playerColors"
-        :calls="calls"
-        :bidding="bidding.lines"
-        :unlogged="bidding.unlogged"
-        :align-trailing="3"
-      />
       <StatsSituations
         :players="thePlayers"
         :colors="playerColors"
@@ -118,22 +108,26 @@ const playerRows = computed(() =>
         :panache="{ players, archives }"
       />
       <StatsGaps :players="thePlayers" :colors="playerColors" :gaps="gaps" />
-      <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" only="bids" />
     </div>
     <div v-else-if="view === 'playing'" class="mt-4">
       <StatsAllFinesses :players="players" :untallied-tens="untalliedTens(archives)" />
-      <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" only="cards" />
+      <StatsTimes :players="thePlayers" :colors="playerColors" :times="times" />
     </div>
-    <div v-else class="mt-4 grid grid-cols-2 items-start gap-x-10">
-      <StatsGames
-        :archives="archives"
-        :unfinished="unfinished"
-        :came-from="cameFrom"
-        @open="(code) => emit('open', code)"
-      />
-    </div>
+    <StatsGames
+      v-else
+      class="mt-4"
+      :archives="archives"
+      :unfinished="unfinished"
+      :came-from="cameFrom"
+      @open="(code) => emit('open', code)"
+    />
 
-    <p v-if="view === 'duos' || view === 'players'" class="mt-6 text-xs leading-relaxed text-dusk">
+    <!-- One per tab: shared by both, it would slide from its place in one to its place in the other -->
+    <p
+      v-if="view === 'duos' || view === 'players'"
+      :key="view"
+      class="mt-6 text-xs leading-relaxed text-dusk"
+    >
       <b class="text-mist">Lecture.</b>
       L'or et le bleu désignent les équipes, jamais la qualité d'un résultat ; le vert et le rouge sont
       réservés aux valeurs, et le signe est toujours écrit. Les pourcentages portent un fond dégradé, d'autant

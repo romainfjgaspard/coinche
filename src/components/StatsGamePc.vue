@@ -13,10 +13,10 @@ import StatsSituations from './StatsSituations.vue'
  */
 import { computed } from 'vue'
 import { type PlayerId, partnerOf, teamOfPlayer } from '../game/players'
+import { GRID_SURFACE, SHADE_HUES } from '../game/gridShade'
 import { nameOf } from '../stores/roster'
-import { balance, biggestDeal, cascade, averageBid, scoredOnFall, teamTallies } from '../game/stats'
+import { balance, biggestDeal, cascade, averageBid, teamTallies } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
-import { FELT, barFill } from './barFill'
 import { biggestDealFact, coinchesFact } from './gameFacts'
 
 const game = injectGameView()
@@ -49,7 +49,8 @@ const curve = computed(() => {
   const X0 = 40
   const X1 = 886
   const Y0 = 230
-  const Y1 = 16
+  // Room above the highest point for the label of a team that ends at the very top.
+  const Y1 = 30
   const x = (i: number) => X0 + (i * (X1 - X0)) / n
   const y = (v: number) => Y0 - (v / max) * (Y0 - Y1)
   const row = (t: 0 | 1) => points.map((p, i) => `${x(i).toFixed(1)},${y(p.scores[t]).toFixed(1)}`).join(' ')
@@ -78,8 +79,7 @@ const curve = computed(() => {
   // L'axe des donnes : un numéro par point, un sur deux au-delà de vingt.
   const every = points.length > 21 ? 2 : 1
   const axis = points.map((p, i) => ({ i, n: p.deal, x: x(i) })).filter((d) => d.i > 0 && d.i % every === 0)
-  // The point of the team that scored on a fallen contract is hollow: points won in defence.
-  // The last deal has larger points, drawn apart, hollow in the same case.
+  // The last deal has larger points, drawn apart.
   const dots = points.flatMap((p, i) =>
     i === 0 || i === last
       ? []
@@ -88,7 +88,6 @@ const curve = computed(() => {
           x: x(i),
           y: y(p.scores[t]),
           us: t === usTeam.value,
-          fell: scoredOnFall(points, i, t),
         })),
   )
   return {
@@ -103,14 +102,12 @@ const curve = computed(() => {
       y: yU,
       lx: x(last) - 66,
       ly: usOnTop ? yU - 10 : yU + 18,
-      fell: scoredOnFall(points, last, usTeam.value),
     },
     endThem: {
       x: x(last),
       y: yT,
       lx: x(last) - 62,
       ly: usOnTop ? yT + 18 : yT - 10,
-      fell: scoredOnFall(points, last, themTeam.value),
     },
   }
 })
@@ -255,9 +252,7 @@ const gameTimes = game.times
         </div>
 
         <h2 class="mt-[22px] mb-0.5 text-[13px] font-semibold">Évolution du score</h2>
-        <p class="mb-2 text-[11px] text-sage">
-          Cumul après chaque donne. Point plein : contrat réussi ; point creux : points gagnés sur une chute
-        </p>
+        <p class="mb-2 text-[11px] text-sage">Cumul après chaque donne.</p>
         <p v-if="scoreCurve.length < 2" class="text-sm text-sage">Aucune donne terminée.</p>
         <svg
           v-else
@@ -297,16 +292,7 @@ const gameTimes = game.times
             stroke-linejoin="round"
             stroke-linecap="round"
           />
-          <circle
-            v-for="d in curve.dots"
-            :key="d.key"
-            :cx="d.x"
-            :cy="d.y"
-            :r="d.fell ? 3.5 : 3"
-            :fill="d.fell ? FELT : d.us ? GOLD : BLUE"
-            :stroke="d.fell ? (d.us ? GOLD : BLUE) : 'none'"
-            stroke-width="1.8"
-          />
+          <circle v-for="d in curve.dots" :key="d.key" :cx="d.x" :cy="d.y" r="3" :fill="d.us ? GOLD : BLUE" />
           <text
             v-for="l in curve.labels"
             :key="l.key"
@@ -335,16 +321,16 @@ const gameTimes = game.times
             :cx="curve.endUs.x"
             :cy="curve.endUs.y"
             r="5"
-            :fill="curve.endUs.fell ? FELT : GOLD"
-            :stroke="curve.endUs.fell ? GOLD : FELT"
+            :fill="GOLD"
+            :stroke="GRID_SURFACE"
             stroke-width="2"
           />
           <circle
             :cx="curve.endThem.x"
             :cy="curve.endThem.y"
             r="5"
-            :fill="curve.endThem.fell ? FELT : BLUE"
-            :stroke="curve.endThem.fell ? BLUE : FELT"
+            :fill="BLUE"
+            :stroke="GRID_SURFACE"
             stroke-width="2"
           />
           <text :x="curve.endUs.lx" :y="curve.endUs.ly" font-size="13" font-weight="700" :fill="GOLD">
@@ -357,9 +343,10 @@ const gameTimes = game.times
 
         <StatsTitle class="mt-4 mb-0.5 text-[13px] font-semibold" title="Momentum" help="momentum" />
         <p class="mb-2 text-[11px] text-sage">
-          Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente — vers le haut
-          pour nous, vers le bas pour eux. Barre pleine : contrat réussi ; hachurée : points gagnés sur une
-          chute
+          Points gagnés par donne, en cascade : chaque barre part de la fin de la précédente, vers le haut
+          pour nous, vers le bas pour eux. <b class="font-semibold text-[#7cc4a4]">Verte ✓</b> : contrat
+          réussi ; <b class="font-semibold text-[#f0a293]">rouge ✗</b> : contrat chuté, les points vont à
+          l'autre équipe.
         </p>
         <p v-if="!momentum.barItems.length" class="text-sm text-sage">Aucune donne terminée.</p>
         <div v-else>
@@ -378,7 +365,7 @@ const gameTimes = game.times
                   :style="{
                     top: `${b.top}px`,
                     height: `${b.height}px`,
-                    ...barFill(b.us ? GOLD : BLUE, b.fell),
+                    background: b.fell ? SHADE_HUES.red : SHADE_HUES.green,
                   }"
                 ></div>
                 <!-- Les points au bout de la barre : au-dessus quand elle monte, dessous quand elle descend -->
@@ -397,6 +384,16 @@ const gameTimes = game.times
               :key="b.n"
               class="max-w-[88px] grow text-center text-[11px] tabular-nums text-dusk"
               >{{ b.n }}</span
+            >
+          </div>
+          <!-- The same in signs, so that the colour never carries it alone -->
+          <div class="flex gap-1">
+            <span
+              v-for="b in momentum.barItems"
+              :key="b.n"
+              class="max-w-[88px] grow text-center text-xs font-bold"
+              :class="b.fell ? 'text-[#f0a293]' : 'text-[#7cc4a4]'"
+              >{{ b.fell ? '✗' : '✓' }}</span
             >
           </div>
           <p class="mt-0.5 text-center text-[10px] text-dusk">donne</p>
@@ -457,10 +454,11 @@ const gameTimes = game.times
                   <span
                     v-for="(ok, i) in p.outcomes"
                     :key="i"
-                    class="size-[15px] rounded-[3px] border"
-                    :class="ok ? 'border-gold bg-gold' : 'border-gold/45'"
+                    class="flex size-[17px] items-center justify-center rounded-[3px] text-[11px] leading-none font-black text-felt-dark"
+                    :style="{ background: ok ? SHADE_HUES.green : SHADE_HUES.red }"
                     :title="ok ? 'contrat réussi' : 'contrat chuté'"
-                  ></span>
+                    >{{ ok ? '✓' : '✗' }}</span
+                  >
                 </span>
               </td>
               <td class="py-[11px] pr-[18px] text-right text-mist tabular-nums">{{ p.bidEntry }}</td>
@@ -471,8 +469,8 @@ const gameTimes = game.times
           </tbody>
         </table>
         <p class="mt-2.5 text-[11px] leading-normal text-dusk">
-          Carré plein = contrat réussi, creux = chuté. Aucun pourcentage : sur deux ou trois prises, un ratio
-          ne dit rien.
+          ✓ contrat réussi, ✗ contrat chuté. Aucun pourcentage : sur deux ou trois prises, un ratio ne dit
+          rien.
         </p>
       </section>
     </template>
@@ -487,22 +485,20 @@ const gameTimes = game.times
         />
         <StatsSituations :players="gamePlayers" :colors="gamePlayerColors" :bidding="gameBidding" />
         <StatsGaps :players="gamePlayers" :colors="gamePlayerColors" :gaps="gameGaps" />
-        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="bids" />
       </div>
     </template>
 
     <template v-else-if="view === 'playing'">
       <div class="col-span-2">
         <StatsGameFinesses />
-        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" only="cards" />
+        <StatsTimes :players="gamePlayers" :colors="gamePlayerColors" :times="gameTimes" />
       </div>
     </template>
 
-    <template v-else>
-      <StatsDeals />
+    <div v-else class="col-span-2">
       <section>
-        <h2 class="mt-5 mb-2.5 text-[15px] font-semibold">Ce qui s'est passé</h2>
-        <div class="grid grid-cols-2 gap-2.5">
+        <h2 class="mb-2.5 text-[15px] font-semibold">Ce qui s'est passé</h2>
+        <div class="grid grid-cols-4 gap-2.5">
           <div
             v-for="f in playedTricks"
             :key="f.title"
@@ -514,6 +510,7 @@ const gameTimes = game.times
           </div>
         </div>
       </section>
-    </template>
+      <StatsDeals />
+    </div>
   </div>
 </template>

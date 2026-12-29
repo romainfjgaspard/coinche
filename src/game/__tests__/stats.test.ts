@@ -13,7 +13,6 @@ import {
   biggestDeal,
   momentum,
   runningScores,
-  scoredOnFall,
   tallies,
   teamTallies,
 } from '../stats'
@@ -96,10 +95,8 @@ describe('découpage en donnes', () => {
 describe('courbe de score', () => {
   it('cumule donne après donne, en partant de zéro', () => {
     const points = runningScores(deals(GAME, DEFAULT_SEATING))
-    expect(points[0]).toEqual({ deal: 0, scores: [0, 0], fell: false })
+    expect(points[0]).toEqual({ deal: 0, scores: [0, 0] })
     expect(points[points.length - 1].scores).toEqual([310, 110])
-    // Deal 2: Roux fell, his 100 went to the defence.
-    expect(points.map((p) => p.fell)).toEqual([false, false, true, false, false])
   })
 
   it('ignore la donne en cours', () => {
@@ -186,24 +183,6 @@ describe('the average bid, capots and générales aside', () => {
     )
     expect(averageBid(tallies(onlyCapot, DEFAULT_SEATING).get('benel')!)).toBeNull()
     expect(teamTallies(onlyCapot, DEFAULT_SEATING)[1].averageBid).toBeNull()
-  })
-})
-
-describe('points scored on a fall', () => {
-  // Deal 2: Roux fell, his 100 went to Romain and Viv. Deal 5, the last one: Viv fell.
-  const events = [...GAME, ...deal({ n: 5, taker: 'viv', value: 90, status: 'down', scores: [0, 90] })]
-  const points = runningScores(deals(events, DEFAULT_SEATING))
-
-  it('marks the point of the team that scored in defence, and not the other one', () => {
-    expect(scoredOnFall(points, 2, 0)).toBe(true)
-    expect(scoredOnFall(points, 2, 1)).toBe(false)
-    expect(scoredOnFall(points, 1, 0)).toBe(false)
-  })
-
-  it('marks the last deal like any other, and never the start', () => {
-    expect(scoredOnFall(points, points.length - 1, 1)).toBe(true)
-    expect(scoredOnFall(points, points.length - 1, 0)).toBe(false)
-    expect(scoredOnFall(points, 0, 0)).toBe(false)
   })
 })
 

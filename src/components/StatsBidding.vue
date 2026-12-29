@@ -1,13 +1,11 @@
 <script setup lang="ts">
 /**
- * The bidding of each player, for the game in progress and for all games:
+ * The bidding of each player in one game: the spread of his announcements, a coloured grid
+ * (one row per player, 80 to 170, capot, générale), with the pass and the average bid as
+ * summary columns, and the coinches and surcoinches he laid at the end of the row.
  *
- * - the spread of his announcements, a coloured grid (one row per player, 80 to 170, capot,
- *   générale), with the pass and the average bid as summary columns, and the coinches and
- *   surcoinches he laid at the end of the row;
- *
- * Coinches and surcoinches come from the deal summaries (`statsBids.ts`): `unlogged` says
- * how many games had none. The takes at the opening and in support are `StatsSituations`.
+ * The takes at the opening and in support are `StatsSituations`; the same subject over all
+ * the games, with the contracts, is `StatsClimb`.
  */
 import { computed, ref } from 'vue'
 import type { PlayerId } from '../game/players'
@@ -22,24 +20,13 @@ import { type BiddingLine, emptyBiddingLine } from '../game/statsBids'
 import { nameOf } from '../stores/roster'
 import DistributionGrid, { type GridHead, type GridSeries } from './DistributionGrid.vue'
 import StatsTitle from './StatsTitle.vue'
-import { unloggedNote } from './statsHelp'
 
-const props = withDefaults(
-  defineProps<{
-    players: PlayerId[]
-    colors: Record<PlayerId, string>
-    calls: Map<PlayerId, BidDistribution>
-    bidding: Map<PlayerId, BiddingLine>
-    /** Games without a deal summary, left out of the coinches */
-    unlogged?: number
-    /**
-     * The count columns of the grids above it (all games, on a computer), so that its tiers
-     * fall under theirs; none by default.
-     */
-    alignTrailing?: number
-  }>(),
-  { unlogged: 0, alignTrailing: 0 },
-)
+const props = defineProps<{
+  players: PlayerId[]
+  colors: Record<PlayerId, string>
+  calls: Map<PlayerId, BidDistribution>
+  bidding: Map<PlayerId, BiddingLine>
+}>()
 
 const detail = ref(false)
 
@@ -47,7 +34,6 @@ const total = (r: BidDistribution): number => BID_CATEGORIES.reduce((s, c) => s 
 const numbered = (r: BidDistribution): number => BID_LEVELS.reduce((s, c) => s + (r[c] ?? 0), 0)
 const pct = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}\u00a0%` : '—')
 const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`
-const note = computed(() => unloggedNote(props.unlogged))
 
 const summaryHeads: GridHead[] = [
   { label: 'PASSE', title: 'part de ses prises de parole où il a passé' },
@@ -114,7 +100,6 @@ const series = computed<GridSeries[]>(() =>
       Chaque prise de parole, pas seulement l'annonce finale, en % de ses annonces chiffrées : la ligne fait
       100 %. La passe et l'annonce moyenne d'abord, les coinches et surcoinches posées (gagnées / posées) en
       bout de ligne.
-      <template v-if="note">Coinches et surcoinches : {{ note }}</template>
     </p>
     <DistributionGrid
       :series="series"
@@ -122,7 +107,6 @@ const series = computed<GridSeries[]>(() =>
       share="de ses annonces chiffrées"
       :summary-heads="summaryHeads"
       :trailing-heads="trailingHeads"
-      :reserve-trailing="alignTrailing"
       empty="Aucune annonce pour l'instant."
     />
     <button

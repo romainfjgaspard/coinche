@@ -12,10 +12,13 @@
  * Captures of all games are the same from one run to the next on the same data, except
  * Parties, whose unfinished games grow by the game each run creates: compare two runs
  * file by file to prove a change leaves the rendering untouched.
+ *
+ * On each sub-tab, no button may run past the sides of the screen or be cut by the bar that
+ * holds it. Exit code 1 when one does, or on an error of the page.
  */
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { SIZES, closeTable, openTable } from './table.mjs'
+import { SIZES, buttonsOutside, closeTable, openTable } from './table.mjs'
 
 const SP = process.env.OUT_DIR ?? 'captures'
 mkdirSync(SP, { recursive: true })
@@ -39,6 +42,7 @@ const HIDE_TURN_BANNER = '[role="alert"] { visibility: hidden !important; }'
 
 const browser = await chromium.launch()
 const errors = []
+const outside = []
 
 for (const size of SIZES) {
   const table = await openTable(browser, size, errors)
@@ -68,6 +72,8 @@ for (const size of SIZES) {
         el.scrollTop = 0
       })
       await benel.waitForTimeout(600)
+      const cut = await buttonsOutside(benel)
+      if (cut.length) outside.push(`${prefix}-${id} ${size.name}: ${cut.join(', ')}`)
       await capture(`${prefix}-${id}`)
     }
   }
@@ -81,4 +87,6 @@ for (const size of SIZES) {
 }
 
 console.log('errors:', errors.length ? errors.slice(0, 5) : 'none')
+console.log('buttons off the screen:', outside.length ? outside : 'none')
 await browser.close()
+process.exit(outside.length || errors.length ? 1 : 0)

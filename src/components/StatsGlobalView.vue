@@ -1,13 +1,12 @@
 <script setup lang="ts">
 /**
- * Statistiques sur toutes les parties, lues depuis les archives.
- * Les duos, les joueurs, la réussite par palier et le panache.
+ * The statistics of all the games on a phone, read from the archives: the settings, then a
+ * page per theme (duos, players, bidding, play, games).
  */
 import { computed, onMounted } from 'vue'
 import type { PlayerId } from '../game/players'
 import { nameOf } from '../stores/roster'
 import {
-  globalCalls,
   pairKey,
   duoStats,
   globalGaps,
@@ -18,13 +17,13 @@ import {
   untalliedTens,
 } from '../game/statsGlobal'
 import { useSession } from '../stores/session'
+import { summaries } from '../composables/useAnalysisSummaries'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import { colorsOf } from '../composables/playerColors'
-import BotFilter from './BotFilter.vue'
+import ArchiveFilter from './ArchiveFilter.vue'
 import BulkAnalysisChip from './BulkAnalysisChip.vue'
 import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
-import StatsBidding from './StatsBidding.vue'
 import StatsGaps from './StatsGaps.vue'
 import StatsTimes from './StatsTimes.vue'
 import StatsGames from './StatsGames.vue'
@@ -32,7 +31,6 @@ import StatsLevel from './StatsLevel.vue'
 import StatsLines from './StatsLines.vue'
 import StatsPodium from './StatsPodium.vue'
 import StatsClimb from './StatsClimb.vue'
-import StatsDetails from './StatsDetails.vue'
 import StatsQuality from './StatsQuality.vue'
 import StatsSituations from './StatsSituations.vue'
 import StatsAllFinesses from './StatsAllFinesses.vue'
@@ -44,11 +42,7 @@ onMounted(() => {
   void loadUnfinished()
 })
 
-/**
- * Les parties retenues : sans bot par défaut (un score obtenu avec un partenaire
- * artificiel n'a pas sa place dans les classements), avec bot sur demande, ou les
- * deux. Les bots d'un même niveau n'y font qu'un joueur.
- */
+/** The games kept by the settings above; the bots of one level are one player. */
 const { archives, unfinished, loadUnfinished } = useArchiveFilter()
 
 const SUB_TABS = [
@@ -66,7 +60,6 @@ const emit = defineEmits<{ open: [code: string] }>()
 
 const thePlayers = computed(() => playersOf(archives.value))
 const colors = computed(() => colorsOf(thePlayers.value))
-const calls = computed(() => globalCalls(archives.value))
 const bidding = computed(() => globalBidding(archives.value))
 const gaps = computed(() => globalGaps(archives.value))
 const times = computed(() => globalTimes(archives.value))
@@ -95,7 +88,7 @@ const playerRows = computed(() =>
 
     <template v-else>
       <div class="mt-3 flex flex-wrap items-center gap-2">
-        <BotFilter />
+        <ArchiveFilter phone />
         <BulkAnalysisChip />
         <p class="ml-auto text-[13px] text-dusk">
           {{ total }} partie{{ total > 1 ? 's' : '' }} terminée{{ total > 1 ? 's' : '' }}
@@ -104,7 +97,7 @@ const playerRows = computed(() =>
       <SubTabs v-model="view" :options="SUB_TABS" class="mt-3" />
 
       <p v-if="total === 0 && view !== 'games'" class="mt-8 text-center text-[15px] text-sage">
-        Aucune partie terminée dans cette sélection : changez les interrupteurs ci-dessus.
+        Aucune partie terminée dans cette sélection : changez les réglages ci-dessus.
       </p>
       <template v-else>
         <div>
@@ -119,20 +112,13 @@ const playerRows = computed(() =>
             <StatsPodium :rows="playerRows" kind="player" phone />
             <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Joueur par joueur" help="players" />
             <StatsLines :rows="playerRows" kind="player" phone />
-            <StatsLevel :archives="archives" phone />
-            <StatsDetails :players="players" phone />
             <StatsQuality :archives="archives" phone />
+            <!-- Out of sight until the block above has its figures: they would push it down -->
+            <StatsLevel :archives="archives" phone :class="{ invisible: !summaries }" />
           </section>
 
           <template v-if="view === 'bidding'">
             <StatsClimb :archives="archives" :rows="playerRows" kind="player" phone />
-            <StatsBidding
-              :players="thePlayers"
-              :colors="colors"
-              :calls="calls"
-              :bidding="bidding.lines"
-              :unlogged="bidding.unlogged"
-            />
             <StatsSituations
               :players="thePlayers"
               :colors="colors"
@@ -142,11 +128,10 @@ const playerRows = computed(() =>
               phone
             />
             <StatsGaps :players="thePlayers" :colors="colors" :gaps="gaps" />
-            <StatsTimes :players="thePlayers" :colors="colors" :times="times" only="bids" />
           </template>
           <template v-if="view === 'playing'">
             <StatsAllFinesses :players="players" :untallied-tens="untalliedTens(archives)" phone />
-            <StatsTimes :players="thePlayers" :colors="colors" :times="times" only="cards" />
+            <StatsTimes :players="thePlayers" :colors="colors" :times="times" />
           </template>
           <StatsGames
             v-if="view === 'games'"

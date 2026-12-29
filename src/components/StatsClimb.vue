@@ -1,139 +1,151 @@
 <script setup lang="ts">
 /**
- * Under the table of the duos or of the players, two grids of the same kind:
+ * How high each one goes, for the duos (under their table) and for the players (first in the
+ * Enchères tab), in two blocks drawn alike (`TierBars.vue`):
  *
- * - how high each one climbs: its contracts by tier (80 to 170, capot, générale), made or
- *   failed, ending with its stars, how many of its contracts the opponents coinched, and
- *   the surcoinches its players laid, each one counted in the name of who laid it;
- * - how high each one coinches: its coinches by tier of the opposing contract, won when
- *   the contract fails. On a computer it keeps the room of the count columns of the grid
- *   above, so that the tiers of both fall one under the other.
+ * - how high each one climbs: its contracts by tier, made or failed; for the players, inside
+ *   what they announced there, with their average announcement and how often they pass;
+ * - how high each one coinches: its coinches by tier of the opposing contract, won when the
+ *   contract fails, with everything else about coinches: the surcoinches laid, and how many
+ *   of its own contracts the opponents coinched.
  *
- * Rows follow the order of the table above. Phone and computer.
+ * Rows follow the order of the ranking table. Phone and computer.
  */
 import { computed } from 'vue'
 import type { Archive } from '../game/archive'
-import { BID_LABEL, BID_LEVELS } from '../game/statsBidding'
-import { type Line, type TierCounts, playersOf, tierGrids } from '../game/statsGlobal'
+import { SHADE_HUES } from '../game/gridShade'
+import { BID_CATEGORIES, BID_LEVELS, averageBidOf } from '../game/statsBidding'
+import { globalCalls, playersOf, tierGrids } from '../game/statsGlobal'
 import { colorsOf } from '../composables/playerColors'
-import DistributionGrid, { type GridHead, type GridSeries, type GridText } from './DistributionGrid.vue'
 import StatsTitle from './StatsTitle.vue'
+import TierBars, { type TierBarsRow, type TierFigure, type TierHead } from './TierBars.vue'
 import { unloggedNote } from './statsHelp'
 
 const props = defineProps<{
   archives: Archive[]
   kind: 'duo' | 'player'
-  /** The rows of the table above, in its order */
-  rows: { key: string; name: string; line: Line }[]
+  /** The rows of the ranking table, in its order */
+  rows: { key: string; name: string }[]
   phone?: boolean
 }>()
 
-const GOLD = '#d9a441'
-const DIM = '#6f8f82'
-
-/**
- * The duos' grids open the Duos tab, under its table, with its large titles; the players'
- * grids open the Enchères tab, titled like its other blocks.
- */
+/** The duos' blocks sit under their table, with its large titles; the players' ones open a tab. */
 const titleClass = computed(() =>
   props.kind === 'duo'
     ? ['mb-1 font-display text-xl', props.phone ? 'mt-6' : 'mt-9 font-normal']
-    : 'mt-5 text-[15px] font-semibold lg:text-[15px]',
+    : 'mt-5 text-[15px] font-semibold',
 )
 
 const grids = computed(() => tierGrids(props.archives, props.kind))
+const calls = computed(() => globalCalls(props.archives))
 const colors = computed(() => colorsOf(playersOf(props.archives)))
-const categories = BID_LEVELS.map((c) => BID_LABEL[c])
 
 const sum = (l: number[]): number => l.reduce((s, v) => s + v, 0)
 const pct = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}\u00a0%` : '—')
 const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`
-const countsOf = (t: TierCounts): number[] => t.wins.map((w, i) => w + t.losses[i])
+const NONE = BID_LEVELS.map(() => 0)
 
-function rowOf(r: { key: string; name: string }, t: TierCounts) {
-  return {
-    id: r.key,
-    name: r.name,
-    ...(props.kind === 'player' ? { color: colors.value[r.key] } : {}),
-    counts: countsOf(t),
-    wins: t.wins,
-  }
-}
-
-const climbHeads: GridHead[] = [
+const contractHeads: TierHead[] = [
   { label: 'PRIS', title: 'contrats pris' },
   { label: 'RÉUSSIS', title: 'part des contrats réussis' },
 ]
-const climbTrailing = computed<GridHead[]>(() => [
+const callHeads: TierHead[] = [
   {
-    label: '★',
-    title:
-      props.kind === 'duo'
-        ? 'étoiles de la honte : capots faits sans les avoir annoncés, une par capot de l’équipe'
-        : 'étoiles de la honte : capots faits sans les avoir annoncés',
+    label: 'ANNONCE MOY.',
+    title: 'son annonce moyenne, sur les paliers chiffrés (capots et générales à part)',
+    phone: 'annonce moyenne',
   },
-  { label: 'COINCHÉS', title: 'les contrats pris que l’adversaire a coinchés' },
-  { label: 'SURCOINCHÉS', title: 'les surcoinches posées en retour d’une coinche adverse' },
-])
-
-const climb = computed<GridSeries[]>(() =>
+  { label: 'PASSE', title: 'part de ses prises de parole où il a passé', phone: 'passe' },
+]
+const climb = computed<TierBarsRow[]>(() =>
   props.rows.flatMap((r) => {
     const c = grids.value.climb.get(r.key)
-    if (!c) return []
-    const n = sum(countsOf(c))
-    if (!n) return []
-    const made = sum(c.wins)
-    const stars = r.line.shameStars
-    const trailing: GridText[] = [
+    const spoken = props.kind === 'player' ? calls.value.get(r.key) : undefined
+    const won = c?.wins ?? NONE
+    const lost = c?.losses ?? NONE
+    const n = sum(won) + sum(lost)
+    const said = spoken && BID_LEVELS.map((k) => spoken[k] ?? 0)
+    if (!n && !sum(said ?? [])) return []
+    const turns = BID_CATEGORIES.reduce((s, k) => s + (spoken?.[k] ?? 0), 0)
+    const average = spoken ? averageBidOf(spoken) : null
+    const after: TierFigure[] = [
+      { text: average === null ? '—' : String(Math.round(average)), tip: 'annonce moyenne entre 80 et 170' },
       {
-        text: String(stars),
-        ink: stars ? GOLD : DIM,
-        tip: `${plural(stars, 'étoile', 'étoiles')} de la honte : ${plural(stars, 'capot fait', 'capots faits')} sans l’avoir annoncé`,
-      },
-      {
-        text: c.loggedTakes ? String(c.coinched) : '—',
-        tip: !c.loggedTakes
-          ? 'aucun contrat dont on a le résumé des donnes'
-          : c.coinched
-            ? `${plural(c.coinched, 'contrat coinché', 'contrats coinchés')} par l’adversaire, ${plural(c.coinchedMade, 'réussi', 'réussis')} quand même`
-            : 'aucun contrat coinché par l’adversaire',
-      },
-      {
-        text: c.loggedTakes ? String(c.surcoinches) : '—',
-        tip: c.surcoinches
-          ? `${plural(c.surcoinches, 'surcoinche posée', 'surcoinches posées')} en retour d’une coinche, ${plural(c.surcoinchesWon, 'gagnée', 'gagnées')} : le contrat a tenu`
-          : 'aucun contrat surcoinché',
+        text: pct(spoken?.pass ?? 0, turns),
+        tip: `${plural(spoken?.pass ?? 0, 'passe', 'passes')} sur ${plural(turns, 'prise de parole', 'prises de parole')}`,
       },
     ]
     return [
       {
-        ...rowOf(r, c),
-        summary: [
+        id: r.key,
+        name: r.name,
+        ...(props.kind === 'player' ? { color: colors.value[r.key], said } : {}),
+        won,
+        lost,
+        before: [
           { text: String(n), tip: plural(n, 'contrat pris', 'contrats pris') },
-          { text: pct(made, n), tip: `${plural(made, 'contrat réussi', 'contrats réussis')} sur ${n}` },
+          {
+            text: pct(sum(won), n),
+            tip: `${plural(sum(won), 'contrat réussi', 'contrats réussis')} sur ${n}`,
+          },
         ],
-        trailing,
+        after: props.kind === 'player' ? after : [],
       },
     ]
   }),
 )
 
-const coincheHeads: GridHead[] = [
+const coincheHeads: TierHead[] = [
   { label: 'POSÉES', title: 'coinches posées, hors coinches de désespoir' },
   { label: 'GAGNÉES', title: 'part des coinches gagnées : le contrat a chuté' },
 ]
-const coinches = computed<GridSeries[]>(() =>
+const returnHeads: TierHead[] = [
+  {
+    label: 'SURCOINCHES',
+    title: 'surcoinches gagnées / posées, en retour d’une coinche adverse',
+    phone: 'surcoinches gagnées',
+  },
+  {
+    label: 'SE FAIT COINCHER',
+    title: 'ses contrats que l’adversaire a coinchés',
+    phone: 'se fait coincher',
+  },
+]
+const coinches = computed<TierBarsRow[]>(() =>
   props.rows.flatMap((r) => {
-    const c = grids.value.coinches.get(r.key)
-    const n = c ? sum(countsOf(c)) : 0
-    if (!c || !n) return []
-    const won = sum(c.wins)
+    const t = grids.value.coinches.get(r.key)
+    const c = grids.value.climb.get(r.key)
+    const won = t?.wins ?? NONE
+    const lost = t?.losses ?? NONE
+    const n = sum(won) + sum(lost)
+    if (!n && !c?.coinched && !c?.surcoinches) return []
     return [
       {
-        ...rowOf(r, c),
-        summary: [
+        id: r.key,
+        name: r.name,
+        ...(props.kind === 'player' ? { color: colors.value[r.key] } : {}),
+        won,
+        lost,
+        before: [
           { text: String(n), tip: plural(n, 'coinche posée', 'coinches posées') },
-          { text: pct(won, n), tip: `${plural(won, 'coinche gagnée', 'coinches gagnées')} sur ${n}` },
+          {
+            text: pct(sum(won), n),
+            tip: `${plural(sum(won), 'coinche gagnée', 'coinches gagnées')} sur ${n}`,
+          },
+        ],
+        after: [
+          {
+            text: c?.surcoinches ? `${c.surcoinchesWon}/${c.surcoinches}` : '—',
+            tip: c?.surcoinches
+              ? `${plural(c.surcoinchesWon, 'surcoinche gagnée', 'surcoinches gagnées')} (le contrat a tenu) sur ${c.surcoinches}`
+              : 'aucune surcoinche',
+          },
+          {
+            text: c?.loggedTakes ? pct(c.coinched, c.loggedTakes) : '—',
+            tip: c?.coinched
+              ? `${plural(c.coinched, 'contrat coinché', 'contrats coinchés')} par l’adversaire sur ${c.loggedTakes}, ${plural(c.coinchedMade, 'réussi', 'réussis')} quand même`
+              : 'aucun contrat coinché',
+          },
         ],
       },
     ]
@@ -151,18 +163,22 @@ const unlogged = computed(() => unloggedNote(grids.value.unlogged))
       :help="kind === 'duo' ? 'tiersDuo' : 'tiersPlayer'"
     />
     <p class="mb-2 text-[13px] text-sage lg:text-xs">
-      En % de tous ses contrats : la ligne fait 100 %. Réussis et chutés gardent cette base : ensemble, ils
-      font tous. En bout de ligne, COINCHÉS compte les contrats que l'adversaire a coinchés, SURCOINCHÉS les
-      surcoinches posées en retour.
-      <template v-if="unlogged">Coinchés et surcoinchés : {{ unlogged }}</template>
+      À chaque palier, les contrats {{ kind === 'duo' ? 'pris' : "qu'il prend" }} :
+      <b class="font-semibold" :style="{ color: SHADE_HUES.green }">vert</b> réussis,
+      <b class="font-semibold" :style="{ color: SHADE_HUES.red }">rouge</b> chutés. Dessous, la part réussie :
+      là où le rouge prend le dessus, {{ kind === 'duo' ? 'on' : 'il' }} monte trop haut.
+      <template v-if="kind === 'player'"
+        >«&nbsp;Avec les annonces&nbsp;» ajoute en <b class="font-semibold text-mist">gris</b> tout ce qu'il
+        annonce.</template
+      >
     </p>
-    <DistributionGrid
-      :series="climb"
-      :categories="categories"
-      share="de ses contrats"
-      :outcome="{ label: 'Contrats', options: ['tous', 'réussis', 'chutés'], rate: 'Réussis à ce palier' }"
-      :summary-heads="climbHeads"
-      :trailing-heads="climbTrailing"
+    <TierBars
+      :rows="climb"
+      :before-heads="contractHeads"
+      :after-heads="kind === 'player' ? callHeads : []"
+      :words="{ played: 'contrats', won: 'réussis', lost: 'chutés' }"
+      :phone="phone"
+      :low="kind === 'duo'"
       empty="Aucun contrat pour l'instant."
     />
   </section>
@@ -170,17 +186,19 @@ const unlogged = computed(() => unloggedNote(grids.value.unlogged))
   <section>
     <StatsTitle :class="titleClass" title="Jusqu'où on coinche" help="tiersCoinche" />
     <p class="mb-2 text-[13px] text-sage lg:text-xs">
-      Le palier du contrat adverse coinché, en part de toutes ses coinches. Une coinche est gagnée quand le
-      contrat chute ; les coinches de désespoir n'y sont pas.
+      Au palier du contrat adverse :
+      <b class="font-semibold" :style="{ color: SHADE_HUES.green }">vert</b> coinches gagnées (le contrat a
+      chuté), <b class="font-semibold" :style="{ color: SHADE_HUES.red }">rouge</b> perdues. Dessous, la part
+      gagnée. Les coinches de désespoir n'y sont pas.
       <template v-if="unlogged">{{ unlogged }}</template>
     </p>
-    <DistributionGrid
-      :series="coinches"
-      :categories="categories"
-      share="de ses coinches"
-      :outcome="{ label: 'Coinches', options: ['toutes', 'gagnées', 'perdues'], rate: 'Gagnées à ce palier' }"
-      :summary-heads="coincheHeads"
-      :reserve-trailing="phone ? 0 : climbTrailing.length"
+    <TierBars
+      :rows="coinches"
+      :before-heads="coincheHeads"
+      :after-heads="returnHeads"
+      :words="{ played: 'coinches', won: 'gagnées', lost: 'perdues' }"
+      :phone="phone"
+      low
       empty="Aucune coinche pour l'instant."
     />
   </section>

@@ -129,7 +129,7 @@ Déposée par le client qui pose la dernière carte, une seule fois ; s'il dispa
 
 - `code`, `seating`, `scores`, `winner`, `deals` ;
 - `finishedAt` : l'heure d'**écriture de l'archive**. Ce n'est pas la date de la partie : une archive rattrapée par un autre appareil, ou à une visite du lendemain, est écrite bien après la fin. Elle sert à la requête qui lit les archives (toutes l'ont) et au recalcul, qui la garde ;
-- `bots` : les sièges tenus ou aidés par un bot (d'où le filtre « avec bot / sans bot » des statistiques) ;
+- `bots` : les sièges tenus ou aidés par un bot (d'où le bouton « bots » du réglage « Qui joue » des statistiques) ;
 - `evening`, `target` (seulement s'il diffère de 1000), `blitz` ;
 - `players` : par joueur, prises, réussies, chutes, points marqués et offerts, coinches (celles posées contre l'adversaire), surcoinches, belotes annoncées et oubliées, étoiles, impasses, et le détail de chaque prise avec la force de la main (barème dans `src/game/strength.ts`) ;
 - ajoutés au fil du temps, donc absents des archives plus anciennes : `coinchesWon` et `thinkTime` (24/09), `calls`, `roles` (plus écrit, voir plus bas), `gaps`, `times` (25/09), `tricks` par joueur et `tricksPlayed` pour la partie (29/10 : plis ramassés, plis joués), `startedAt` et `endedAt` (première donne distribuée, fin de la partie : voir plus bas), `dealLog` (chaque donne jouée : heure, donneur, toutes les paroles, contrat, résultat, coinche de désespoir) et `desperateCoinches` par joueur (16/11), `finessesTenTaken` par joueur (02/12 : les impasses où un adversaire a laissé tomber le dix de la couleur sous l'as), `surcoinches` et `surcoinchesWon` par joueur (28/12 : voir « Coinches et surcoinches »).

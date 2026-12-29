@@ -103,33 +103,21 @@ export function deals(events: GameEvent[], table: Seating): DealSummary[] {
 export interface ScorePoint {
   deal: number
   scores: [number, number]
-  /** The taker fell on this deal: its points went to the defence */
-  fell: boolean
 }
 
-/**
- * The running score after each deal, starting from 0 to 0. `fell` marks a deal won by the
- * defence because the taker fell: the points then came from a failed contract, not a made one.
- */
+/** The running score after each deal, starting from 0 to 0. */
 export function runningScores(list: DealSummary[]): ScorePoint[] {
-  const points: ScorePoint[] = [{ deal: 0, scores: [0, 0], fell: false }]
+  const points: ScorePoint[] = [{ deal: 0, scores: [0, 0] }]
   let a = 0
   let b = 0
   for (const d of list) {
     if (d.status === null) continue
     a += d.scores[0]
     b += d.scores[1]
-    points.push({ deal: d.dealNumber, scores: [a, b], fell: d.status === 'down' })
+    points.push({ deal: d.dealNumber, scores: [a, b] })
   }
   return points
 }
-
-/**
- * Whether this team's point on the curve is one scored in defence: the taker fell on that
- * deal and this team's score moved. The curve draws it hollow, the last deal included.
- */
-export const scoredOnFall = (points: ScorePoint[], i: number, team: Team): boolean =>
-  i > 0 && points[i].fell && points[i].scores[team] !== points[i - 1].scores[team]
 
 /**
  * One bar per deal: the team that scored, how much, and whether it scored on the taker's

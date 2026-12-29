@@ -133,7 +133,8 @@ const color = (p: PlayerId): string =>
           @click="openKey = openKey === l.number ? null : l.number"
         >
           <span class="w-9 shrink-0 text-[13px] lg:text-xs font-semibold text-sage">D{{ l.number }}</span>
-          <span class="grow truncate text-[15px] lg:text-[13px]">
+          <!-- On a computer, columns near one another rather than the result at the far end of the line -->
+          <span class="grow truncate text-[15px] lg:w-[24%] lg:grow-0 lg:text-[13px]">
             <template v-if="l.contract">
               {{ l.contract.who }} · {{ l.contract.value }}
               <SuitBadge v-if="l.contract.suit" :suit="l.contract.suit" :size="18" class="align-[-3px]" />
@@ -144,13 +145,15 @@ const color = (p: PlayerId): string =>
             <template v-else>{{ l.result === 'passedOut' ? 'Donne blanche' : '—' }}</template>
           </span>
           <!-- On a phone the mark alone, so that the contract keeps its room; the word stays for screen readers -->
-          <span
-            v-if="l.outcome"
-            class="shrink-0 rounded-full border px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap lg:text-xs"
-            :class="OUTCOME_BADGE[l.outcome].class"
-            >{{ OUTCOME_BADGE[l.outcome].mark }}<span class="max-lg:sr-only">&nbsp;{{ l.result }}</span></span
+          <span v-if="l.outcome" class="shrink-0 lg:w-[10%]"
+            ><span
+              class="inline-block rounded-full border px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap lg:text-xs"
+              :class="OUTCOME_BADGE[l.outcome].class"
+              >{{ OUTCOME_BADGE[l.outcome].mark
+              }}<span class="max-lg:sr-only">&nbsp;{{ l.result }}</span></span
+            ></span
           >
-          <span v-else class="shrink-0 text-[13px] lg:text-xs text-mist">{{
+          <span v-else class="shrink-0 text-[13px] text-mist lg:w-[10%] lg:text-xs">{{
             l.result === 'passedOut' ? 'blanche' : l.result
           }}</span>
           <span v-if="l.scores" class="w-16 shrink-0 text-right text-[15px] lg:text-[13px] tabular-nums">
@@ -158,7 +161,7 @@ const color = (p: PlayerId): string =>
             <span class="text-them">{{ l.scores[us === 0 ? 1 : 0] }}</span>
           </span>
           <span
-            class="text-[13px] lg:text-xs text-dusk transition"
+            class="text-[13px] lg:ml-auto lg:text-xs text-dusk transition"
             :class="openKey === l.number ? 'rotate-180' : ''"
             >▼</span
           >

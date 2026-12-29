@@ -15,7 +15,7 @@ import StatsPastGame from './StatsPastGame.vue'
 import { globalSummary } from '../game/statsGlobal'
 import { useArchiveFilter } from '../composables/useArchiveFilter'
 import { provideGameView, sessionGameView } from '../composables/useGameView'
-import BotFilter from './BotFilter.vue'
+import ArchiveFilter from './ArchiveFilter.vue'
 import BulkAnalysisChip from './BulkAnalysisChip.vue'
 import SubTabs from './SubTabs.vue'
 import { useSession } from '../stores/session'
@@ -41,8 +41,8 @@ const game = sessionGameView()
 provideGameView(game)
 
 /*
- * On PC the archives are read here: the header sums up all the games and holds the bot
- * filter. Read again at each opening.
+ * On PC the archives are read here: the header sums up all the games and holds their
+ * settings. Read again at each opening.
  */
 onMounted(() => {
   if (large.value) void session.loadArchives()
@@ -96,9 +96,14 @@ async function closePast(): Promise<void> {
   else box.querySelector(`[data-game="${cameFrom.value}"]`)?.scrollIntoView({ block: 'center' })
   listScroll = null
 }
-/** "Toutes les parties", clicked while a game is open, goes back to the list. */
+/**
+ * While a game is open, "Toutes les parties" is the way back to the list, the only one: it
+ * says so with a « ‹ », at the place of its tab.
+ */
+const isWayBack = (id: 'game' | 'global'): boolean =>
+  id === 'global' && tab.value === 'global' && pastGame.value !== null
 function chooseTab(id: 'game' | 'global'): void {
-  if (id === 'global' && tab.value === 'global' && pastGame.value) void closePast()
+  if (isWayBack(id)) void closePast()
   tab.value = id
 }
 
@@ -135,7 +140,8 @@ const header = computed(() => {
 const TABS = computed(() =>
   (
     [
-      { id: 'game', label: 'Partie en cours' },
+      // Three buttons share the line of a phone: the short name leaves room for the third one.
+      { id: 'game', label: large.value ? 'Partie en cours' : 'En cours' },
       { id: 'global', label: 'Toutes les parties' },
     ] as const
   ).filter((t) => !props.globalOnly || t.id === 'global'),
@@ -158,11 +164,12 @@ const backLabel = computed(() => props.backLabel ?? (props.globalOnly ? 'Accueil
               ? 'border-gold bg-gold/20 font-semibold text-gold'
               : 'border-white/14 font-medium text-sage hover:border-white/35 hover:text-mist'
           "
+          :data-testid="isWayBack(t.id) ? 'retour-parties' : undefined"
           @click="chooseTab(t.id)"
         >
-          {{ t.label }}
+          {{ isWayBack(t.id) ? `‹ ${t.label}` : t.label }}
         </button>
-        <BotFilter v-if="tab === 'global' && !pastGame" class="ml-3" />
+        <ArchiveFilter v-if="tab === 'global' && !pastGame" class="ml-3" />
         <BulkAnalysisChip class="ml-3" />
         <span class="ml-auto text-xs text-dusk">{{ header }}</span>
         <button
@@ -178,11 +185,11 @@ const backLabel = computed(() => props.backLabel ?? (props.globalOnly ? 'Accueil
         <StatsGamePc :view="gameView" />
       </template>
       <template v-else>
-        <StatsPastGame v-if="pastGame" v-model:view="pastView" :code="pastGame" large @back="closePast" />
+        <StatsPastGame v-if="pastGame" v-model:view="pastView" :code="pastGame" large />
         <div v-show="!pastGame">
           <SubTabs v-model="globalView" :options="SUB_TABS_GLOBAL" class="mt-5 max-w-2xl" />
           <p v-if="!archives.length && globalView !== 'games'" class="mt-10 text-sm text-sage">
-            Aucune partie terminée dans cette sélection : changez les interrupteurs ci-dessus.
+            Aucune partie terminée dans cette sélection : changez les réglages ci-dessus.
           </p>
           <StatsGlobalPc
             v-else
@@ -207,15 +214,16 @@ const backLabel = computed(() => props.backLabel ?? (props.globalOnly ? 'Accueil
           v-for="t in TABS"
           :key="t.id"
           type="button"
-          class="cursor-pointer rounded-full border px-3.5 py-1.5 text-[15px] whitespace-nowrap transition max-[380px]:px-3"
+          class="cursor-pointer rounded-full border px-3 py-1.5 text-[14px] whitespace-nowrap transition max-[380px]:px-2.5"
           :class="
             tab === t.id
               ? 'border-gold bg-gold/20 font-semibold text-gold'
               : 'border-white/15 text-sage hover:border-white/35 hover:text-mist'
           "
+          :data-testid="isWayBack(t.id) ? 'retour-parties' : undefined"
           @click="chooseTab(t.id)"
         >
-          {{ t.label }}
+          {{ isWayBack(t.id) ? `‹ ${t.label}` : t.label }}
         </button>
         <button
           type="button"
@@ -227,7 +235,7 @@ const backLabel = computed(() => props.backLabel ?? (props.globalOnly ? 'Accueil
       </div>
 
       <template v-if="tab === 'global'">
-        <StatsPastGame v-if="pastGame" v-model:view="pastView" :code="pastGame" @back="closePast" />
+        <StatsPastGame v-if="pastGame" v-model:view="pastView" :code="pastGame" />
         <StatsGlobalView
           v-show="!pastGame"
           v-model:view="globalView"
