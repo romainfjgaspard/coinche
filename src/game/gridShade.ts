@@ -10,8 +10,8 @@
  *
  * Gold reads all the contracts, green the made ones (or the won coinches), red the
  * failed ones. Every percentage is written in the same light ink: each hue stops at the
- * strongest tint on which that ink still reads at 4.5:1. Pure: no Vue, so that it is
- * tested on its own.
+ * strongest tint on which that ink still reads at 4.5:1. The percentage written in a cell
+ * is rounded in `gridShares.ts`. Pure: no Vue, so that it is tested on its own.
  */
 
 export type ShadeScale = 'table' | 'column'
@@ -83,12 +83,6 @@ export function shadeOf(intensity: number, hue: ShadeHue): Shade {
   if (intensity <= 0) return { background: EMPTY_CELL, ink: LIGHT_INK }
   const alpha = MIN_ALPHA + Math.min(1, intensity) * (maxAlpha(hue) - MIN_ALPHA)
   return { background: tint(hue, alpha), ink: LIGHT_INK }
-}
-
-/** The text of a cell: « 12 % », « <1 % » under one percent, nothing for an empty cell. */
-export function percentLabel(percent: number): string {
-  if (percent <= 0) return ''
-  return percent < 1 ? '<1\u00a0%' : `${Math.round(percent)}\u00a0%`
 }
 
 /**

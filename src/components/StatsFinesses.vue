@@ -2,8 +2,10 @@
 /**
  * The finesses, player by player: tried, passed (and among those, the tens taken from an
  * opponent), failed, with a bar that splits the tried ones (tens taken, other passed,
- * failed). Shared by the game shown (`StatsGameFinesses`) and all games, phone and
- * computer; the title shares the block of the table, so that its bubble covers it and no more.
+ * failed). The share of the tens is written with its base, the finesses whose tens are
+ * counted: fewer than the tried ones as long as older archives do not count them. Shared by
+ * the game shown (`StatsGameFinesses`) and all games, phone and computer; the title shares
+ * the block of the table, so that its bubble covers it and no more.
  */
 import { computed } from 'vue'
 import { finesseBar } from '../game/finesses'
@@ -71,7 +73,10 @@ const none = computed(() => props.rows.every((r) => r.tried === 0))
           <span class="grow text-[14px]">
             <template v-if="r.passed">
               <span class="text-good">{{ plural(r.passed, 'passée') }}</span>
-              <span v-if="r.tenTaken" class="text-sage">, dont {{ plural(r.tenTaken, 'dix piqué') }}</span>
+              <span v-if="r.tenTaken" class="text-sage"
+                >, dont {{ plural(r.tenTaken, 'dix piqué')
+                }}<template v-if="r.tenOf !== r.tried"> (sur {{ r.tenOf }})</template></span
+              >
             </template>
             <span v-if="r.passed && r.failed" class="text-dusk"> · </span>
             <span v-if="r.failed" class="text-bad">{{ plural(r.failed, 'ratée') }}</span>
@@ -117,7 +122,11 @@ const none = computed(() => props.rows.every((r) => r.tried === 0))
             {{ r.passed }} <span class="text-[11px] text-dusk">{{ r.passedShare }}</span>
           </td>
           <td class="py-2 text-right tabular-nums" :class="r.tenTaken ? 'text-good' : 'text-mist'">
-            {{ r.tenOf ? r.tenTaken : '—' }} <span class="text-[11px] text-dusk">{{ r.tenShare }}</span>
+            <template v-if="r.tenOf">
+              {{ r.tenShare }}
+              <span class="text-[11px] text-dusk">({{ r.tenTaken }} sur {{ r.tenOf }})</span>
+            </template>
+            <template v-else>—</template>
           </td>
           <td class="py-2 text-right tabular-nums" :class="r.failed ? 'text-bad' : 'text-mist'">
             {{ r.failed }}
@@ -132,7 +141,8 @@ const none = computed(() => props.rows.every((r) => r.tried === 0))
     >
       Garder l'as de la couleur entamée quand personne n'a coupé. Passée : l'as ramène son pli ; dix piqué :
       un adversaire y a joué le dix de la couleur (le vert clair de la barre). Ratée : l'as coupé ou parti en
-      défausse. Les parts sont celles des impasses tentées.
+      défausse. La barre et la part des passées se lisent sur les impasses tentées ; les dix piqués, sur
+      celles dont on a le compte<template v-if="!phone"> (entre parenthèses)</template>.
       <template v-if="note">{{ note }}</template>
     </p>
   </section>

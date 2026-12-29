@@ -15,7 +15,7 @@ import { finesseTallies, finessesOfGame } from '../game/finesses'
 import { type GameSource, tableOrder } from '../game/gameView'
 import { deals, momentum, runningScores, tallies, thinkTimes } from '../game/stats'
 import { bidDistribution, bidGaps, timesByPlayer } from '../game/statsBidding'
-import { biddingOf } from '../game/statsBids'
+import { biddingOf, laidCoinches, teamBidding as teamBiddingOf } from '../game/statsBids'
 import { DEFAULT_SEATING, type PlayerId, teamOfPlayer } from '../game/players'
 import { RULES } from '../game/rules'
 import { useSession } from '../stores/session'
@@ -38,7 +38,6 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
   const dealer = computed(() => source().dealer)
   const target = computed(() => source().target)
   const blitz = computed(() => source().blitz)
-  const scores = computed(() => source().scores)
   const us = computed(() => source().us)
   const me = computed(() => source().me)
   const them = computed<0 | 1>(() => (us.value === 0 ? 1 : 0))
@@ -47,6 +46,12 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
   /** The deals played to the end: neither the deal in progress nor the passed-out ones */
   const dealsPlayed = computed(() => dealSummaries.value.filter((d) => d.status !== null).length)
   const scoreCurve = computed(() => runningScores(dealSummaries.value))
+  /**
+   * The scores of the two teams, by team number: the end of the curve, counted from the
+   * journal. The game document receives the points of the last deal in a later write than
+   * the journal: read there, the headline would lag behind the curve drawn under it.
+   */
+  const scores = computed<[number, number]>(() => scoreCurve.value[scoreCurve.value.length - 1].scores)
   const momentumBars = computed(() => momentum(dealSummaries.value))
   const playerTallies = computed(() => tallies(dealSummaries.value, seating.value))
   const thinkTimesByPlayer = computed(() => thinkTimes(events.value))
@@ -61,6 +66,9 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
   /** The deals played so far, summed up as the archive keeps them: coinches and roles read them. */
   const dealLog = computed(() => dealLogOf(events.value, seating.value, target.value))
   const bidding = computed(() => biddingOf(dealLog.value, seating.value))
+  /** The same lines added up by team, and every coinche laid: the team table and the card. */
+  const teamBidding = computed(() => teamBiddingOf(bidding.value, seating.value))
+  const coinches = computed(() => laidCoinches(dealLog.value))
   const gaps = computed(() => bidGaps(events.value, seating.value))
   const times = computed(() => timesByPlayer(events.value))
 
@@ -89,6 +97,8 @@ export function useGameView(source: () => GameSource, analyses: GameAnalyses) {
     calls,
     dealLog,
     bidding,
+    teamBidding,
+    coinches,
     gaps,
     times,
     teamPlayers,
@@ -119,7 +129,6 @@ export function sessionSource(session: ReturnType<typeof useSession>): GameSourc
     dealer: session.game?.dealer ?? DEFAULT_SEATING[1],
     target: session.game?.target ?? RULES.target,
     blitz: Boolean(session.game?.blitz),
-    scores: session.game?.scores ?? [0, 0],
     us: session.myTeam,
     me: session.playerId && seating.includes(session.playerId) ? session.playerId : seating[0],
   }

@@ -99,16 +99,20 @@ export function deals(events: GameEvent[], table: Seating): DealSummary[] {
   return out
 }
 
+/** The score after a deal; `deal` 0 is the start of the game, 0 to 0. */
+export interface ScorePoint {
+  deal: number
+  scores: [number, number]
+  /** The taker fell on this deal: its points went to the defence */
+  fell: boolean
+}
+
 /**
  * The running score after each deal, starting from 0 to 0. `fell` marks a deal won by the
  * defence because the taker fell: the points then came from a failed contract, not a made one.
  */
-export function runningScores(
-  list: DealSummary[],
-): { deal: number; scores: [number, number]; fell: boolean }[] {
-  const points: { deal: number; scores: [number, number]; fell: boolean }[] = [
-    { deal: 0, scores: [0, 0], fell: false },
-  ]
+export function runningScores(list: DealSummary[]): ScorePoint[] {
+  const points: ScorePoint[] = [{ deal: 0, scores: [0, 0], fell: false }]
   let a = 0
   let b = 0
   for (const d of list) {
@@ -119,6 +123,13 @@ export function runningScores(
   }
   return points
 }
+
+/**
+ * Whether this team's point on the curve is one scored in defence: the taker fell on that
+ * deal and this team's score moved. The curve draws it hollow, the last deal included.
+ */
+export const scoredOnFall = (points: ScorePoint[], i: number, team: Team): boolean =>
+  i > 0 && points[i].fell && points[i].scores[team] !== points[i - 1].scores[team]
 
 /**
  * One bar per deal: the team that scored, how much, and whether it scored on the taker's
@@ -222,8 +233,8 @@ export interface Tally {
   scoredPoints: number
   /** Points offerts à l'adversaire en chutant */
   conceded: number
+  /** The values of his numbered contracts: capots and générales aside, as for his team */
   bids: number[]
-  coinches: number
   belotesDeclared: number
   belotesForgotten: number
   shameStars: number
@@ -236,7 +247,6 @@ const emptyTally = (): Tally => ({
   scoredPoints: 0,
   conceded: 0,
   bids: [],
-  coinches: 0,
   belotesDeclared: 0,
   belotesForgotten: 0,
   shameStars: 0,
@@ -245,10 +255,19 @@ const emptyTally = (): Tally => ({
 /** Bilan net : ce qu'on rapporte moins ce qu'on offre. */
 export const balance = (t: Tally): number => t.scoredPoints - t.conceded
 
-export const averageBid = (t: Tally): number | null =>
-  t.bids.length === 0 ? null : Math.round(t.bids.reduce((s, v) => s + v, 0) / t.bids.length)
+/** A numbered contract, 80 to 170: a capot or a générale has no height to average. */
+const isNumbered = (d: DealSummary): boolean => !d.capot && d.value <= 170
 
-/** Compte par joueur, sur les donnes terminées. */
+const averageOf = (bids: number[]): number | null =>
+  bids.length === 0 ? null : Math.round(bids.reduce((s, v) => s + v, 0) / bids.length)
+
+/** A player's average bid over his numbered contracts; null when he took none. */
+export const averageBid = (t: Tally): number | null => averageOf(t.bids)
+
+/**
+ * The count of each player over the deals played to their end. Coinches are not counted
+ * here: they are read in the deal summaries (`statsBids.ts`), the one count of the game.
+ */
 export function tallies(list: DealSummary[], seating: Seating): Map<PlayerId, Tally> {
   const out = new Map<PlayerId, Tally>()
   const tallyFor = (p: PlayerId): Tally => {
@@ -266,7 +285,7 @@ export function tallies(list: DealSummary[], seating: Seating): Map<PlayerId, Ta
     if (d.taker) {
       const t = tallyFor(d.taker)
       t.takes += 1
-      t.bids.push(d.value)
+      if (isNumbered(d)) t.bids.push(d.value)
       const team = teamOfPlayer(d.taker, seating)
       if (d.status === 'down') {
         t.downs += 1
@@ -276,7 +295,6 @@ export function tallies(list: DealSummary[], seating: Seating): Map<PlayerId, Ta
         t.scoredPoints += d.scores[team]
       }
     }
-    for (const c of d.coinchers) tallyFor(c).coinches += 1
     if (d.beloteDeclaredBy) tallyFor(d.beloteDeclaredBy).belotesDeclared += 1
     if (d.beloteForgottenBy) tallyFor(d.beloteForgottenBy).belotesForgotten += 1
     // DEC-8 — l'étoile revient à l'équipe du preneur : ses deux joueurs la portent.
@@ -288,17 +306,17 @@ export function tallies(list: DealSummary[], seating: Seating): Map<PlayerId, Ta
   return out
 }
 
-/** Une équipe sur la partie : le tableau « Par équipe » des statistiques. */
+/**
+ * A team over the game: the « Par équipe » table of the statistics. Its coinches come from
+ * the deal summaries (`teamBidding`, in `statsBids.ts`).
+ */
 export interface TeamTally {
-  /** Donnes où l'équipe a marqué des points */
+  /** Deals where the team scored */
   dealsWon: number
   takes: number
   made: number
+  /** Over its numbered contracts; null when it took none */
   averageBid: number | null
-  /** Coinches et surcoinches lancées par l'équipe */
-  coinches: number
-  /** …et gagnées : contrat chuté pour qui coinche, tenu pour qui surcoinche */
-  coinchesWon: number
   shameStars: number
 }
 
@@ -308,8 +326,6 @@ export function teamTallies(list: DealSummary[], seating: Seating): [TeamTally, 
     takes: 0,
     made: 0,
     averageBid: null,
-    coinches: 0,
-    coinchesWon: 0,
     shameStars: 0,
     bids: [],
   })
@@ -321,22 +337,45 @@ export function teamTallies(list: DealSummary[], seating: Seating): [TeamTally, 
       const e = teams[teamOfPlayer(d.taker, seating)]
       e.takes += 1
       if (d.status !== 'down') e.made += 1
-      if (!d.capot && d.value <= 170) e.bids.push(d.value)
-    }
-    for (const c of d.coinchers) {
-      const team = teamOfPlayer(c, seating)
-      teams[team].coinches += 1
-      const takerTeamIdx = d.taker !== null && team === teamOfPlayer(d.taker, seating)
-      const isDown = d.status === 'down'
-      if (takerTeamIdx ? !isDown : isDown) teams[team].coinchesWon += 1
+      if (isNumbered(d)) e.bids.push(d.value)
     }
     if (d.shameStar) teams[teamOfPlayer(d.shameStar, seating)].shameStars += 1
   }
   const end = ({ bids, ...e }: TeamTally & { bids: number[] }): TeamTally => ({
     ...e,
-    averageBid: bids.length ? Math.round(bids.reduce((s, v) => s + v, 0) / bids.length) : null,
+    averageBid: averageOf(bids),
   })
   return [end(teams[0]), end(teams[1])]
+}
+
+/** The deal that brought the most points to one team. */
+export interface BiggestDeal {
+  dealNumber: number
+  points: number
+  /** The team that scored them */
+  team: Team
+  taker: PlayerId | null
+  multiplier: 1 | 2 | 4
+  /** The taker fell: the team that scored was defending */
+  fell: boolean
+}
+
+/** The biggest deal played to its end, the first one when several tie; null before any. */
+export function biggestDeal(list: DealSummary[]): BiggestDeal | null {
+  let best: DealSummary | null = null
+  for (const d of list) {
+    if (d.status === null) continue
+    if (!best || Math.max(...d.scores) > Math.max(...best.scores)) best = d
+  }
+  if (!best) return null
+  return {
+    dealNumber: best.dealNumber,
+    points: Math.max(...best.scores),
+    team: best.scores[0] >= best.scores[1] ? 0 : 1,
+    taker: best.taker,
+    multiplier: best.multiplier,
+    fell: best.status === 'down',
+  }
 }
 
 /** Plis remportés par équipe sur la donne en cours — pour la bande d'information. */

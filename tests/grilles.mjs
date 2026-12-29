@@ -113,6 +113,14 @@ async function checkView(page, prefix, label, sizeName) {
     }
     for (const button of order) {
       const name = `${await button.evaluate((b) => b.closest('[role=group]').getAttribute('aria-label'))} : ${(await button.innerText()).trim()}`
+      // The switch goes to the middle of the screen: left at the bottom, it may sit under
+      // the « C'est à toi » banner fixed there when it is this player's turn, and the click
+      // would then scroll the page to reach it.
+      await button.evaluate((b) => b.scrollIntoView({ block: 'center' }))
+      // The pointer left where the previous switch was: after a scroll it may rest on a
+      // visual whose hover tooltip opens, then closes at the click and counts as a move.
+      await page.mouse.move(1, 1)
+      await page.waitForTimeout(200)
       const before = await button.evaluate(watched)
       await button.click()
       await page.waitForTimeout(250)

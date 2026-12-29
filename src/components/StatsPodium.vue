@@ -12,7 +12,8 @@ const props = defineProps<{
   phone?: boolean
 }>()
 
-const rate = (a: number, b: number): number => (b === 0 ? 0 : Math.round((a / b) * 100))
+/** A rate in whole percent, or a dash when there is nothing to take it on. */
+const rate = (a: number, b: number): string => (b === 0 ? '—' : `${Math.round((a / b) * 100)} %`)
 const signed = (v: number): string =>
   v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1).replace('.', ',')}`
 const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`
@@ -23,11 +24,11 @@ const cards = computed(() => {
     key: l.key,
     tag: `${props.kind === 'duo' ? 'DUO' : 'JOUEUR'} ${i + 1}`,
     who: l.name,
-    value: `${rate(l.won, l.games)} %`,
+    value: rate(l.won, l.games),
     detail:
       props.kind === 'duo'
         ? `${plural(l.won, 'victoire')} sur ${l.games} · ${signed(l.deals ? (l.scoredPoints - l.conceded) / l.deals : 0)} point par donne`
-        : `${plural(l.won, 'partie')} gagnée${l.won > 1 ? 's' : ''} sur ${l.games} · ${rate(l.made, l.takes)} % de contrats tenus`,
+        : `${plural(l.won, 'partie')} gagnée${l.won > 1 ? 's' : ''} sur ${l.games} · ${rate(l.made, l.takes)} de contrats tenus`,
     first: i === 0,
   }))
 })

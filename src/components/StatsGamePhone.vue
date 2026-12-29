@@ -8,9 +8,10 @@ import { computed } from 'vue'
 import type { PlayerId } from '../game/players'
 import { teamOfPlayer } from '../game/players'
 import { nameOf } from '../stores/roster'
-import { balance, cascade, averageBid } from '../game/stats'
+import { balance, biggestDeal, cascade, averageBid, scoredOnFall } from '../game/stats'
 import { injectGameView } from '../composables/useGameView'
 import { FELT, barFill } from './barFill'
+import { biggestDealFact, coinchesFact } from './gameFacts'
 import StatsTitle from './StatsTitle.vue'
 import SubTabs from './SubTabs.vue'
 import StatsBidding from './StatsBidding.vue'
@@ -74,7 +75,7 @@ const curve = computed(() => {
     points.map((p, i) => ({
       x: x(i),
       y: y(p.scores[team]),
-      fell: i > 0 && p.fell && p.scores[team] !== points[i - 1].scores[team],
+      fell: scoredOnFall(points, i, team),
     }))
   const row = (team: 0 | 1): string =>
     seriesOf(team)
@@ -204,12 +205,14 @@ function byTeam(teams: (0 | 1)[]): string {
     .join(', ')
 }
 
+/** The players of a team, by name: « Romain & Viv ». */
+const teamName = (team: 0 | 1): string => game.teamPlayers(team).map(nameOf).join(' & ')
+
 const playedTricks = computed(() => {
-  const list = game.dealSummaries.value
+  // The deals played to their end: the deal in progress has told nothing yet.
+  const list = game.dealSummaries.value.filter((d) => d.status !== null)
   const shameStars = list.filter((d) => d.shameStar)
   const forgets = list.filter((d) => d.beloteForgottenBy)
-  const biggest = [...list].sort((a, b) => Math.max(...b.scores) - Math.max(...a.scores))[0]
-  const coinches = list.reduce((s, d) => s + d.coinchers.length, 0)
   return [
     {
       title: 'Étoiles de la honte',
@@ -219,21 +222,16 @@ const playedTricks = computed(() => {
           ? 'aucune'
           : byTeam(shameStars.map((d) => teamOfPlayer(d.shameStar!, seating.value))),
       alert: shameStars.length > 0,
+      details: [],
     },
     {
       title: 'Belotes oubliées',
       value: forgets.length === 0 ? 'aucune' : byPlayer(forgets.map((d) => d.beloteForgottenBy!)),
       alert: forgets.length > 0,
+      details: [],
     },
-    {
-      title: 'Plus grosse donne',
-      value:
-        biggest && biggest.status
-          ? `${Math.max(...biggest.scores)} points · donne ${biggest.dealNumber}`
-          : '—',
-      alert: false,
-    },
-    { title: 'Coinches', value: coinches === 0 ? 'aucune' : String(coinches), alert: false },
+    { title: 'Plus grosse donne', alert: false, ...biggestDealFact(biggestDeal(list), teamName, nameOf) },
+    { title: 'Coinches', alert: false, ...coinchesFact(game.coinches.value, nameOf) },
   ]
 })
 </script>
@@ -490,6 +488,7 @@ const playedTricks = computed(() => {
             <p class="mt-1 text-[15px] font-semibold" :class="f.alert ? 'text-red-card' : 'text-ivory'">
               {{ f.value }}
             </p>
+            <p v-for="d in f.details" :key="d" class="mt-0.5 text-[13px] leading-snug text-mist">{{ d }}</p>
           </div>
         </div>
       </section>

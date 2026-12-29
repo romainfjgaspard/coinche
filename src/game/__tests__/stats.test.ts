@@ -10,9 +10,12 @@ import {
   deals,
   dealsPlayed,
   averageBid,
+  biggestDeal,
   momentum,
   runningScores,
+  scoredOnFall,
   tallies,
+  teamTallies,
 } from '../stats'
 
 const ev = (type: string, extra: Record<string, unknown> = {}): GameEvent =>
@@ -27,6 +30,8 @@ function deal(opts: {
   status?: string
   scores?: [number, number]
   coinchers?: string[]
+  capot?: boolean
+  multiplier?: 1 | 2 | 4
   belote?: string | null
   forgotten?: string | null
   shameStar?: string | null
@@ -38,8 +43,8 @@ function deal(opts: {
         taker: opts.taker,
         value: opts.value ?? 90,
         trump: 'h',
-        multiplier: 1,
-        capot: false,
+        multiplier: opts.multiplier ?? 1,
+        capot: opts.capot ?? false,
         generale: false,
       }),
     )
@@ -135,8 +140,7 @@ describe('compte par joueur', () => {
     expect(averageBid(t.get('romain')!)).toBeNull()
   })
 
-  it('relève les coinches, les belotes et les étoiles', () => {
-    expect(t.get('romain')!.coinches).toBe(1)
+  it('relève les belotes et les étoiles', () => {
     expect(t.get('viv')!.belotesDeclared).toBe(1)
     expect(t.get('benel')!.belotesForgotten).toBe(1)
     expect(t.get('viv')!.shameStars).toBe(1)
@@ -148,6 +152,99 @@ describe('compte par joueur', () => {
       DEFAULT_SEATING,
     )
     expect(withBelote.get('romain')!.takes).toBe(0)
+  })
+})
+
+describe('the average bid, capots and générales aside', () => {
+  // Romain takes 100 then a capot, his partner Viv 120, then a générale (worth more than 170).
+  const events = [
+    ...deal({ n: 1, taker: 'romain', value: 100, status: 'made', scores: [100, 0] }),
+    ...deal({ n: 2, taker: 'romain', value: 250, capot: true, status: 'capot', scores: [250, 0] }),
+    ...deal({ n: 3, taker: 'viv', value: 120, status: 'made', scores: [120, 0] }),
+    ...deal({ n: 4, taker: 'viv', value: 500, status: 'down', scores: [0, 500] }),
+  ]
+  const list = deals(events, DEFAULT_SEATING)
+  const t = tallies(list, DEFAULT_SEATING)
+
+  it('100 and a capot average 100 for the player', () => {
+    expect(averageBid(t.get('romain')!)).toBe(100)
+    expect(averageBid(t.get('viv')!)).toBe(120)
+  })
+
+  it('still counts the capot among his takes', () => {
+    expect(t.get('romain')).toMatchObject({ takes: 2, made: 2 })
+  })
+
+  it("keeps the team's average between those of its two players", () => {
+    expect(teamTallies(list, DEFAULT_SEATING)[0].averageBid).toBe(110)
+  })
+
+  it('is null for a player who only took a capot', () => {
+    const onlyCapot = deals(
+      deal({ n: 1, taker: 'benel', value: 250, capot: true, status: 'capot', scores: [0, 250] }),
+      DEFAULT_SEATING,
+    )
+    expect(averageBid(tallies(onlyCapot, DEFAULT_SEATING).get('benel')!)).toBeNull()
+    expect(teamTallies(onlyCapot, DEFAULT_SEATING)[1].averageBid).toBeNull()
+  })
+})
+
+describe('points scored on a fall', () => {
+  // Deal 2: Roux fell, his 100 went to Romain and Viv. Deal 5, the last one: Viv fell.
+  const events = [...GAME, ...deal({ n: 5, taker: 'viv', value: 90, status: 'down', scores: [0, 90] })]
+  const points = runningScores(deals(events, DEFAULT_SEATING))
+
+  it('marks the point of the team that scored in defence, and not the other one', () => {
+    expect(scoredOnFall(points, 2, 0)).toBe(true)
+    expect(scoredOnFall(points, 2, 1)).toBe(false)
+    expect(scoredOnFall(points, 1, 0)).toBe(false)
+  })
+
+  it('marks the last deal like any other, and never the start', () => {
+    expect(scoredOnFall(points, points.length - 1, 1)).toBe(true)
+    expect(scoredOnFall(points, points.length - 1, 0)).toBe(false)
+    expect(scoredOnFall(points, 0, 0)).toBe(false)
+  })
+})
+
+describe('the biggest deal', () => {
+  it('names the team that scored: the defence when the taker fell', () => {
+    const list = deals(
+      [
+        ...deal({ n: 1, taker: 'viv', value: 90, status: 'made', scores: [90, 0] }),
+        ...deal({ n: 2, taker: 'roux', value: 100, multiplier: 4, status: 'down', scores: [400, 0] }),
+      ],
+      DEFAULT_SEATING,
+    )
+    expect(biggestDeal(list)).toEqual({
+      dealNumber: 2,
+      points: 400,
+      team: 0,
+      taker: 'roux',
+      multiplier: 4,
+      fell: true,
+    })
+  })
+
+  it("names the taker's team when the contract was made", () => {
+    const list = deals(
+      deal({ n: 1, taker: 'benel', value: 110, multiplier: 2, status: 'made', scores: [0, 220] }),
+      DEFAULT_SEATING,
+    )
+    expect(biggestDeal(list)).toMatchObject({ team: 1, taker: 'benel', multiplier: 2, fell: false })
+  })
+
+  it('keeps the first of two equal deals, and ignores the deal in progress', () => {
+    const list = deals(
+      [
+        ...deal({ n: 1, taker: 'viv', value: 90, status: 'made', scores: [90, 0] }),
+        ...deal({ n: 2, taker: 'benel', value: 90, status: 'made', scores: [0, 90] }),
+        ...deal({ n: 3, taker: 'romain', value: 160 }),
+      ],
+      DEFAULT_SEATING,
+    )
+    expect(biggestDeal(list)?.dealNumber).toBe(1)
+    expect(biggestDeal(deals(deal({ n: 1, taker: 'romain', value: 160 }), DEFAULT_SEATING))).toBeNull()
   })
 })
 

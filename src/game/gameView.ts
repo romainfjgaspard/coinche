@@ -1,8 +1,9 @@
 /**
- * What the "Partie" view of the statistics reads: a source (journal, seating, target, blitz,
- * scores and point of view), the same for the game in progress and for a finished game read
- * back. The point of view is the reader's team when they played the game, the first duo of
- * the seating (seats 0 and 2) otherwise.
+ * What the "Partie" view of the statistics reads: a source (journal, seating, target, blitz
+ * and point of view), the same for the game in progress and for a finished game read back.
+ * The scores are not part of it: the view counts them from the journal, like its curve. The
+ * point of view is the reader's team when they played the game, the first duo of the seating
+ * (seats 0 and 2) otherwise.
  *
  * Pure: neither Vue nor Firestore.
  */
@@ -18,8 +19,6 @@ export interface GameSource {
   dealer: PlayerId
   target: number
   blitz: boolean
-  /** The scores of the two teams, by team number */
-  scores: [number, number]
   /** The team shown as « nous » */
   us: 0 | 1
   /** The player at the head of the per-player lists */
@@ -83,7 +82,6 @@ export interface PlayedGame {
   seats: Seats
   target?: number
   blitz?: boolean
-  scores: [number, number]
 }
 
 /** The source of a finished game read back: its game document and its journal. */
@@ -101,7 +99,6 @@ export function finishedSource(
     dealer: seating[1],
     target: game.target ?? RULES.target,
     blitz: Boolean(game.blitz),
-    scores: game.scores,
     ...viewpointOf(seating, readerOf(seating, game.seats, uid, chosen)),
   }
 }

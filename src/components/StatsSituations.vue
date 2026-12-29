@@ -4,7 +4,8 @@
  * his contract) and in support (he raised the colour his partner had said first). For each
  * situation: the takes, their success against the group's in the same situation (the
  * line on the track), and, for all games, the panache (`panacheBars`), the most daring to
- * the right. The titles of the panache follow, on a computer.
+ * the right, with the number of takes it is measured on written before it: the compared
+ * takes, fewer than the takes. The titles of the panache follow, on a computer.
  *
  * A computer gives each player one row per situation, the name spanning both; a phone puts
  * the name above its two rows, and the panache track narrower. Game in progress (without
@@ -79,6 +80,8 @@ const rows = computed(() =>
             key,
             label: props.phone ? short : label,
             takes,
+            // The base of the panache: the takes that found a reference among the others.
+            compared: b?.takes ?? 0,
             success: {
               text: success === null ? '—' : `${success}\u00a0%`,
               width: `${success ?? 0}%`,
@@ -150,16 +153,21 @@ const titles = computed(() => {
   return out
 })
 
-/** The columns: situation, takes, success track and value, then the panache track and value. */
+/**
+ * The columns: situation, takes, success track and value, then the compared takes, the
+ * panache track and its value.
+ */
 const columns = computed(() =>
   props.phone
     ? withPanache.value
-      ? 'grid-cols-[4.1rem_1.6rem_1fr_2.6rem_1fr_2.6rem]'
+      ? 'grid-cols-[4.1rem_1.6rem_1fr_2.6rem_1.6rem_1fr_2.6rem]'
       : 'grid-cols-[4.1rem_1.6rem_1fr_2.6rem]'
     : withPanache.value
-      ? 'grid-cols-[7rem_4.5rem_1fr_4.5rem_1fr_4.5rem]'
+      ? 'grid-cols-[7rem_4.5rem_1fr_4.5rem_5.5rem_1fr_4.5rem]'
       : 'grid-cols-[7rem_4.5rem_1fr_4.5rem]',
 )
+/** The head of the compared takes, short on a phone where its column is one number wide. */
+const comparedHead = computed(() => (props.phone ? 'COMP.' : 'COMPARÉES'))
 
 const box = ref<HTMLElement | null>(null)
 const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
@@ -177,7 +185,8 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
       la couleur que son partenaire avait dite avant lui. La réussite se compare au groupe dans la même
       situation (le trait clair)<template v-if="withPanache"
         >, le panache à ce que les autres annoncent au-delà du minimum avec une main de même force : à droite,
-        plus audacieux ; une barre demande {{ PANACHE_MIN_TAKES }} prises comparées</template
+        plus audacieux. {{ comparedHead }} compte celles de ses prises qui ont trouvé cette comparaison : une
+        barre en demande {{ PANACHE_MIN_TAKES }}</template
       >.
       <template v-if="note">{{ note }}</template>
     </p>
@@ -195,7 +204,10 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
           <span></span>
           <span class="text-right">PRISES</span>
           <span class="col-span-2 text-center">RÉUSSITE</span>
-          <span v-if="withPanache" class="col-span-2 text-center">PANACHE</span>
+          <template v-if="withPanache">
+            <span class="text-right">{{ comparedHead }}</span>
+            <span class="col-span-2 text-center">PANACHE</span>
+          </template>
         </div>
       </div>
 
@@ -251,8 +263,9 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
               :class="phone ? 'text-[13px]' : 'text-[13px]'"
               >{{ s.success.text }}</span
             >
-            <!-- Panache: the group's median in the middle, more daring to the right -->
+            <!-- Panache: its compared takes, then the group's median in the middle, more daring to the right -->
             <template v-if="withPanache">
+              <span class="text-right text-[13px] tabular-nums text-mist">{{ s.compared }}</span>
               <div
                 class="relative h-full cursor-default"
                 :aria-label="s.panache?.tip.join('. ')"
@@ -303,11 +316,12 @@ const { tip, show, hide, onHover, onLeave } = useFloatingTip(box)
             ><span>0</span><span>{{ phone ? '100' : '100 %' }}</span></span
           >
           <span></span>
-          <!-- On a phone the words of the panache run under its value too: the track is narrow -->
+          <span v-if="withPanache && !phone"></span>
+          <!-- On a phone the words of the panache run under its neighbours too: the track is narrow -->
           <span
             v-if="withPanache"
             class="flex justify-between gap-1 whitespace-nowrap"
-            :class="{ 'col-span-2': phone }"
+            :class="{ 'col-span-3': phone }"
             ><span>{{ phone ? 'prudent' : 'plus prudent' }}</span
             ><span>{{ phone ? 'audacieux' : 'plus audacieux' }}</span></span
           >

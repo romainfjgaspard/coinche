@@ -4,7 +4,7 @@
  *
  * - how high each one climbs: its contracts by tier (80 to 170, capot, générale), made or
  *   failed, ending with its stars, how many of its contracts the opponents coinched, and
- *   how many of those it surcoinched;
+ *   the surcoinches its players laid, each one counted in the name of who laid it;
  * - how high each one coinches: its coinches by tier of the opposing contract, won when
  *   the contract fails. On a computer it keeps the room of the count columns of the grid
  *   above, so that the tiers of both fall one under the other.

@@ -6,7 +6,6 @@ import {
   LIGHT_INK,
   contrastRatio,
   intensities,
-  percentLabel,
   shadeOf,
 } from '../gridShade'
 
@@ -101,19 +100,5 @@ describe('contrastRatio', () => {
   it('follows WCAG 2: black on white is 21, a colour on itself is 1', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21)
     expect(contrastRatio('#d9a441', '#d9a441')).toBeCloseTo(1)
-  })
-})
-
-describe('percentLabel', () => {
-  it('writes the unit, and nothing for an empty cell', () => {
-    expect(percentLabel(0)).toBe('')
-    expect(percentLabel(12.4)).toBe('12\u00a0%')
-    expect(percentLabel(100)).toBe('100\u00a0%')
-  })
-
-  it('writes « <1 % » under one percent', () => {
-    expect(percentLabel(0.4)).toBe('<1\u00a0%')
-    expect(percentLabel(0.99)).toBe('<1\u00a0%')
-    expect(percentLabel(1)).toBe('1\u00a0%')
   })
 })

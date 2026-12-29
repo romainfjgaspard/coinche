@@ -105,8 +105,8 @@ const teams = (p: UnfinishedGame): string =>
       help="tempsDeJeu"
     />
     <p class="mb-2 text-[13px] lg:text-xs text-sage">
-      De la première annonce à la fin de la partie. Plus de 20 minutes entre deux donnes, c'est une pause :
-      elle compte pour une donne ordinaire<span v-if="times.paused">
+      De la distribution de la première donne à la fin de la partie. Plus de 20 minutes entre deux donnes,
+      c'est une pause : elle compte pour une donne ordinaire<span v-if="times.paused">
         ({{ times.paused }} partie{{ times.paused > 1 ? 's' : '' }} concernée{{
           times.paused > 1 ? 's' : ''
         }})</span
