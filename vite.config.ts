@@ -7,7 +7,7 @@ export default defineConfig({
   base: '/coinche/',
   plugins: [vue(), tailwindcss()],
   test: {
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'tests/**/*.test.ts'],
     // Jamais la vraie base depuis un test, quelles que soient les clés de `.env.local`.
     env: { VITE_USE_EMULATORS: '1' },
   },

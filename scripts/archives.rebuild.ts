@@ -24,89 +24,14 @@
  */
 import { writeFileSync } from 'node:fs'
 import { describe, it } from 'vitest'
-import { initializeApp } from 'firebase-admin/app'
-import { type Firestore, type QuerySnapshot, getFirestore } from 'firebase-admin/firestore'
 import { type Archive, buildArchive, endOf } from '../src/game/archive'
 import type { Card } from '../src/game/cards'
 import type { GameEvent } from '../src/game/events'
 import { withoutUndone } from '../src/game/replay'
 import { RULES } from '../src/game/rules'
+import { EMULATOR, PROJECT, patiently, readAll, readEvents, readHands } from './firestoreReads'
 
-const PROJECT = process.env.PROJECT ?? 'coinche-e708b'
-const EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST)
 const WRITE = process.env.ECRIRE === PROJECT
-
-let clients = 0
-
-/** Un client neuf, avec ses propres connexions. */
-function connect(): Firestore {
-  clients += 1
-  const db = getFirestore(initializeApp({ projectId: PROJECT }, `recalcul-${clients}`))
-  // REST plutôt que gRPC : dans Cloud Shell, une requête gRPC peut rester pendue 300 s.
-  // L'émulateur, lui, ne parle REST qu'avec des identifiants Google : on y garde gRPC.
-  db.settings({ ignoreUndefinedProperties: true, ...(EMULATOR ? {} : { preferRest: true }) })
-  return db
-}
-
-let db: Firestore
-
-const TIMEOUT_S = 30
-const ATTEMPTS = 10
-
-/**
- * Une requête qui ne répond pas en 30 s est abandonnée et relancée, jusqu'à 10 fois.
- * Dans Cloud Shell, une requête peut rester pendue sans jamais échouer, et la relancer sur le
- * même client échoue souvent aussi (connexion morte gardée en réserve) : chaque nouvel essai
- * part d'un client neuf.
- */
-async function patiently<T>(label: string, run: (db: Firestore) => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`${label} : pas de réponse en ${TIMEOUT_S} s`)),
-        TIMEOUT_S * 1000,
-      )
-    })
-    try {
-      return await Promise.race([run(db), timeout])
-    } catch (e) {
-      if (attempt === ATTEMPTS) throw e
-      console.log(
-        `   ${e instanceof Error ? e.message : String(e)}, nouvel essai (${attempt + 1}/${ATTEMPTS})…`,
-      )
-      db = connect()
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-}
-
-/** Le journal d'une partie, par paquets : une grosse lecture d'un coup peut expirer. */
-async function readEvents(code: string): Promise<GameEvent[]> {
-  const events: GameEvent[] = []
-  let last: number | null = null
-  for (;;) {
-    const after: number | null = last
-    const snap = await patiently(`${code}, journal après ${events.length}`, (db): Promise<QuerySnapshot> => {
-      const q = db.collection('games').doc(code).collection('events').orderBy('seq').limit(300)
-      return (after === null ? q : q.startAfter(after)).get()
-    })
-    const page = snap.docs.map((d) => d.data() as GameEvent)
-    events.push(...page)
-    if (page.length < 300) return events
-    last = page[page.length - 1].seq
-  }
-}
-
-async function readHands(code: string): Promise<Record<number, Record<string, Card[]>>> {
-  const snap = await patiently(`${code}, mains`, (db) =>
-    db.collection('games').doc(code).collection('deals').get(),
-  )
-  return Object.fromEntries(
-    snap.docs.map((d) => [Number(d.id), (d.data().hands ?? {}) as Record<string, Card[]>]),
-  )
-}
 
 /** La nouvelle archive : le journal recalculé, et ce qui ne s'y trouve pas, repris de l'ancienne. */
 function rebuild(old: Archive, events: GameEvent[], hands: Record<number, Record<string, Card[]>>): Archive {
@@ -159,13 +84,10 @@ describe('recalcul des archives', () => {
   it(
     PROJECT + (EMULATOR ? ' (émulateur)' : ''),
     async () => {
-      db = connect()
       console.log(
         `Projet ${PROJECT}${EMULATOR ? ' (émulateur)' : ''} — ${WRITE ? 'ÉCRITURE' : 'SIMULATION, rien ne sera écrit'}\n`,
       )
-      const archives = (await patiently('archives', (db) => db.collection('archives').get())).docs.map(
-        (d) => d.data() as Archive,
-      )
+      const archives = (await readAll<Archive>('archives')).map((d) => d.data)
       const next: Archive[] = []
       let skipped = 0
       for (const old of archives) {
