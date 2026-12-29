@@ -7,10 +7,10 @@
  * The bar mats are a weave on their cloth, the print of a café's mat over it around a
  * pictured medallion.
  *
- * Two felts are papered with a portrait (`public/portraits/`, credits in its `LICENCE.md`): a
- * tile of two faces in discs, a file the browser fetches only when the felt is shown. A
- * third lays a poster once, whole and centred, as a sheet on a deep blue cloth. "Siamo tutti
- * antifascisti" is drawn here: the slogan under a raised fist, white on black.
+ * One felt lays a poster once, whole and centred, as a sheet on a deep blue cloth
+ * (`public/portraits/`, credits in its `LICENCE.md`): a file the browser fetches only when
+ * the felt is shown. "Siamo tutti antifascisti" is drawn here: the slogan under a raised
+ * fist, white on black.
  */
 import type { FeltId } from './catalog'
 import { type BarFeltId, FELT_PICTURES, FELT_TILE, MEDALLIONS, type PlainFeltId, asset } from './pictures'
@@ -41,27 +41,6 @@ export const WEAVE =
   'repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 2px, transparent 2px 5px)'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-
-/** The tile of a portrait felt: two faces in discs, staggered, on 220 px. */
-const PORTRAIT_TILE = 220
-/** A printed ring around each face of the tile (its centres and radius, from the file). */
-const ring = (at: number) =>
-  `radial-gradient(circle at ${at}px ${at}px, transparent 43.5px, rgba(242,230,200,.75) 44px 46.5px, transparent 47px)`
-
-/**
- * A felt papered with a portrait: a veil over the faces, so that the cards and the words
- * laid on the felt still read, the printed rings, the faces, and the weave on the cloth.
- */
-function portrait(cloth: string, file: string): FeltLook {
-  const tile = `${PORTRAIT_TILE}px ${PORTRAIT_TILE}px`
-  return {
-    cloth,
-    layers: () =>
-      `linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,.22)),${ring(55)},${ring(165)},` +
-      `url("${import.meta.env.BASE_URL}${file}"),${WEAVE}`,
-    sizes: () => `auto,${tile},${tile},${tile},auto,auto`,
-  }
-}
 
 /**
  * A raised fist, white, its fingers and thumb cut in the cloth's black: drawn in a 100 × 130
@@ -117,8 +96,6 @@ export const FELT_LOOKS: Readonly<Record<FeltId, FeltLook>> = {
   'bar-burgundy': bar('bar-burgundy', '#681c29', '#e6c378'),
   'bar-blue': bar('bar-blue', '#1c3b74', '#eef2fb'),
   'bar-black': bar('bar-black', '#181817', '#d4ad55'),
-  glucksmann: portrait('#262a44', 'portraits/glucksmann-tile.webp'),
-  melenchon: portrait('#37202c', 'portraits/melenchon-tile.webp'),
   antifascisti: {
     cloth: '#0b0b0b',
     layers: () => `${WEAVE},${SLOGAN}`,

@@ -37,18 +37,6 @@ describe('felt looks', () => {
     }
   })
 
-  it('papers the two portrait felts with their own picture, loaded only when they are shown', () => {
-    for (const [id, file] of [
-      ['glucksmann', 'portraits/glucksmann-tile.webp'],
-      ['melenchon', 'portraits/melenchon-tile.webp'],
-    ] as const) {
-      const layers = FELT_LOOKS[id].layers('portrait')
-      expect(layers).toContain(`url("/${file}")`)
-      // One size for each layer: a size list shorter than the layers would repeat itself.
-      expect(count(FELT_LOOKS[id].sizes!('portrait'))).toBe(count(layers))
-    }
-  })
-
   it('draws the slogan felt itself, once and centred, under the weave of every felt', () => {
     const look = FELT_LOOKS.antifascisti
     for (const o of ['portrait', 'landscape'] as const) {
