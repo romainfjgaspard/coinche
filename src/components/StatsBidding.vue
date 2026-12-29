@@ -66,14 +66,14 @@ const rows = computed<TierBarsRow[]>(() =>
           },
           {
             label: 'coinches',
-            text: b.coinches ? `${b.coinchesWon}/${b.coinches}` : '—',
+            text: b.coinches ? `${b.coinchesWon}/${b.coinches}` : '0',
             tip: b.coinches
               ? `${plural(b.coinchesWon, 'coinche gagnée', 'coinches gagnées')} (le contrat a chuté) sur ${b.coinches} ${b.coinches > 1 ? 'posées' : 'posée'}`
               : 'aucune coinche, hors coinches de désespoir',
           },
           {
             label: 'surcoinches',
-            text: b.surcoinches ? `${b.surcoinchesWon}/${b.surcoinches}` : '—',
+            text: b.surcoinches ? `${b.surcoinchesWon}/${b.surcoinches}` : '0',
             tip: b.surcoinches
               ? `${plural(b.surcoinchesWon, 'surcoinche gagnée', 'surcoinches gagnées')} (le contrat a tenu) sur ${b.surcoinches} ${b.surcoinches > 1 ? 'posées' : 'posée'}`
               : 'aucune surcoinche',

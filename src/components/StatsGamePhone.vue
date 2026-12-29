@@ -462,11 +462,12 @@ const playedTricks = computed(() => {
             <span
               v-for="(ok, i) in p.outcomes"
               :key="i"
-              class="flex size-4 items-center justify-center rounded-[3px] text-[11px] leading-none font-black text-felt-dark"
+              class="size-4 rounded-[3px]"
+              role="img"
               :style="{ background: ok ? SHADE_HUES.green : SHADE_HUES.red }"
               :title="ok ? 'contrat réussi' : 'contrat chuté'"
-              >{{ ok ? '✓' : '✗' }}</span
-            >
+              :aria-label="ok ? 'contrat réussi' : 'contrat chuté'"
+            ></span>
           </span>
           <span class="w-[72px] text-right text-[14px] tabular-nums text-sage">{{ p.bidEntry ?? '—' }}</span>
           <span class="w-12 text-right text-[15px] font-bold tabular-nums" :style="{ color: p.color }">
@@ -474,8 +475,9 @@ const playedTricks = computed(() => {
           </span>
         </div>
         <p class="mt-2 text-[13px] leading-relaxed text-dusk">
-          ✓ contrat réussi, ✗ contrat chuté. Le bilan est ce que la prise a rapporté à son camp, moins ce
-          qu'elle a offert en chutant. Pas de pourcentage sur si peu de donnes.
+          <b class="font-semibold text-[#7cc4a4]">Vert</b> : contrat réussi ;
+          <b class="font-semibold text-[#f0a293]">rouge</b> : contrat chuté. Le bilan est ce que la prise a
+          rapporté à son camp, moins ce qu'elle a offert en chutant. Pas de pourcentage sur si peu de donnes.
         </p>
       </section>
 

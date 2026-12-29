@@ -125,22 +125,6 @@
           "maxShift": 1
         },
         {
-          "click": "button[aria-label=\"Qualité du jeu : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Qualité du jeu : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
-          "grows": true
-        },
-        {
-          "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
-          "grows": true
-        },
-        {
           "click": "button[aria-label=\"Les contrats, palier par palier : principe et calcul\"]",
           "grows": true
         },
@@ -154,6 +138,22 @@
         },
         {
           "click": "button[aria-label=\"Les coinches, palier par palier : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Qualité du jeu : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Qualité du jeu : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
+          "grows": true
+        },
+        {
+          "click": "button[aria-label=\"Ce que chacun apporte : principe et calcul\"]",
           "grows": true
         }
       ]
@@ -276,7 +276,7 @@
         "section:has(> div > div > h2:has-text(\"Les contrats, palier par palier\")) [data-tier-bars]",
         "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) h2",
         "section:has(> div > div > h2:has-text(\"Les coinches, palier par palier\")) [data-tier-bars]",
-        "h2:has-text(\"Ce que chacun apporte\")"
+        "h2:has-text(\"Qualité du jeu\")"
       ],
       "steps": [
         {

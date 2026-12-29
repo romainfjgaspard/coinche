@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * How high each one goes, for the duos (under their table) and for the players (last in
- * their tab), in two blocks drawn alike (`TierBars.vue`):
+ * How high each one goes, for the duos and for the players, right under the table of each,
+ * in two blocks drawn alike (`TierBars.vue`):
  *
  * - how high each one climbs: its contracts by tier, made or failed; for the players, inside
  *   what they announced there, with their average announcement and how often they pass;

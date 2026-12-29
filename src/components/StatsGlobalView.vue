@@ -112,12 +112,10 @@ const playerRows = computed(() =>
             <StatsPodium :rows="playerRows" kind="player" phone />
             <StatsTitle class="mt-6 mb-2 font-display text-xl" title="Joueur par joueur" help="players" />
             <StatsLines :rows="playerRows" kind="player" phone />
+            <StatsClimb :archives="archives" :rows="playerRows" kind="player" phone />
             <StatsQuality :archives="archives" phone />
-            <!-- Out of sight until the block above has its figures: they would push these down -->
-            <div :class="{ invisible: !summaries }">
-              <StatsLevel :archives="archives" phone />
-              <StatsClimb :archives="archives" :rows="playerRows" kind="player" phone />
-            </div>
+            <!-- Out of sight until the block above has its figures: they would push it down -->
+            <StatsLevel :archives="archives" phone :class="{ invisible: !summaries }" />
           </section>
 
           <template v-if="view === 'bidding'">
