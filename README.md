@@ -110,3 +110,14 @@ Projet réel `coinche-e708b` : Firestore natif, authentification anonyme. `.fire
 Les figures (`public/cards/`) viennent du projet **svg-cards** de David Bellot, portrait français, sous
 **LGPL 2.1+** — attribution obligatoire, voir `public/cards/LICENCE.md`. Les autres rangs sont dessinés en
 CSS.
+
+## Licence
+
+Le code est sous licence **MIT** (`LICENSE`). Elle ne couvre pas ce qui vient d'ailleurs, qui garde ses propres
+conditions, écrites dans le `LICENCE.md` de chaque dossier de `public/` :
+
+- **Figures des cartes** (`public/cards/*.svg`), et tracés du cœur et du pique (`src/game/suitPaths.ts`) : svg-cards, LGPL 2.1+
+- **Jeu Présidentiel** (`public/cards/presidentiel/`) et **portraits et affiches** (`public/portraits/`) : aucune licence de réutilisation, à ne pas reprendre
+- **Autres images du décor** (`public/decor/`, `public/cards/canopee/`) : générées par ChatGPT, hors de la licence MIT
+- **Police** (`public/fonts/`) : SIL Open Font License 1.1
+- **Sons** (`public/sounds/`) : Creative Commons 0
